@@ -271,6 +271,15 @@ FFmpegVideoDecoder::~FFmpegVideoDecoder()
     av_packet_free(&m_Pkt);
 }
 
+bool FFmpegVideoDecoder::getBandwidthStats(double& averageMbps, double& peakMbps)
+{
+    // BandwidthTracker provides its own synchronization, so this is safe to
+    // query while the decoder thread is recording incoming video bytes.
+    averageMbps = m_BwTracker.GetAverageMbps();
+    peakMbps = m_BwTracker.GetPeakMbps();
+    return true;
+}
+
 IFFmpegRenderer* FFmpegVideoDecoder::getBackendRenderer()
 {
     return m_BackendRenderer;
@@ -795,11 +804,24 @@ void FFmpegVideoDecoder::addVideoStats(VIDEO_STATS& src, VIDEO_STATS& dst)
     // The following code assumes the global measure was already started first
     SDL_assert(dst.measurementStartUs <= src.measurementStartUs);
 
-    double timeDiffSecs = (double)(LiGetMicroseconds() - dst.measurementStartUs) / 1000000.0;
-    dst.totalFps        = (double)dst.totalFrames / timeDiffSecs;
-    dst.receivedFps     = (double)dst.receivedFrames / timeDiffSecs;
-    dst.decodedFps      = (double)dst.decodedFrames / timeDiffSecs;
-    dst.renderedFps     = (double)dst.renderedFrames / timeDiffSecs;
+    const uint64_t nowUs = LiGetMicroseconds();
+    const uint64_t elapsedUs = nowUs > dst.measurementStartUs ?
+        nowUs - dst.measurementStartUs : 0;
+    if (elapsedUs == 0) {
+        // A stats window can be queried immediately after it is initialized.
+        // Keep the rates finite until at least one microsecond has elapsed.
+        dst.totalFps = 0.0;
+        dst.receivedFps = 0.0;
+        dst.decodedFps = 0.0;
+        dst.renderedFps = 0.0;
+        return;
+    }
+
+    const double timeDiffSecs = static_cast<double>(elapsedUs) / 1000000.0;
+    dst.totalFps = static_cast<double>(dst.totalFrames) / timeDiffSecs;
+    dst.receivedFps = static_cast<double>(dst.receivedFrames) / timeDiffSecs;
+    dst.decodedFps = static_cast<double>(dst.decodedFrames) / timeDiffSecs;
+    dst.renderedFps = static_cast<double>(dst.renderedFrames) / timeDiffSecs;
 }
 
 void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, int length)
@@ -961,12 +983,17 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
                        "Average decoding time: %.2f ms\n"
                        "Average frame queue delay: %.2f ms\n"
                        "Average rendering time (including monitor V-sync latency): %.2f ms\n",
-                       (float)stats.networkDroppedFrames / stats.totalFrames * 100,
-                       (float)stats.pacerDroppedFrames / stats.decodedFrames * 100,
+                       stats.totalFrames != 0 ?
+                           (float)stats.networkDroppedFrames / stats.totalFrames * 100 : 0.0f,
+                       stats.decodedFrames != 0 ?
+                           (float)stats.pacerDroppedFrames / stats.decodedFrames * 100 : 0.0f,
                        rttString,
-                       (double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames,
-                       (double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames,
-                       (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames);
+                       stats.decodedFrames != 0 ?
+                           (double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames : 0.0,
+                       stats.renderedFrames != 0 ?
+                           (double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames : 0.0,
+                       stats.renderedFrames != 0 ?
+                           (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames : 0.0);
         if (ret < 0 || ret >= length - offset) {
             SDL_assert(false);
             return;

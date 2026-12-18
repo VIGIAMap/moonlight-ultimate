@@ -31,6 +31,7 @@ public:
     virtual void renderFrameOnMainThread() override;
     virtual void setHdrMode(bool enabled) override;
     virtual bool notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info) override;
+    virtual bool getBandwidthStats(double& averageMbps, double& peakMbps) override;
 
     virtual IFFmpegRenderer* getBackendRenderer();
 

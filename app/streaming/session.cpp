@@ -71,6 +71,48 @@ CONNECTION_LISTENER_CALLBACKS Session::k_ConnCallbacks = {
 Session* Session::s_ActiveSession;
 QSemaphore Session::s_ActiveSessionSemaphore(1);
 
+bool Session::videoBandwidthStatsAvailable()
+{
+    if (SDL_LockMutex(m_DecoderLock) != 0) {
+        return false;
+    }
+
+    double averageMbps = 0.0;
+    double peakMbps = 0.0;
+    bool available = m_VideoDecoder != nullptr &&
+                     m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+    SDL_UnlockMutex(m_DecoderLock);
+    return available;
+}
+
+double Session::averageVideoBitrateMbps()
+{
+    if (SDL_LockMutex(m_DecoderLock) != 0) {
+        return 0.0;
+    }
+
+    double averageMbps = 0.0;
+    double peakMbps = 0.0;
+    bool available = m_VideoDecoder != nullptr &&
+                     m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+    SDL_UnlockMutex(m_DecoderLock);
+    return available ? averageMbps : 0.0;
+}
+
+double Session::peakVideoBitrateMbps()
+{
+    if (SDL_LockMutex(m_DecoderLock) != 0) {
+        return 0.0;
+    }
+
+    double averageMbps = 0.0;
+    double peakMbps = 0.0;
+    bool available = m_VideoDecoder != nullptr &&
+                     m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+    SDL_UnlockMutex(m_DecoderLock);
+    return available ? peakMbps : 0.0;
+}
+
 void Session::clStageStarting(int stage)
 {
     // We know this is called on the same thread as LiStartConnection()
