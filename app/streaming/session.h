@@ -106,6 +106,9 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
+    Q_PROPERTY(double averageVideoBitrateMbps READ averageVideoBitrateMbps)
+    Q_PROPERTY(double peakVideoBitrateMbps READ peakVideoBitrateMbps)
+    Q_PROPERTY(bool videoBandwidthStatsAvailable READ videoBandwidthStatsAvailable)
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -116,6 +119,12 @@ public:
     {
         return s_ActiveSession;
     }
+
+    // Thread-safe read-only telemetry for QML. Unsupported decoders report
+    // videoBandwidthStatsAvailable == false rather than fabricated zeroes.
+    double averageVideoBitrateMbps();
+    double peakVideoBitrateMbps();
+    bool videoBandwidthStatsAvailable();
 
     Overlay::OverlayManager& getOverlayManager()
     {
