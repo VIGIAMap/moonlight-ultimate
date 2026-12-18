@@ -15,6 +15,12 @@ BandwidthTracker::BandwidthTracker(uint32_t windowSeconds, uint32_t bucketInterv
     const std::uint64_t windowMs = static_cast<std::uint64_t>(windowSeconds) * 1000;
     constexpr std::uint32_t MAX_BUCKET_COUNT = 4096;
 
+    // A bucket cannot be longer than a non-empty tracking window: otherwise
+    // no bucket could ever complete while it is still considered valid.
+    if (windowMs > 0 && this->bucketIntervalMs > windowMs) {
+        this->bucketIntervalMs = static_cast<std::uint32_t>(windowMs);
+    }
+
     // Keep memory use bounded even when callers provide unusually large
     // windows or very small bucket intervals. Widen the interval as needed
     // rather than allocating an unbounded number of buckets.
