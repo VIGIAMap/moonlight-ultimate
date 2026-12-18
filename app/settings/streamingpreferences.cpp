@@ -426,5 +426,9 @@ int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool
 
     // Keep conversion to int well-defined for extreme custom FPS values.
     const double bitrateKbps = static_cast<double>(resolutionFactor) * frameRateFactor * 1000.0;
-    return qRound(qBound(0.0, bitrateKbps, static_cast<double>(std::numeric_limits<int>::max())));
+    if (bitrateKbps >= static_cast<double>(std::numeric_limits<int>::max())) {
+        return std::numeric_limits<int>::max();
+    }
+
+    return qRound(qMax(0.0, bitrateKbps));
 }
