@@ -16,7 +16,8 @@
  * return an average of the past 2.5s of data, ignoring the in-progress bucket. Using only 2.5s of data for the
  * average provides a good balance of reactivity and smoothness.
  *
- * GetPeakMbps() returns the peak bandwidth seen during any one bucket interval across the full time window.
+ * GetPeakMbps() returns the peak bandwidth seen during any one completed bucket interval across the full time window.
+ * In-progress buckets are excluded so their partial byte counts are not diluted over a full interval.
  *
  * All public methods are thread safe. A typical use case is calling AddBytes() in a data processing thread while
  * calling GetAverageMbps() from a UI thread.
