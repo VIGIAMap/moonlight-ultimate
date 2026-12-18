@@ -37,8 +37,9 @@ double BandwidthTracker::GetAverageMbps() {
     size_t totalBytes = 0;
     steady_clock::time_point oldestBucket = now;
 
-    // Sum bytes from 25% most recent buckets as long as they are completed
-    for (int i = 0; i < maxBuckets; i++) {
+    // Skip the in-progress bucket. Count only the newest completed buckets;
+    // otherwise the current bucket consumes one slot and shortens the sample.
+    for (int i = 1; i <= maxBuckets; i++) {
         int idx = (currentIndex - i + bucketCount) % bucketCount;
         const Bucket &bucket = buckets[idx];
         if (isValid(bucket, now) && (now - bucket.start >= milliseconds(bucketIntervalMs))) {
