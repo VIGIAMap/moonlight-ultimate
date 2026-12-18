@@ -795,11 +795,24 @@ void FFmpegVideoDecoder::addVideoStats(VIDEO_STATS& src, VIDEO_STATS& dst)
     // The following code assumes the global measure was already started first
     SDL_assert(dst.measurementStartUs <= src.measurementStartUs);
 
-    double timeDiffSecs = (double)(LiGetMicroseconds() - dst.measurementStartUs) / 1000000.0;
-    dst.totalFps        = (double)dst.totalFrames / timeDiffSecs;
-    dst.receivedFps     = (double)dst.receivedFrames / timeDiffSecs;
-    dst.decodedFps      = (double)dst.decodedFrames / timeDiffSecs;
-    dst.renderedFps     = (double)dst.renderedFrames / timeDiffSecs;
+    const uint64_t nowUs = LiGetMicroseconds();
+    const uint64_t elapsedUs = nowUs > dst.measurementStartUs ?
+        nowUs - dst.measurementStartUs : 0;
+    if (elapsedUs == 0) {
+        // A stats window can be queried immediately after it is initialized.
+        // Keep the rates finite until at least one microsecond has elapsed.
+        dst.totalFps = 0.0;
+        dst.receivedFps = 0.0;
+        dst.decodedFps = 0.0;
+        dst.renderedFps = 0.0;
+        return;
+    }
+
+    const double timeDiffSecs = static_cast<double>(elapsedUs) / 1000000.0;
+    dst.totalFps = static_cast<double>(dst.totalFrames) / timeDiffSecs;
+    dst.receivedFps = static_cast<double>(dst.receivedFrames) / timeDiffSecs;
+    dst.decodedFps = static_cast<double>(dst.decodedFrames) / timeDiffSecs;
+    dst.renderedFps = static_cast<double>(dst.renderedFrames) / timeDiffSecs;
 }
 
 void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, int length)
