@@ -74,7 +74,7 @@ double BandwidthTracker::GetAverageMbps() {
     }
 
     const double elapsed = (static_cast<double>(maxBuckets) * bucketIntervalMs) / 1000.0;
-    return totalBytes * 8.0 / 1000000.0 / elapsed;
+    return static_cast<double>(totalBytes) * 8.0 / 1000000.0 / elapsed;
 }
 
 double BandwidthTracker::GetPeakMbps() {
@@ -104,7 +104,7 @@ unsigned int BandwidthTracker::GetWindowSeconds() {
 /// private methods
 
 inline double BandwidthTracker::getBucketMbps(const Bucket &bucket) const {
-    return bucket.bytes * 8.0 / 1000000.0 / (bucketIntervalMs / 1000.0);
+    return static_cast<double>(bucket.bytes) * 8.0 / 1000000.0 / (bucketIntervalMs / 1000.0);
 }
 
 // Check if a bucket's data is still valid (within the window)
