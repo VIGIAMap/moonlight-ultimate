@@ -104,6 +104,60 @@ CenteredGridView {
         }
     }
 
+    // Main dashboard header. The host count is bound to the live ComputerModel;
+    // no synthetic connection or performance values are shown here.
+    headerPositioning: GridView.InlineHeader
+    header: Rectangle {
+        width: pcGrid.width
+        height: 112
+        color: "transparent"
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    text: qsTr("Your gaming PCs")
+                    color: "#EAF2F8"
+                    font.pointSize: 22
+                    font.bold: true
+                }
+
+                Label {
+                    text: qsTr("Choose a host to browse games and start streaming.")
+                    color: "#9FB2C2"
+                    font.pointSize: 11
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                radius: 12
+                color: "#142330"
+                border.width: 1
+                border.color: "#294252"
+                implicitWidth: hostCountLabel.implicitWidth + 28
+                implicitHeight: 38
+
+                Label {
+                    id: hostCountLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%1 HOSTS").arg(pcGrid.count)
+                    color: "#35D6E8"
+                    font.pointSize: 10
+                    font.bold: true
+                }
+            }
+        }
+    }
+
     model: computerModel
 
     delegate: NavigableItemDelegate {
