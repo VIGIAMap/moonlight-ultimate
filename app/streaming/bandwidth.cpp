@@ -13,7 +13,18 @@ BandwidthTracker::BandwidthTracker(uint32_t windowSeconds, uint32_t bucketInterv
     // floor division could produce zero buckets when windowSeconds was shorter
     // than bucketIntervalMs, leading to modulo-by-zero in updateBucket().
     const std::uint64_t windowMs = static_cast<std::uint64_t>(windowSeconds) * 1000;
-    const std::uint64_t intervalMs = static_cast<std::uint64_t>(this->bucketIntervalMs);
+    constexpr std::uint32_t MAX_BUCKET_COUNT = 4096;
+
+    // Keep memory use bounded even when callers provide unusually large
+    // windows or very small bucket intervals. Widen the interval as needed
+    // rather than allocating an unbounded number of buckets.
+    const std::uint64_t minimumIntervalMs =
+        (windowMs + MAX_BUCKET_COUNT - 1) / MAX_BUCKET_COUNT;
+    if (minimumIntervalMs > static_cast<std::uint64_t>(this->bucketIntervalMs)) {
+        this->bucketIntervalMs = static_cast<std::uint32_t>(minimumIntervalMs);
+    }
+
+    const std::uint64_t intervalMs = this->bucketIntervalMs;
     bucketCount = static_cast<std::uint32_t>(std::max<std::uint64_t>(
         1, (windowMs + intervalMs - 1) / intervalMs));
     buckets.resize(bucketCount);
@@ -34,15 +45,16 @@ double BandwidthTracker::GetAverageMbps() {
     auto ms = duration_cast<milliseconds>(now.time_since_epoch());
     const auto currentBucketStart = steady_clock::time_point(
         milliseconds(ms.count() - (ms.count() % bucketIntervalMs)));
-    int currentIndex = (ms.count() / bucketIntervalMs) % bucketCount;
-    int maxBuckets = std::max(1u, bucketCount / 4);
+    const std::uint32_t currentIndex = static_cast<std::uint32_t>(
+        (ms.count() / bucketIntervalMs) % bucketCount);
+    const std::uint32_t maxBuckets = std::max(1u, bucketCount / 4);
     size_t totalBytes = 0;
     steady_clock::time_point oldestBucket = now;
 
     // Skip the in-progress bucket. Count only the newest completed buckets;
     // otherwise the current bucket consumes one slot and shortens the sample.
-    for (int i = 1; i <= maxBuckets; i++) {
-        int idx = (currentIndex - i + bucketCount) % bucketCount;
+    for (std::uint32_t i = 1; i <= maxBuckets; i++) {
+        const std::uint32_t idx = (currentIndex + bucketCount - i) % bucketCount;
         const Bucket &bucket = buckets[idx];
         if (isValid(bucket, now) && (now - bucket.start >= milliseconds(bucketIntervalMs))) {
             totalBytes += bucket.bytes;
@@ -100,7 +112,8 @@ inline bool BandwidthTracker::isValid(const Bucket &bucket, steady_clock::time_p
 
 void BandwidthTracker::updateBucket(size_t bytes, steady_clock::time_point now) {
     auto ms          = duration_cast<milliseconds>(now.time_since_epoch()).count();
-    int bucketIndex  = (ms / bucketIntervalMs) % bucketCount;
+    const std::uint32_t bucketIndex = static_cast<std::uint32_t>(
+        (ms / bucketIntervalMs) % bucketCount);
     auto aligned_ms  = ms - (ms % bucketIntervalMs);
     auto bucketStart = steady_clock::time_point(milliseconds(aligned_ms));
 
