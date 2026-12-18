@@ -98,7 +98,7 @@ private:
         size_t bytes = 0;                              ///< The number of bytes recorded in this bucket.
     };
 
-    const std::chrono::seconds windowSeconds;          ///< T he duration of the tracking window.
+    const std::chrono::seconds windowSeconds;          ///< The duration of the tracking window.
     std::uint32_t bucketIntervalMs;                   ///< Effective duration of each bucket (in milliseconds).
     std::uint32_t bucketCount;                         ///< The total number of buckets covering the window.
     std::vector<Bucket> buckets;                       ///< Fixed-size circular buffer of buckets.
