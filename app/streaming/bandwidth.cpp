@@ -132,6 +132,12 @@ void BandwidthTracker::updateBucket(size_t bytes, steady_clock::time_point now) 
         bucket.start = bucketStart;
     }
     else {
-        // Saturate instead of allowing an adversarial or corrupted byte count to wrap.\n        if (bytes > std::numeric_limits<size_t>::max() - bucket.bytes) {\n            bucket.bytes = std::numeric_limits<size_t>::max();\n        }\n        else {\n            bucket.bytes += bytes;\n        }
+        // Saturate instead of allowing an adversarial or corrupted byte count to wrap.
+        if (bytes > std::numeric_limits<size_t>::max() - bucket.bytes) {
+            bucket.bytes = std::numeric_limits<size_t>::max();
+        }
+        else {
+            bucket.bytes += bytes;
+        }
     }
 }
