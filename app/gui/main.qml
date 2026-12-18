@@ -21,16 +21,18 @@ ApplicationWindow {
     id: window
     width: 1280
     height: 600
+    color: "#0B1118"
+
+    // Moonlight Ultimate visual foundation. Keep the native Qt Quick Controls
+    // stack to preserve startup time, input handling, and streaming performance.
+    Material.theme: Material.Dark
+    Material.accent: "#35D6E8"
+    Material.primary: "#142330"
+    Material.background: "#0B1118"
+    Material.foreground: "#EAF2F8"
 
     // This function runs prior to creation of the initial StackView item
     function doEarlyInit() {
-        // Override the background color to Material 2 colors for Qt 6.5+
-        // in order to improve contrast between GFE's placeholder box art
-        // and the background of the app grid.
-        if (SystemProperties.usesMaterial3Theme) {
-            Material.background = "#303030"
-        }
-
         SdlGamepadKeyNavigation.enable()
     }
 
