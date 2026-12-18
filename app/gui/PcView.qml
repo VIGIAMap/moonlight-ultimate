@@ -117,8 +117,8 @@ CenteredGridView {
             anchors.horizontalCenter: parent.horizontalCenter
             source: "qrc:/res/desktop_windows-48px.svg"
             sourceSize {
-                width: 200
-                height: 200
+                width: 150
+                height: 150
             }
         }
 
@@ -151,13 +151,53 @@ CenteredGridView {
             id: pcNameText
             text: model.name
 
-            width: parent.width
+            width: parent.width - 28
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: pcIcon.bottom
-            anchors.bottom: parent.bottom
-            font.pointSize: 30
+            anchors.topMargin: 8
+            anchors.bottom: pcStatusBadge.top
+            anchors.bottomMargin: 6
+            font.pointSize: 18
+            font.bold: true
             horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
             elide: Text.ElideRight
+            color: "#EAF2F8"
+        }
+
+        Rectangle {
+            id: pcStatusBadge
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 14
+            width: pcStatusText.implicitWidth + 26
+            height: 28
+            radius: 14
+            color: model.statusUnknown ? "#263746" : (model.online ? "#123B35" : "#263746")
+            border.width: 1
+            border.color: model.statusUnknown ? "#607D91" : (model.online ? "#27C58B" : "#607D91")
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 7
+
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: model.statusUnknown ? "#A9BDCC" : (model.online ? "#27C58B" : "#8296A8")
+                }
+
+                Label {
+                    id: pcStatusText
+                    text: model.statusUnknown ? qsTr("Checking") :
+                          (model.online ? (model.paired ? qsTr("Ready to stream") : qsTr("Pair required")) : qsTr("Offline"))
+                    font.pointSize: 10
+                    color: model.online ? "#8DE8C5" : "#B8C8D6"
+                }
+            }
         }
 
         // Display a tooltip with the full name if it's truncated
