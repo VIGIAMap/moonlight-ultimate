@@ -68,7 +68,12 @@ double BandwidthTracker::GetPeakMbps() {
     auto now = steady_clock::now();
     double peak = 0.0;
     for (const auto& bucket : buckets) {
-        if (isValid(bucket, now)) {
+        // A partially filled bucket would be divided by the full interval in
+        // getBucketMbps(), systematically understating its observed rate.
+        // Compare only completed intervals so peak and average use consistent
+        // sampling semantics.
+        if (isValid(bucket, now) &&
+                (now - bucket.start >= milliseconds(bucketIntervalMs))) {
             double throughput = getBucketMbps(bucket);
             if (throughput > peak) {
                 peak = throughput;
