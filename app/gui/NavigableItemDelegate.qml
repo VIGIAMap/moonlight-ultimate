@@ -6,6 +6,14 @@ ItemDelegate {
 
     highlighted: grid.activeFocus && grid.currentItem === this
 
+    // A clear focus surface for mouse, keyboard, and controller navigation.
+    background: Rectangle {
+        radius: 10
+        color: highlighted ? "#1A3442" : (hovered ? "#142330" : "transparent")
+        border.width: highlighted ? 2 : (hovered ? 1 : 0)
+        border.color: highlighted ? "#35D6E8" : "#294252"
+    }
+
     Keys.onLeftPressed: {
         grid.moveCurrentIndexLeft()
     }
