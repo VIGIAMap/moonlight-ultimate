@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 
 using namespace std::chrono;
 
@@ -52,7 +53,7 @@ double BandwidthTracker::GetAverageMbps() {
     const std::uint32_t currentIndex = static_cast<std::uint32_t>(
         (ms.count() / bucketIntervalMs) % bucketCount);
     const std::uint32_t maxBuckets = std::max(1u, bucketCount / 4);
-    size_t totalBytes = 0;
+    long double totalBytes = 0.0L;
     bool hasCompletedBucket = false;
 
     // Skip the in-progress bucket. Count only the newest completed buckets;
@@ -61,7 +62,7 @@ double BandwidthTracker::GetAverageMbps() {
         const std::uint32_t idx = (currentIndex + bucketCount - i) % bucketCount;
         const Bucket &bucket = buckets[idx];
         if (isValid(bucket, now) && (now - bucket.start >= milliseconds(bucketIntervalMs))) {
-            totalBytes += bucket.bytes;
+            totalBytes += static_cast<long double>(bucket.bytes);
             hasCompletedBucket = true;
         }
     }
@@ -74,7 +75,7 @@ double BandwidthTracker::GetAverageMbps() {
     }
 
     const double elapsed = (static_cast<double>(maxBuckets) * bucketIntervalMs) / 1000.0;
-    return static_cast<double>(totalBytes) * 8.0 / 1000000.0 / elapsed;
+    return static_cast<double>(totalBytes * 8.0L / 1000000.0L / static_cast<long double>(elapsed));
 }
 
 double BandwidthTracker::GetPeakMbps() {
@@ -131,6 +132,6 @@ void BandwidthTracker::updateBucket(size_t bytes, steady_clock::time_point now) 
         bucket.start = bucketStart;
     }
     else {
-        bucket.bytes += bytes;
+        // Saturate instead of allowing an adversarial or corrupted byte count to wrap.\n        if (bytes > std::numeric_limits<size_t>::max() - bucket.bytes) {\n            bucket.bytes = std::numeric_limits<size_t>::max();\n        }\n        else {\n            bucket.bytes += bytes;\n        }
     }
 }
