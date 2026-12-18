@@ -87,6 +87,9 @@ CenteredGridView {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 10
             source: model.boxart
+            asynchronous: true
+            smooth: true
+            mipmap: true
 
             onSourceSizeChanged: {
                 // Nearly all of Nvidia's official box art does not match the dimensions of placeholder
@@ -114,6 +117,30 @@ CenteredGridView {
             ToolTip.delay: 1000
             ToolTip.timeout: 5000
             ToolTip.visible: (parent.hovered || parent.highlighted) && (!appNameText || appNameText.truncated)
+        }
+
+        Rectangle {
+            visible: model.running
+            anchors.top: appIcon.top
+            anchors.right: appIcon.right
+            anchors.topMargin: 8
+            anchors.rightMargin: 8
+            z: 2
+            width: runningLabel.implicitWidth + 18
+            height: 25
+            radius: 12
+            color: "#123B35"
+            border.width: 1
+            border.color: "#27C58B"
+
+            Label {
+                id: runningLabel
+                anchors.centerIn: parent
+                text: qsTr("RUNNING")
+                font.pointSize: 9
+                font.bold: true
+                color: "#8DE8C5"
+            }
         }
 
         Loader {
