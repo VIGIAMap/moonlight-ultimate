@@ -248,6 +248,7 @@ ApplicationWindow {
         height: 60
         anchors.topMargin: 5
         anchors.bottomMargin: 5
+        Material.background: "#111B26"
 
         Label {
             id: titleLabel
