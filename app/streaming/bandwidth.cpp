@@ -1,12 +1,21 @@
 #include "bandwidth.h"
 
+#include <algorithm>
+#include <cstdint>
+
 using namespace std::chrono;
 
 BandwidthTracker::BandwidthTracker(uint32_t windowSeconds, uint32_t bucketIntervalMs)
   : windowSeconds(seconds(windowSeconds)),
     bucketIntervalMs(bucketIntervalMs == 0 ? 250 : bucketIntervalMs)
 {
-    bucketCount = (windowSeconds * 1000) / this->bucketIntervalMs;
+    // Round up so short windows still have at least one bucket. The previous
+    // floor division could produce zero buckets when windowSeconds was shorter
+    // than bucketIntervalMs, leading to modulo-by-zero in updateBucket().
+    const std::uint64_t windowMs = static_cast<std::uint64_t>(windowSeconds) * 1000;
+    const std::uint64_t intervalMs = static_cast<std::uint64_t>(this->bucketIntervalMs);
+    bucketCount = static_cast<std::uint32_t>(std::max<std::uint64_t>(
+        1, (windowMs + intervalMs - 1) / intervalMs));
     buckets.resize(bucketCount);
 }
 
@@ -24,7 +33,7 @@ double BandwidthTracker::GetAverageMbps() {
     auto now = steady_clock::now();
     auto ms = duration_cast<milliseconds>(now.time_since_epoch());
     int currentIndex = (ms.count() / bucketIntervalMs) % bucketCount;
-    int maxBuckets = bucketCount / 4;
+    int maxBuckets = std::max(1u, bucketCount / 4);
     size_t totalBytes = 0;
     steady_clock::time_point oldestBucket = now;
 
