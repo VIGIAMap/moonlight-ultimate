@@ -42,6 +42,7 @@ public:
      *
      * @param windowSeconds The duration of the tracking window in seconds. Default is 10 seconds.
      * @param bucketIntervalMs The interval for each bucket in milliseconds. Default is 250 ms.
+     *        The effective interval may be increased to cap storage at 4096 buckets.
      */
     BandwidthTracker(std::uint32_t windowSeconds = 10, std::uint32_t bucketIntervalMs = 250);
 
@@ -98,7 +99,7 @@ private:
     };
 
     const std::chrono::seconds windowSeconds;          ///< T he duration of the tracking window.
-    const int bucketIntervalMs;                        ///< The duration of each bucket (in milliseconds).
+    std::uint32_t bucketIntervalMs;                   ///< Effective duration of each bucket (in milliseconds).
     std::uint32_t bucketCount;                         ///< The total number of buckets covering the window.
     std::vector<Bucket> buckets;                       ///< Fixed-size circular buffer of buckets.
     std::mutex mtx;                                    ///< Mutex to ensure thread-safe access.
