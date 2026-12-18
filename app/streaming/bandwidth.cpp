@@ -49,7 +49,7 @@ double BandwidthTracker::GetAverageMbps() {
         (ms.count() / bucketIntervalMs) % bucketCount);
     const std::uint32_t maxBuckets = std::max(1u, bucketCount / 4);
     size_t totalBytes = 0;
-    steady_clock::time_point oldestBucket = now;
+    bool hasCompletedBucket = false;
 
     // Skip the in-progress bucket. Count only the newest completed buckets;
     // otherwise the current bucket consumes one slot and shortens the sample.
@@ -58,20 +58,18 @@ double BandwidthTracker::GetAverageMbps() {
         const Bucket &bucket = buckets[idx];
         if (isValid(bucket, now) && (now - bucket.start >= milliseconds(bucketIntervalMs))) {
             totalBytes += bucket.bytes;
-            if (bucket.start < oldestBucket) {
-                oldestBucket = bucket.start;
-            }
+            hasCompletedBucket = true;
         }
     }
 
-    // The sample ends at the start of the in-progress bucket, not at "now".
-    // Using now would include a partial interval in the denominator even though
-    // its bytes are intentionally excluded from the numerator.
-    double elapsed = duration<double>(currentBucketStart - oldestBucket).count();
-    if (elapsed <= 0.0) {
+    // Use the full target sample duration, including empty completed buckets.
+    // Otherwise startup or intermittent traffic would be averaged only over
+    // the time since the first populated bucket and appear artificially high.
+    if (!hasCompletedBucket) {
         return 0.0;
     }
 
+    const double elapsed = (static_cast<double>(maxBuckets) * bucketIntervalMs) / 1000.0;
     return totalBytes * 8.0 / 1000000.0 / elapsed;
 }
 
