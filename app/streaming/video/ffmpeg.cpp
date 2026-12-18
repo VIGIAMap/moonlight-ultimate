@@ -271,6 +271,15 @@ FFmpegVideoDecoder::~FFmpegVideoDecoder()
     av_packet_free(&m_Pkt);
 }
 
+bool FFmpegVideoDecoder::getBandwidthStats(double& averageMbps, double& peakMbps)
+{
+    // BandwidthTracker provides its own synchronization, so this is safe to
+    // query while the decoder thread is recording incoming video bytes.
+    averageMbps = m_BwTracker.GetAverageMbps();
+    peakMbps = m_BwTracker.GetPeakMbps();
+    return true;
+}
+
 IFFmpegRenderer* FFmpegVideoDecoder::getBackendRenderer()
 {
     return m_BackendRenderer;
