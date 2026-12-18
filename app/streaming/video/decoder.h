@@ -79,4 +79,12 @@ public:
     virtual void renderFrameOnMainThread() = 0;
     virtual void setHdrMode(bool enabled) = 0;
     virtual bool notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info) = 0;
+
+    // Returns false when this decoder does not expose bandwidth telemetry.
+    virtual bool getBandwidthStats(double& averageMbps, double& peakMbps)
+    {
+        Q_UNUSED(averageMbps);
+        Q_UNUSED(peakMbps);
+        return false;
+    }
 };
