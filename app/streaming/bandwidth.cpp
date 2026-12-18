@@ -43,8 +43,6 @@ double BandwidthTracker::GetAverageMbps() {
     std::lock_guard<std::mutex> lock(mtx);
     auto now = steady_clock::now();
     auto ms = duration_cast<milliseconds>(now.time_since_epoch());
-    const auto currentBucketStart = steady_clock::time_point(
-        milliseconds(ms.count() - (ms.count() % bucketIntervalMs)));
     const std::uint32_t currentIndex = static_cast<std::uint32_t>(
         (ms.count() / bucketIntervalMs) % bucketCount);
     const std::uint32_t maxBuckets = std::max(1u, bucketCount / 4);
