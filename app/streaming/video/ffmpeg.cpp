@@ -974,12 +974,17 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
                        "Average decoding time: %.2f ms\n"
                        "Average frame queue delay: %.2f ms\n"
                        "Average rendering time (including monitor V-sync latency): %.2f ms\n",
-                       (float)stats.networkDroppedFrames / stats.totalFrames * 100,
-                       (float)stats.pacerDroppedFrames / stats.decodedFrames * 100,
+                       stats.totalFrames != 0 ?
+                           (float)stats.networkDroppedFrames / stats.totalFrames * 100 : 0.0f,
+                       stats.decodedFrames != 0 ?
+                           (float)stats.pacerDroppedFrames / stats.decodedFrames * 100 : 0.0f,
                        rttString,
-                       (double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames,
-                       (double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames,
-                       (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames);
+                       stats.decodedFrames != 0 ?
+                           (double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames : 0.0,
+                       stats.renderedFrames != 0 ?
+                           (double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames : 0.0,
+                       stats.renderedFrames != 0 ?
+                           (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames : 0.0);
         if (ret < 0 || ret >= length - offset) {
             SDL_assert(false);
             return;
