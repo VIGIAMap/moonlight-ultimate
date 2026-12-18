@@ -32,6 +32,8 @@ double BandwidthTracker::GetAverageMbps() {
     std::lock_guard<std::mutex> lock(mtx);
     auto now = steady_clock::now();
     auto ms = duration_cast<milliseconds>(now.time_since_epoch());
+    const auto currentBucketStart = steady_clock::time_point(
+        milliseconds(ms.count() - (ms.count() % bucketIntervalMs)));
     int currentIndex = (ms.count() / bucketIntervalMs) % bucketCount;
     int maxBuckets = std::max(1u, bucketCount / 4);
     size_t totalBytes = 0;
@@ -50,7 +52,10 @@ double BandwidthTracker::GetAverageMbps() {
         }
     }
 
-    double elapsed = duration<double>(now - oldestBucket).count();
+    // The sample ends at the start of the in-progress bucket, not at "now".
+    // Using now would include a partial interval in the denominator even though
+    // its bytes are intentionally excluded from the numerator.
+    double elapsed = duration<double>(currentBucketStart - oldestBucket).count();
     if (elapsed <= 0.0) {
         return 0.0;
     }
