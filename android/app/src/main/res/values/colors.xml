@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Moonlight Ultimate palette, matching the desktop client's dark
+         Material theme: deep blue-black surfaces with a cyan accent.
+         See ULTIMATE.md at the android/ project root. -->
+    <color name="ultimate_background">#0D1721</color>
+    <color name="ultimate_surface">#12202E</color>
+    <color name="ultimate_accent">#35D6E8</color>
+</resources>

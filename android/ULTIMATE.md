@@ -1,0 +1,42 @@
+# Moonlight Ultimate — Android
+
+Vendored copy of the official Android client
+([`moonlight-stream/moonlight-android`](https://github.com/moonlight-stream/moonlight-android)),
+branded as **Moonlight Ultimate** to match the desktop client in this repository.
+
+## Provenance
+
+| | |
+|---|---|
+| Upstream repo | `moonlight-stream/moonlight-android` |
+| Upstream commit | `10ce79fc844d15c387bc2e2fbd8750ec5d602c5f` ("Update dependency com.squareup.okhttp3:okhttp to v5.5.1", 2026-12-19, post-v12.2) |
+| Vendored in | commit `69d541d` on `arena/09fe2f6e-moonlight-ultimate` (nested `.git` metadata stripped; recursive submodules included as plain files) |
+| Submodule pins | `moonlight-common-c @ 97dd7dd` (+ `enet dc2b340`, `nanors 5438d0e`) — note the desktop tree uses the same `moonlight-common-c` pin |
+| License | GPLv3 (`LICENSE.txt` preserved) |
+
+## Ultimate changes (single follow-up commit — reappliable on upstream bumps)
+
+- **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
+- **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
+- **Version:** `versionName 12.2-ultimate.1` (versionCode unchanged).
+- **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The streaming theme is untouched.
+
+Not yet ported from desktop: the GitHub release updater and the bandwidth telemetry QML properties (the Android client already has its own in-stream performance overlay).
+
+## Building an installable APK (sideload)
+
+CI: `.github/workflows/build-android.yml` in this repository builds `:app:assembleNonRootDebug` on `ubuntu-latest` (JDK 25, as upstream) and uploads the debug-signed APK as an artifact. Debug APKs install directly on any Android 5.0+ phone/TV (note the `.debug` applicationId suffix, so it coexists with release/flavor installs).
+
+Locally (requires JDK 17+, Android SDK platform 37 + NDK `30.0.16248370`):
+
+```bash
+cd android
+./gradlew :app:assembleNonRootDebug
+# APK: app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk
+```
+
+Release/Play: requires your own upload keystore (see `bundleNonRootRelease`); never reuse the official Moonlight applicationId or signing key.
+
+## Syncing with upstream / extracting to a standalone fork
+
+The Ultimate delta is one small commit on top of the vendored tree, so it can be cherry-picked onto a fresh upstream clone. To extract this into its own repository later: copy `android/` to a new repo, `git init`, restore submodule handling from `.gitmodules`, and re-apply that branding commit. Re-vendoring a future upstream: clone upstream recursively, strip nested `.git` dirs, replace the tree, re-apply the branding commit.

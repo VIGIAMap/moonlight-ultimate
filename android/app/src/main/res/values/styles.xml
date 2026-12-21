@@ -20,6 +20,8 @@
         <!-- All customizations that are NOT specific to a particular API-level can go here. -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <!-- Moonlight Ultimate: dark launch/activity background (see ULTIMATE.md) -->
+        <item name="android:windowBackground">@color/ultimate_background</item>
     </style>
 
     <style name="StreamBaseTheme" parent="AppBaseTheme">
