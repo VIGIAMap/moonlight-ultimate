@@ -1,222 +1,115 @@
 #include "autoupdatechecker.h"
 
 #include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QJsonDocument>
-#include <QJsonArray>
 #include <QJsonObject>
-#include <QSysInfo>
-#include <QTextStream>
-
-#include <utility>
+#include <QUrl>
+#include <QDebug>
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
-    QObject(parent)
+    QObject(parent),
+    m_CurrentVersion(QStringLiteral(VERSION_STR)),
+    m_Nam(new QNetworkAccessManager(this))
 {
-    m_Nam = new QNetworkAccessManager(this);
-
-    // Never communicate over HTTP
     m_Nam->setStrictTransportSecurityEnabled(true);
-
-    // Allow HTTP redirects
     m_Nam->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
-
     connect(m_Nam, &QNetworkAccessManager::finished,
             this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
-
-    QString currentVersion(VERSION_STR);
-    qDebug() << "Current Moonlight version:" << currentVersion;
-    parseStringToVersionQuad(currentVersion, m_CurrentVersionQuad);
-
-    // Should at least have a 1.0-style version number
-    Q_ASSERT(m_CurrentVersionQuad.count() > 1);
+    parseStringToVersionQuad(m_CurrentVersion, m_CurrentVersionQuad);
 }
 
 void AutoUpdateChecker::start()
 {
-    if (!m_Nam) {
-        Q_ASSERT(m_Nam);
+    if (m_CheckInProgress)
         return;
-    }
 
-#if defined(Q_OS_WIN32) || defined(Q_OS_DARWIN) || defined(STEAM_LINK) || defined(APP_IMAGE) // Only run update checker on platforms without auto-update
-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 1) && !defined(QT_NO_BEARERMANAGEMENT)
-    // HACK: Set network accessibility to work around QTBUG-80947 (introduced in Qt 5.14.0 and fixed in Qt 5.15.1)
-    QT_WARNING_PUSH
-    QT_WARNING_DISABLE_DEPRECATED
-    m_Nam->setNetworkAccessible(QNetworkAccessManager::Accessible);
-    QT_WARNING_POP
-#endif
-
-    // We'll get a callback when this is finished
-    QUrl url("https://moonlight-stream.org/updates/qt.json");
+    m_CheckInProgress = true;
+    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases/latest"));
     QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+    request.setRawHeader("User-Agent", "Moonlight-Ultimate-UpdateChecker");
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     request.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
 #else
     request.setAttribute(QNetworkRequest::HTTP2AllowedAttribute, true);
 #endif
+    request.setTransferTimeout(15000);
     m_Nam->get(request);
-#endif
 }
 
-void AutoUpdateChecker::parseStringToVersionQuad(QString& string, QVector<int>& version)
+void AutoUpdateChecker::parseStringToVersionQuad(QString string, QVector<int>& version)
 {
-    QStringList list = string.split('.');
-    for (const QString& component : std::as_const(list)) {
-        version.append(component.toInt());
+    string = string.trimmed();
+    if (string.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+        string.remove(0, 1);
+    const QString numeric = string.section(QLatin1Char('-'), 0, 0).section(QLatin1Char('+'), 0, 0);
+    const QStringList parts = numeric.split(QLatin1Char('.'), Qt::SkipEmptyParts);
+    for (const QString& part : parts) {
+        bool ok = false;
+        const int value = part.toInt(&ok);
+        if (!ok) {
+            version.clear();
+            return;
+        }
+        version.append(value);
     }
 }
 
-QString AutoUpdateChecker::getPlatform()
+int AutoUpdateChecker::compareVersion(const QVector<int>& version1, const QVector<int>& version2) const
 {
-#if defined(STEAM_LINK)
-    return QStringLiteral("steamlink");
-#elif defined(APP_IMAGE)
-    return QStringLiteral("appimage");
-#elif defined(Q_OS_DARWIN) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Qt 6 changed this from 'osx' to 'macos'. Use the old one
-    // to be consistent (and not require another entry in the manifest).
-    return QStringLiteral("osx");
-#else
-    return QSysInfo::productType();
-#endif
-}
-
-int AutoUpdateChecker::compareVersion(QVector<int>& version1, QVector<int>& version2) {
-    for (int i = 0;; i++) {
-        int v1Val = 0;
-        int v2Val = 0;
-
-        // Treat missing decimal places as 0
-        if (i < version1.count()) {
-            v1Val = version1[i];
-        }
-        if (i < version2.count()) {
-            v2Val = version2[i];
-        }
-        if (i >= version1.count() && i >= version2.count()) {
-            // Equal versions
-            return 0;
-        }
-
-        if (v1Val < v2Val) {
-            return -1;
-        }
-        else if (v1Val > v2Val) {
-            return 1;
-        }
+    const int count = qMax(version1.count(), version2.count());
+    for (int i = 0; i < count; ++i) {
+        const int left = i < version1.count() ? version1[i] : 0;
+        const int right = i < version2.count() ? version2[i] : 0;
+        if (left < right) return -1;
+        if (left > right) return 1;
     }
+    return 0;
 }
 
 void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
 {
-    Q_ASSERT(reply->isFinished());
+    m_CheckInProgress = false;
+    const QNetworkReply::NetworkError networkError = reply->error();
+    const QString networkErrorText = reply->errorString();
 
-    // Delete the QNetworkAccessManager to free resources and
-    // prevent the bearer plugin from polling in the background.
-    m_Nam->deleteLater();
-    m_Nam = nullptr;
-
-    if (reply->error() == QNetworkReply::NoError) {
-        QTextStream stream(reply);
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        stream.setEncoding(QStringConverter::Utf8);
-#else
-        stream.setCodec("UTF-8");
-#endif
-
-        // Read all data and queue the reply for deletion
-        QString jsonString = stream.readAll();
+    if (networkError != QNetworkReply::NoError) {
+        emit onUpdateCheckFinished(false, QString(), QString(), networkErrorText);
         reply->deleteLater();
-
-        QJsonParseError error;
-        QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonString.toUtf8(), &error);
-        if (jsonDoc.isNull()) {
-            qWarning() << "Update manifest malformed:" << error.errorString();
-            return;
-        }
-
-        QJsonArray array = jsonDoc.array();
-        if (array.isEmpty()) {
-            qWarning() << "Update manifest doesn't contain an array";
-            return;
-        }
-
-        for (const auto& updateEntry : std::as_const(array)) {
-            if (updateEntry.isObject()) {
-                QJsonObject updateObj = updateEntry.toObject();
-                if (!updateObj.contains("platform") ||
-                        !updateObj.contains("arch") ||
-                        !updateObj.contains("version") ||
-                        !updateObj.contains("browser_url")) {
-                    qWarning() << "Update manifest entry missing vital field";
-                    continue;
-                }
-
-                if (!updateObj["platform"].isString() ||
-                        !updateObj["arch"].isString() ||
-                        !updateObj["version"].isString() ||
-                        !updateObj["browser_url"].isString()) {
-                    qWarning() << "Update manifest entry has unexpected vital field type";
-                    continue;
-                }
-
-                if (updateObj["arch"] == QSysInfo::buildCpuArchitecture() &&
-                        updateObj["platform"] == getPlatform()) {
-
-                    // Check the kernel version minimum if one exists
-                    if (updateObj.contains("kernel_version_at_least") && updateObj["kernel_version_at_least"].isString()) {
-                        QVector<int> requiredVersionQuad;
-                        QVector<int> actualVersionQuad;
-
-                        QString requiredVersion = updateObj["kernel_version_at_least"].toString();
-                        QString actualVersion = QSysInfo::kernelVersion();
-                        parseStringToVersionQuad(requiredVersion, requiredVersionQuad);
-                        parseStringToVersionQuad(actualVersion, actualVersionQuad);
-
-                        if (compareVersion(actualVersionQuad, requiredVersionQuad) < 0) {
-                            qDebug() << "Skipping manifest entry due to kernel version (" << actualVersion << "<" << requiredVersion << ")";
-                            continue;
-                        }
-                    }
-
-                    qDebug() << "Found update manifest match for current platform";
-
-                    QString latestVersion = updateObj["version"].toString();
-                    qDebug() << "Latest version of Moonlight for this platform is:" << latestVersion;
-
-                    QVector<int> latestVersionQuad;
-                    parseStringToVersionQuad(latestVersion, latestVersionQuad);
-
-                    int res = compareVersion(m_CurrentVersionQuad, latestVersionQuad);
-                    if (res < 0) {
-                        // m_CurrentVersionQuad < latestVersionQuad
-                        qDebug() << "Update available";
-                        emit onUpdateAvailable(updateObj["version"].toString(),
-                                               updateObj["browser_url"].toString());
-                        return;
-                    }
-                    else if (res > 0) {
-                        qDebug() << "Update manifest version lower than current version";
-                        return;
-                    }
-                    else {
-                        qDebug() << "Update manifest version equal to current version";
-                        return;
-                    }
-                }
-            }
-            else {
-                qWarning() << "Update manifest contained unrecognized entry:" << updateEntry.toString();
-            }
-        }
-
-        qWarning() << "No entry in update manifest found for current platform:"
-                   << QSysInfo::buildCpuArchitecture() << getPlatform() << QSysInfo::kernelVersion();
+        return;
     }
-    else {
-        qWarning() << "Update checking failed with error:" << reply->error();
-        reply->deleteLater();
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(reply->readAll(), &parseError);
+    reply->deleteLater();
+
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Resposta inválida da API do GitHub."));
+        return;
     }
+
+    const QJsonObject release = document.object();
+    if (release.value(QStringLiteral("draft")).toBool() ||
+        release.value(QStringLiteral("prerelease")).toBool()) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("A API não devolveu uma release estável."));
+        return;
+    }
+
+    const QString latestVersion = release.value(QStringLiteral("tag_name")).toString();
+    const QString releaseUrl = release.value(QStringLiteral("html_url")).toString();
+    QVector<int> latestVersionQuad;
+    parseStringToVersionQuad(latestVersion, latestVersionQuad);
+
+    if (latestVersionQuad.isEmpty() || !QUrl(releaseUrl).isValid() ||
+        QUrl(releaseUrl).scheme() != QStringLiteral("https")) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Release sem versão ou endereço HTTPS válido."));
+        return;
+    }
+
+    const bool available = compareVersion(m_CurrentVersionQuad, latestVersionQuad) < 0;
+    emit onUpdateCheckFinished(available, latestVersion, releaseUrl, QString());
+    if (available)
+        emit onUpdateAvailable(latestVersion, releaseUrl);
 }
