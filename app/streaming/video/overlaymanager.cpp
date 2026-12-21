@@ -13,7 +13,9 @@ OverlayManager::OverlayManager() :
 {
     memset(m_Overlays, 0, sizeof(m_Overlays));
 
-    m_Overlays[OverlayType::OverlayDebug].color = {0xD0, 0xD0, 0x00, 0xFF};
+    // Moonlight Ultimate accent cyan (#35D6E8) instead of the upstream yellow,
+    // rendered on the dark Ultimate panel added in notifyOverlayUpdated().
+    m_Overlays[OverlayType::OverlayDebug].color = {0x35, 0xD6, 0xE8, 0xFF};
     m_Overlays[OverlayType::OverlayDebug].fontSize = 20;
 
     m_Overlays[OverlayType::OverlayStatusUpdate].color = {0xCC, 0x00, 0x00, 0xFF};
@@ -151,18 +153,24 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
         }
     }
 
+    SDL_Surface* newSurface = nullptr;
+    if (m_Overlays[type].enabled) {
+        // The _Wrapped variant is required for line breaks to work
+        newSurface = RenderTextOutlinedWrapped(m_Overlays[type].font,
+                                               m_Overlays[type].text,
+                                               m_Overlays[type].color,
+                                               {0, 0, 0, 255},
+                                               4,
+                                               1024);
+        if (newSurface != nullptr && type == OverlayType::OverlayDebug) {
+            newSurface = WrapUltimatePanel(newSurface);
+        }
+    }
+
     // Exchange the old surface with the new one
     SDL_Surface* oldSurface = (SDL_Surface*)SDL_AtomicSetPtr(
         (void**)&m_Overlays[type].surface,
-        m_Overlays[type].enabled ?
-            // The _Wrapped variant is required for line breaks to work
-            RenderTextOutlinedWrapped(m_Overlays[type].font,
-                                      m_Overlays[type].text,
-                                      m_Overlays[type].color,
-                                      {0, 0, 0, 255},
-                                      4,
-                                      1024)
-            : nullptr);
+        newSurface);
 
     // Notify the renderer
     m_Renderer->notifyOverlayUpdated(type);
@@ -171,6 +179,47 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
     if (oldSurface != nullptr) {
         SDL_FreeSurface(oldSurface);
     }
+}
+
+SDL_Surface* OverlayManager::WrapUltimatePanel(SDL_Surface* textSurface)
+{
+    // Moonlight Ultimate in-stream panel: dark navy background (#0D1721 at
+    // ~80% opacity) with a cyan (#35D6E8) border and padding, matching the
+    // desktop/Android launcher identity. Takes ownership of textSurface.
+    const int padding = 12;
+    const int borderWidth = 2;
+
+    SDL_Surface* panel = SDL_CreateRGBSurfaceWithFormat(0,
+                                                        textSurface->w + padding * 2,
+                                                        textSurface->h + padding * 2,
+                                                        32,
+                                                        SDL_PIXELFORMAT_RGBA32);
+    if (panel == nullptr) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Failed to create Ultimate overlay panel: %s",
+                    SDL_GetError());
+        return textSurface;
+    }
+
+    const Uint32 bgColor = SDL_MapRGBA(panel->format, 0x0D, 0x17, 0x21, 0xCC);
+    const Uint32 borderColor = SDL_MapRGBA(panel->format, 0x35, 0xD6, 0xE8, 0xFF);
+
+    SDL_FillRect(panel, nullptr, bgColor);
+
+    SDL_Rect topBorder = {0, 0, panel->w, borderWidth};
+    SDL_Rect bottomBorder = {0, panel->h - borderWidth, panel->w, borderWidth};
+    SDL_Rect leftBorder = {0, 0, borderWidth, panel->h};
+    SDL_Rect rightBorder = {panel->w - borderWidth, 0, borderWidth, panel->h};
+    SDL_FillRect(panel, &topBorder, borderColor);
+    SDL_FillRect(panel, &bottomBorder, borderColor);
+    SDL_FillRect(panel, &leftBorder, borderColor);
+    SDL_FillRect(panel, &rightBorder, borderColor);
+
+    SDL_Rect dst = {padding, padding, textSurface->w, textSurface->h};
+    SDL_BlitSurface(textSurface, nullptr, panel, &dst);
+
+    SDL_FreeSurface(textSurface);
+    return panel;
 }
 
 SDL_Surface* OverlayManager::RenderTextOutlinedWrapped(TTF_Font* font, const char* text, SDL_Color textColor, SDL_Color outlineColor, int outlineWidth, int wrapWidth) {
