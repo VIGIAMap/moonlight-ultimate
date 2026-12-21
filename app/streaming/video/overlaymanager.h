@@ -43,6 +43,11 @@ public:
 private:
     void notifyOverlayUpdated(OverlayType type);
     SDL_Surface* RenderTextOutlinedWrapped(TTF_Font* font, const char* text, SDL_Color textColor, SDL_Color outlineColor, int outlineWidth, int wrapWidth);
+    // Moonlight Ultimate: wraps a rendered text surface in the dark Ultimate
+    // panel (navy background + cyan border) used for the in-stream stats
+    // overlay. Takes ownership of textSurface and returns the panel surface
+    // (or the original surface if the panel could not be created).
+    SDL_Surface* WrapUltimatePanel(SDL_Surface* textSurface);
 
     struct {
         bool enabled;

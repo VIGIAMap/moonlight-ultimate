@@ -2,6 +2,7 @@
 <resources>
     <!-- Moonlight Ultimate branding (see ULTIMATE.md) -->
     <string name="ultimate_header">MOONLIGHT ULTIMATE</string>
+    <string name="ultimate_tagline">STREAM YOUR PC GAMES ANYWHERE</string>
 
     <!-- Shortcut strings -->
     <string name="scut_deleted_pc">PC deleted</string>

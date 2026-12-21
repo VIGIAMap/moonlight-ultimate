@@ -903,29 +903,23 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
 
     if (stats.receivedFps > 0) {
         if (m_VideoDecoderCtx != nullptr) {
-#ifdef DISPLAY_BITRATE
+            // Moonlight Ultimate: always show the (already tracked) average/peak
+            // bitrate in the stats overlay and logs, instead of hiding it
+            // behind the undefined DISPLAY_BITRATE macro.
             double avgVideoMbps = m_BwTracker.GetAverageMbps();
             double peakVideoMbps = m_BwTracker.GetPeakMbps();
-#endif
 
             ret = snprintf(&output[offset],
                            length - offset,
                            "Video stream: %dx%d %.2f FPS (Codec: %s)\n"
-#ifdef DISPLAY_BITRATE
-                           "Bitrate: %.1f Mbps, Peak (%us): %.1f\n"
-#endif
-                           ,
+                           "Bitrate: %.1f Mbps, Peak (%us): %.1f\n",
                            m_VideoDecoderCtx->width,
                            m_VideoDecoderCtx->height,
                            stats.totalFps,
-                           codecString
-#ifdef DISPLAY_BITRATE
-                           ,
+                           codecString,
                            avgVideoMbps,
                            m_BwTracker.GetWindowSeconds(),
-                           peakVideoMbps
-#endif
-                           );
+                           peakVideoMbps);
             if (ret < 0 || ret >= length - offset) {
                 SDL_assert(false);
                 return;
@@ -2175,9 +2169,18 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
             addVideoStats(m_LastWndVideoStats, lastTwoWndStats);
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);
 
-            stringifyVideoStats(lastTwoWndStats,
-                                Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
-                                Session::get()->getOverlayManager().getOverlayMaxTextLength());
+            // Moonlight Ultimate overlay: brand header + video stats +
+            // quick-control hint (toggle combos handled in input/keyboard.cpp
+            // and input/gamepad.cpp, since the Qt window is hidden while
+            // streaming). snprintf truncates safely if the stats fill the buffer.
+            char statsText[1024];
+            stringifyVideoStats(lastTwoWndStats, statsText, sizeof(statsText));
+            snprintf(Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
+                     Session::get()->getOverlayManager().getOverlayMaxTextLength(),
+                     "MOONLIGHT ULTIMATE\n"
+                     "%s\n"
+                     "Ctrl+Alt+Shift+S or Back+L1+R1+X: toggle this overlay",
+                     statsText);
             Session::get()->getOverlayManager().setOverlayTextUpdated(Overlay::OverlayDebug);
         }
 

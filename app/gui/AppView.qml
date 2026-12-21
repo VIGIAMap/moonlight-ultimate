@@ -11,6 +11,8 @@ CenteredGridView {
     property AppModel appModel : createModel()
     property bool showHiddenGames
     property bool showGames
+    // Set by the launcher search field in main.qml; filters delegates by name
+    property string searchFilter: ""
 
     id: appGrid
     focus: true
