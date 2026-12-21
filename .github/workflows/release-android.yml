@@ -8,7 +8,7 @@ name: Release Android APK (Ultimate)
 
 on:
   release:
-    types: [published]
+    types: [published, prereleased]
   workflow_dispatch:
     inputs:
       tag:
@@ -27,7 +27,9 @@ permissions:
 
 concurrency:
   group: release-android-${{ github.ref }}
-  cancel-in-progress: false
+  # A prerelease can fire both published and prereleased; let the
+  # later run supersede the earlier duplicate.
+  cancel-in-progress: true
 
 jobs:
   build-and-release:
