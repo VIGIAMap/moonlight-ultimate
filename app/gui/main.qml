@@ -709,22 +709,29 @@ ApplicationWindow {
 
             NavigableToolButton {
                 property string browserUrl: ""
+                property string packageUrl: ""
+                property string packageSha256: ""
+                property string packageName: ""
+                property bool packageReady: false
+                property bool downloadInProgress: false
 
                 id: updateButton
 
                 iconSource: "qrc:/res/update.svg"
 
                 ToolTip.delay: 1000
-                ToolTip.timeout: 3000
+                ToolTip.timeout: 5000
                 ToolTip.visible: hovered || visible
 
-                // Invisible until we get a callback notifying us that
-                // an update is available
                 visible: false
 
                 onClicked: {
-                    if (SystemProperties.hasBrowser) {
-                        Qt.openUrlExternally(browserUrl);
+                    if (packageReady && !downloadInProgress) {
+                        downloadInProgress = true
+                        ToolTip.text = qsTr("Downloading and verifying update package...")
+                        AutoUpdateChecker.downloadPackage(packageUrl, packageSha256, packageName)
+                    } else if (SystemProperties.hasBrowser && browserUrl.length > 0) {
+                        Qt.openUrlExternally(browserUrl)
                     }
                 }
 
@@ -733,6 +740,25 @@ ApplicationWindow {
                     ToolTip.text = qsTr("Moonlight Ultimate update available: %1").arg(version)
                     updateButton.browserUrl = url
                     updateButton.visible = true
+                }
+
+                function updatePackageAvailable(version, assetName, url, sha256)
+                {
+                    updateButton.packageName = assetName
+                    updateButton.packageUrl = url
+                    updateButton.packageSha256 = sha256
+                    updateButton.packageReady = true
+                    ToolTip.text = qsTr("Update %1 is ready to download and verify.").arg(version)
+                }
+
+                function updateDownloadFinished(success, packagePath, error)
+                {
+                    updateButton.downloadInProgress = false
+                    if (success) {
+                        ToolTip.text = qsTr("Update package downloaded and SHA-256 verified. Installation is not automatic yet: %1").arg(packagePath)
+                    } else {
+                        ToolTip.text = qsTr("Update download failed: %1").arg(error)
+                    }
                 }
 
                 function updateCheckFinished(available, version, url, error)
@@ -748,6 +774,8 @@ ApplicationWindow {
 
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
+                    AutoUpdateChecker.onUpdatePackageAvailable.connect(updatePackageAvailable)
+                    AutoUpdateChecker.onUpdateDownloadFinished.connect(updateDownloadFinished)
                     AutoUpdateChecker.onUpdateCheckFinished.connect(updateCheckFinished)
                     AutoUpdateChecker.start()
                 }
