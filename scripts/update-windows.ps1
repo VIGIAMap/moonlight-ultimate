@@ -34,7 +34,9 @@ if (-not (Test-Path -LiteralPath $install -PathType Container)) {
 
 try {
     $running = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-    if ($running) { $running.WaitForExit() }
+    if ($running -and -not $running.WaitForExit(120000)) {
+        Fail "Moonlight did not exit within 120 seconds. Installation was cancelled."
+    }
 }
 catch {
     Fail "Could not wait for the Moonlight process to exit."
