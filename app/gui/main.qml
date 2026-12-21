@@ -108,9 +108,139 @@ ApplicationWindow {
         }
     }
 
+    // Moonlight Ultimate launcher shell. The existing StackView remains the
+    // owner of host, game, settings and streaming navigation.
+    Rectangle {
+        id: ultimateSidebar
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 204
+        color: "#0D1721"
+        border.color: "#1C3443"
+        border.width: 1
+        z: 2
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 8
+
+            Row {
+                width: parent.width
+                height: 66
+                spacing: 10
+                Label {
+                    text: "M"
+                    color: "#35D6E8"
+                    font.pixelSize: 38
+                    font.bold: true
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        text: "MOONLIGHT"
+                        color: "#EAF2F8"
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+                    Label {
+                        text: "ULTIMATE"
+                        color: "#35D6E8"
+                        font.pixelSize: 12
+                        font.letterSpacing: 3
+                        font.bold: true
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: "#203746"
+            }
+
+            Label {
+                text: "WORKSPACE"
+                color: "#71899A"
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 1.5
+                leftPadding: 8
+                topPadding: 12
+                bottomPadding: 4
+            }
+
+            Repeater {
+                model: [
+                    { title: "Início", glyph: "⌂", page: "home" },
+                    { title: "Computadores", glyph: "▣", page: "pcs" },
+                    { title: "Definições", glyph: "⚙", page: "settings" }
+                ]
+
+                delegate: ItemDelegate {
+                    width: ultimateSidebar.width - 28
+                    height: 46
+                    highlighted: (modelData.page === "settings" && stackView.currentItem instanceof SettingsView) ||
+                                 (modelData.page !== "settings" && !(stackView.currentItem instanceof SettingsView))
+                    background: Rectangle {
+                        radius: 9
+                        color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
+                        border.width: parent.highlighted ? 1 : 0
+                        border.color: "#35D6E8"
+                    }
+                    contentItem: Row {
+                        spacing: 13
+                        Label {
+                            text: modelData.glyph
+                            color: parent.parent.highlighted ? "#35D6E8" : "#AFC2D0"
+                            font.pixelSize: 20
+                            width: 24
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            text: modelData.title
+                            color: "#EAF2F8"
+                            font.pixelSize: 13
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                    onClicked: {
+                        if (modelData.page === "settings") {
+                            navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                        } else {
+                            navigateTo(initialView, PcView)
+                        }
+                    }
+                }
+            }
+
+            Item { width: 1; height: 1; Layout.fillHeight: true }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: "#203746"
+            }
+            Label {
+                text: "ULTIMATE EDITION"
+                color: "#EAF2F8"
+                font.pixelSize: 11
+                font.bold: true
+            }
+            Label {
+                text: "Balanced experience"
+                color: "#7F98A9"
+                font.pixelSize: 10
+            }
+        }
+    }
+
     StackView {
         id: stackView
         anchors.fill: parent
+        anchors.leftMargin: ultimateSidebar.width
         focus: true
 
         Component.onCompleted: {
