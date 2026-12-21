@@ -58,6 +58,18 @@ try {
         Fail "Package payload is empty."
     }
 
+    # Validate the executable before touching the current installation.
+    $stagedExecutable = Join-Path $payload $ExecutableName
+    if (-not (Test-Path -LiteralPath $stagedExecutable -PathType Leaf)) {
+        Fail "Package payload does not contain the expected application executable."
+    }
+
+    # Bound expanded payload size to reduce decompression-bomb risk.
+    $expandedBytes = ($files | Measure-Object -Property Length -Sum).Sum
+    if ($expandedBytes -gt 2GB) {
+        Fail "Expanded update payload exceeds the 2 GB safety limit."
+    }
+
     # Refuse path traversal and only replace files present in the payload.
     foreach ($file in $files) {
         $relative = $file.FullName.Substring($payload.Length).TrimStart('\','/')
