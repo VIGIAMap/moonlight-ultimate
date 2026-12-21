@@ -104,8 +104,12 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
 - **v4** (`12.2-ultimate.4`): header do launcher do mockup aprovado — marca
   de lua crescente ciano + wordmark + tagline "STREAM YOUR PC GAMES
   ANYWHERE" (retrato/paisagem) e nomes dos PCs em branco bold
+- **v5** (`12.2-ultimate.5`): layout do mockup corrigido por feedback — cartões
+  de PC largos/horizontais com estado em direto (Online/Pareamento/Offline),
+  grelha de jogos a 3 colunas e barra inferior HOME/GAMES/SETTINGS/ADD PC
+  com ações reais nas telas de PCs e de jogos
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1`, `.2`, `.3` e `.4`, via workflow
+  `android-12.2-ultimate.1` … `.5`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming/overlay).

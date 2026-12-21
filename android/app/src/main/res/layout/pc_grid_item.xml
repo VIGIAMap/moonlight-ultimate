@@ -1,45 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Moonlight Ultimate PC host card: wide horizontal card (icon left,
+     name + live status right), following the approved launcher concept. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_width="match_parent"
+    android:layout_height="96dp"
+    android:layout_margin="5dp"
     android:background="@drawable/ultimate_grid_item_background"
-    android:padding="20dp">
+    android:padding="12dp">
     <RelativeLayout
         android:id="@+id/grid_image_layout"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_centerVertical="true">
         <ImageView
             android:id="@+id/grid_image"
-            android:layout_centerHorizontal="true"
-            android:layout_width="125dp"
-            android:layout_height="125dp">
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_centerInParent="true">
         </ImageView>
         <ImageView
             android:id="@+id/grid_overlay"
-            android:layout_centerHorizontal="true"
-            android:layout_marginTop="28dp"
-            android:layout_width="50dp"
-            android:layout_height="50dp">
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_centerInParent="true">
         </ImageView>
         <ProgressBar
             android:id="@+id/grid_spinner"
-            android:layout_centerHorizontal="true"
-            android:layout_marginTop="28dp"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_centerInParent="true"
             android:indeterminate="true">
         </ProgressBar>
     </RelativeLayout>
-    <TextView
-        android:id="@+id/grid_text"
-        android:layout_width="125dp"
+    <LinearLayout
+        android:id="@+id/grid_text_layout"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/grid_image_layout"
-        android:layout_marginTop="10dp"
-        android:layout_centerHorizontal="true"
-        android:gravity="center"
-        android:textColor="#EAF2F8"
-        android:textStyle="bold"
-        android:textSize="18sp" >
-    </TextView>
+        android:layout_centerVertical="true"
+        android:layout_toRightOf="@id/grid_image_layout"
+        android:layout_marginLeft="12dp"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/grid_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="start"
+            android:textColor="#EAF2F8"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:maxLines="2"
+            android:ellipsize="end" >
+        </TextView>
+        <TextView
+            android:id="@+id/grid_subtext"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:gravity="start"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:ellipsize="end" >
+        </TextView>
+    </LinearLayout>
 </RelativeLayout>
