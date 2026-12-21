@@ -2,6 +2,8 @@
 <resources>
     <!-- Moonlight Ultimate branding (see ULTIMATE.md) -->
     <string name="ultimate_header">MOONLIGHT ULTIMATE</string>
+    <string name="ultimate_wordmark_main">MOONLIGHT</string>
+    <string name="ultimate_wordmark_accent">ULTIMATE</string>
     <string name="ultimate_tagline">STREAM YOUR PC GAMES ANYWHERE</string>
     <string name="ultimate_status_online">Online</string>
     <string name="ultimate_status_pairing">Pairing required</string>
@@ -326,4 +328,42 @@
     <string name="analogscroll_none">None (both sticks move the mouse)</string>
     <string name="analogscroll_right">Right analog stick</string>
     <string name="analogscroll_left">Left analog stick</string>
+    <string name="title_preset">Quality preset</string>
+    <string name="summary_preset">Quick profiles that set resolution, frame rate and bitrate together. Changing any of them manually switches back to Custom.</string>
+    <string name="preset_max">Maximum quality</string>
+    <string name="preset_balanced">Balanced</string>
+    <string name="preset_fast">Fast / battery saver</string>
+    <string name="preset_custom">Custom</string>
+    <string name="summary_checkbox_stretch_video">Stretch the video to fill the screen. May distort the image on screens with a different aspect ratio.</string>
+
+    <string name="ultimate_tools_title">Connection &amp; controller test</string>
+    <string name="ultimate_network_check_title">Network check</string>
+    <string name="ultimate_network_check_description">Checks the active connection reported by Android. This does not measure latency to your PC or guarantee that Sunshine is reachable.</string>
+    <string name="ultimate_network_refresh">Refresh network status</string>
+    <string name="ultimate_network_unavailable">Network information is unavailable on this device.</string>
+    <string name="ultimate_network_disconnected">No active network connection.</string>
+    <string name="ultimate_network_wifi">Wi-Fi</string>
+    <string name="ultimate_network_ethernet">Ethernet</string>
+    <string name="ultimate_network_mobile">Mobile data</string>
+    <string name="ultimate_network_vpn">VPN</string>
+    <string name="ultimate_network_other">Other connection</string>
+    <string name="ultimate_status_yes">yes</string>
+    <string name="ultimate_status_no">no</string>
+    <string name="ultimate_network_validated">Android reports internet access is validated.</string>
+    <string name="ultimate_network_not_validated">Android has not confirmed internet access.</string>
+    <string name="ultimate_network_result">Connection: %1$s
+Internet available: %2$s
+%3$s</string>
+    <string name="ultimate_network_connected_legacy">Connected via %1$s. Detailed validation requires Android 6 or newer.</string>
+    <string name="ultimate_controller_check_title">Controller test</string>
+    <string name="ultimate_controller_check_description">Connect a gamepad, press buttons and move the sticks. This checks local Android input only; it does not test the PC or the stream.</string>
+    <string name="ultimate_controller_waiting">Press a gamepad button or move a stick to see input here.</string>
+    <string name="ultimate_controller_none">No physical gamepad is currently detected. Connect one and reopen this screen.</string>
+    <string name="ultimate_controller_detected">Detected controller(s):</string>
+    <string name="ultimate_controller_button_down">%1$s — pressed: %2$s</string>
+    <string name="ultimate_controller_button_up">%1$s — released: %2$s</string>
+    <string name="ultimate_controller_axes">%1$s — active axes: %2$s</string>
+    <string name="ultimate_controller_unknown">Controller</string>
+    <string name="ultimate_preflight_link_title">Connection &amp; controller test</string>
+    <string name="ultimate_preflight_link_summary">Check Android network status and test a connected gamepad.</string>
 </resources>

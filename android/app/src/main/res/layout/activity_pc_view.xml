@@ -10,7 +10,7 @@
         android:id="@+id/ultimateHomeScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/settingsButton"
+        android:layout_below="@id/ultimateHeaderText"
         android:layout_above="@id/ultimateBottomNav"
         android:fillViewport="true">
 
@@ -82,7 +82,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/ultimate_section_games"
-                    android:textColor="@color/ultimate_accent"
+                    android:textColor="@android:color/white"
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
@@ -139,6 +139,7 @@
         android:layout_alignParentLeft="true"
         android:layout_alignParentStart="true"
         android:layout_alignParentTop="true"
+        android:visibility="gone"
         android:src="@drawable/ic_settings"
         android:preferKeepClear="true"
         style="?android:attr/borderlessButtonStyle"/>
@@ -150,62 +151,74 @@
         android:cropToPadding="false"
         android:scaleType="fitXY"
         android:layout_alignParentTop="true"
-        android:layout_toRightOf="@+id/settingsButton"
-        android:layout_toEndOf="@id/settingsButton"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
         android:src="@drawable/ic_help"
         android:preferKeepClear="true"
         style="?android:attr/borderlessButtonStyle"/>
 
-    <!-- Moonlight Ultimate header: moon mark + wordmark + tagline (see ULTIMATE.md) -->
+    <!-- Moonlight Ultimate header (ultimate.8, mockup menu-android-home-v3):
+         moon mark stacked over the two-tone wordmark + tagline, left aligned.
+         The gear/add header buttons are hidden in portrait (the bottom nav
+         owns those actions); Help stays top-right. -->
     <LinearLayout
         android:id="@+id/ultimateHeaderText"
         android:layout_width="wrap_content"
-        android:layout_height="65dp"
+        android:layout_height="wrap_content"
+        android:layout_alignParentLeft="true"
+        android:layout_alignParentStart="true"
         android:layout_alignParentTop="true"
-        android:layout_toRightOf="@id/helpButton"
-        android:layout_toEndOf="@id/helpButton"
-        android:layout_toLeftOf="@id/manuallyAddPc"
-        android:layout_toStartOf="@id/manuallyAddPc"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:layout_marginLeft="16dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical">
 
         <ImageView
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:src="@drawable/ultimate_moon_logo"
             android:contentDescription="@string/ultimate_header" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginLeft="10dp"
-            android:layout_marginStart="10dp"
-            android:orientation="vertical">
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/ultimate_header"
-                android:textColor="@color/ultimate_accent"
-                android:textSize="14sp"
+                android:text="@string/ultimate_wordmark_main"
+                android:textColor="@android:color/white"
+                android:textSize="22sp"
                 android:textStyle="bold"
-                android:letterSpacing="0.15"
-                android:singleLine="true"
-                android:ellipsize="end" />
+                android:letterSpacing="0.06"
+                android:singleLine="true" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/ultimate_tagline"
-                android:textColor="@color/ultimate_muted"
-                android:textSize="8sp"
-                android:letterSpacing="0.1"
-                android:singleLine="true"
-                android:ellipsize="end" />
+                android:layout_marginLeft="6dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/ultimate_wordmark_accent"
+                android:textColor="@color/ultimate_accent"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:singleLine="true" />
 
         </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/ultimate_tagline"
+            android:textColor="@color/ultimate_muted"
+            android:textSize="10sp"
+            android:letterSpacing="0.1"
+            android:singleLine="true"
+            android:ellipsize="end" />
 
     </LinearLayout>
 
@@ -218,6 +231,7 @@
         android:layout_alignParentTop="true"
         android:layout_alignParentEnd="true"
         android:layout_alignParentRight="true"
+        android:visibility="gone"
         android:src="@drawable/ic_add"
         android:preferKeepClear="true"
         style="?android:attr/borderlessButtonStyle"/>
@@ -250,12 +264,20 @@
             android:focusable="true"
             android:gravity="center"
             android:orientation="vertical">
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ultimate_ic_home"
-                android:tint="@color/ultimate_accent"
-                android:contentDescription="@string/ultimate_nav_home" />
+            <FrameLayout
+                android:layout_width="52dp"
+                android:layout_height="28dp"
+                android:background="@drawable/ultimate_nav_pill"
+                android:gravity="center">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ultimate_ic_home"
+                    android:tint="@android:color/white"
+                    android:contentDescription="@string/ultimate_nav_home" />
+            </FrameLayout>
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

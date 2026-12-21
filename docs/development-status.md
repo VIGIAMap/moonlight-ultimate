@@ -112,8 +112,28 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   único com COMPUTERS + GAMES (grelha alimentada pela cache real do primeiro
   PC pareado) e ecrã Add PC redesenhado (passos Address→Pair→PIN, campo
   Ultimate, botão CONNECT)
+- **v7** (`12.2-ultimate.7`, PRs #6/#7): suporte a assinatura estável via
+  GitHub Secrets (`ULTIMATE_*`, PKCS12) com fallback debug; a build `.7`
+  confirmou no log que os secrets ainda não estavam configurados no repo
+  (utilizador tem de os criar como *Repository secrets*)
+- **v8** (`12.2-ultimate.8`): polimento do menu principal Android do mockup
+  `docs/mockups/menu-android-home-v3.png` (opção 1) — header empilhado
+  (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
+  HOME da barra inferior, título GAMES em branco; o utilizador confirmou
+  manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v11** (`12.2-ultimate.11`): ferramentas práticas nas Settings — estado
+  da rede reportado pelo Android e teste local de comandos (botões/sticks);
+  sem declarar latência/alcance ao PC que não foi medido.
+- **v10** (`12.2-ultimate.10`): Settings com predefinições de qualidade
+  (Máxima/Equilibrado/Rápido), dependência HDR/formato, overlay de desempenho
+  em Streaming e textos/resumos novos em PT-PT. Resolução/FPS automáticos
+  continuam adiados para uma fase com teste em dispositivo.
+- **v9** (`12.2-ultimate.9`): correção de insets — a barra inferior do
+  menu ficava por baixo dos botões digitais/gesto do telemóvel
+  (edge-to-edge do targetSdk 36); `PcView`/`AppView` passam padding
+  inferior igual ao inset da barra do sistema
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1` … `.6`, via workflow
+  `android-12.2-ultimate.1` … `.8`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming/overlay).

@@ -137,4 +137,16 @@
         <item>right</item>
         <item>left</item>
     </string-array>
+    <string-array name="preset_names">
+        <item>@string/preset_max</item>
+        <item>@string/preset_balanced</item>
+        <item>@string/preset_fast</item>
+        <item>@string/preset_custom</item>
+    </string-array>
+    <string-array name="preset_values" translatable="false">
+        <item>max</item>
+        <item>balanced</item>
+        <item>fast</item>
+        <item>custom</item>
+    </string-array>
 </resources>

@@ -125,6 +125,13 @@ public class StreamSettings extends Activity {
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
+        // Moonlight Ultimate quality presets (ultimate.10)
+        private static final String PRESET_PREF_STRING = "list_preset";
+        private static final String PRESET_MAX = "max";
+        private static final String PRESET_BALANCED = "balanced";
+        private static final String PRESET_FAST = "fast";
+        private static final String PRESET_CUSTOM = "custom";
+
         private void setValue(String preferenceKey, String value) {
             ListPreference pref = (ListPreference) findPreference(preferenceKey);
 
@@ -263,6 +270,151 @@ public class StreamSettings extends Activity {
                     .apply();
         }
 
+        private static boolean isDefaultResolution(String res) {
+            return res.equals("640x360") || res.equals("854x480") || res.equals("1280x720")
+                    || res.equals("1920x1080") || res.equals("2560x1440") || res.equals("3840x2160");
+        }
+
+        private static long resolutionPixels(String res) {
+            int x = res.indexOf('x');
+            if (x < 0) {
+                return 0;
+            }
+            try {
+                return (long) Integer.parseInt(res.substring(0, x)) * Integer.parseInt(res.substring(x + 1));
+            }
+            catch (NumberFormatException e) {
+                return 0;
+            }
+        }
+
+        private boolean listContainsValue(String preferenceKey, String value) {
+            ListPreference pref = (ListPreference) findPreference(preferenceKey);
+            if (pref == null) {
+                return false;
+            }
+            for (CharSequence entryValue : pref.getEntryValues()) {
+                if (value.equals(entryValue.toString())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Highest resolution offered on this device: prefer the native entry
+        // (appended at runtime), otherwise the largest fixed resolution.
+        private String getMaxResolutionValue() {
+            ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+            String nativeValue = null;
+            String bestValue = PreferenceConfiguration.DEFAULT_RESOLUTION;
+            long bestPixels = -1;
+            for (CharSequence entryValue : pref.getEntryValues()) {
+                String value = entryValue.toString();
+                if (!isDefaultResolution(value)) {
+                    nativeValue = value;
+                }
+                long pixels = resolutionPixels(value);
+                if (pixels > bestPixels) {
+                    bestPixels = pixels;
+                    bestValue = value;
+                }
+            }
+            return nativeValue != null ? nativeValue : bestValue;
+        }
+
+        // Highest frame rate offered on this device.
+        private String getMaxFpsValue() {
+            ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
+            int best = 0;
+            String bestValue = PreferenceConfiguration.DEFAULT_FPS;
+            for (CharSequence entryValue : pref.getEntryValues()) {
+                try {
+                    int fps = Integer.parseInt(entryValue.toString());
+                    if (fps > best) {
+                        best = fps;
+                        bestValue = entryValue.toString();
+                    }
+                }
+                catch (NumberFormatException ignored) {
+                }
+            }
+            return bestValue;
+        }
+
+        private String getCurrentPreset(SharedPreferences prefs) {
+            String res = prefs.getString(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.DEFAULT_RESOLUTION);
+            String fps = prefs.getString(PreferenceConfiguration.FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS);
+            int bitrate = prefs.getInt(PreferenceConfiguration.BITRATE_PREF_STRING, 0);
+            if (bitrate == 0) {
+                bitrate = PreferenceConfiguration.getDefaultBitrate(res, fps);
+            }
+            if (res.equals("1280x720") && fps.equals("60")
+                    && bitrate == PreferenceConfiguration.getDefaultBitrate("1280x720", "60")) {
+                return PRESET_BALANCED;
+            }
+            if (res.equals("1280x720") && fps.equals("30")
+                    && bitrate == PreferenceConfiguration.getDefaultBitrate("1280x720", "30")) {
+                return PRESET_FAST;
+            }
+            if (res.equals(getMaxResolutionValue()) && fps.equals(getMaxFpsValue())
+                    && bitrate == PreferenceConfiguration.getDefaultBitrate(res, fps)) {
+                return PRESET_MAX;
+            }
+            return PRESET_CUSTOM;
+        }
+
+        private void markPresetCustom() {
+            ListPreference presetPref = (ListPreference) findPreference(PRESET_PREF_STRING);
+            if (presetPref != null && !PRESET_CUSTOM.equals(presetPref.getValue())) {
+                presetPref.setValue(PRESET_CUSTOM);
+            }
+        }
+
+        private void applyPreset(String preset) {
+            String res;
+            String fps;
+            if (preset.equals(PRESET_MAX)) {
+                res = getMaxResolutionValue();
+                fps = getMaxFpsValue();
+            }
+            else if (preset.equals(PRESET_BALANCED)) {
+                res = "1280x720";
+                fps = "60";
+            }
+            else if (preset.equals(PRESET_FAST)) {
+                res = "1280x720";
+                fps = "30";
+            }
+            else {
+                return;
+            }
+
+            // Guard against values that were removed for unsupported hardware
+            if (!listContainsValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, res)) {
+                res = "1280x720";
+            }
+            if (!listContainsValue(PreferenceConfiguration.FPS_PREF_STRING, fps)) {
+                fps = "60";
+            }
+
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+            setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, res);
+            setValue(PreferenceConfiguration.FPS_PREF_STRING, fps);
+            resetBitrateToDefault(prefs, res, fps);
+
+            // Refresh the screen so the lists/summaries reflect the new values
+            final Handler h = new Handler();
+            h.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    StreamSettings settingsActivity = (StreamSettings) SettingsFragment.this.getActivity();
+                    if (settingsActivity != null) {
+                        settingsActivity.reloadSettings();
+                    }
+                }
+            }, 300);
+        }
+
         @Override
         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
             View view = super.onCreateView(inflater, container, savedInstanceState);
@@ -276,6 +428,17 @@ public class StreamSettings extends Activity {
 
             addPreferencesFromResource(R.xml.preferences);
             PreferenceScreen screen = getPreferenceScreen();
+
+            Preference toolsPreference = findPreference("ultimate_preflight_tools");
+            if (toolsPreference != null) {
+                toolsPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        startActivity(new Intent(getActivity(), com.limelight.UltimateToolsActivity.class));
+                        return true;
+                    }
+                });
+            }
 
             // hide on-screen controls category on non touch screen devices
             if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
@@ -611,6 +774,37 @@ public class StreamSettings extends Activity {
                 }
             }
 
+            // HDR requires HEVC or AV1: disable the toggle when the video
+            // format is forced to H.264 (the pref may already be removed above
+            // on devices without HDR10 support).
+            Preference hdrToggle = findPreference("checkbox_enable_hdr");
+            if (hdrToggle != null) {
+                SharedPreferences formatPrefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+                if ("neverh265".equals(formatPrefs.getString("video_format", "auto"))) {
+                    hdrToggle.setEnabled(false);
+                }
+            }
+
+            // Re-evaluate the HDR toggle when the video format changes
+            findPreference("video_format").setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+                @Override
+                public boolean onPreferenceChange(Preference preference, Object newValue) {
+                    final Handler h = new Handler();
+                    h.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            StreamSettings settingsActivity = (StreamSettings) SettingsFragment.this.getActivity();
+                            if (settingsActivity != null) {
+                                settingsActivity.reloadSettings();
+                            }
+                        }
+                    }, 500);
+
+                    // Allow the original preference change to take place
+                    return true;
+                }
+            });
+
             // Add a listener to the FPS and resolution preference
             // so the bitrate can be auto-adjusted
             findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
@@ -641,6 +835,9 @@ public class StreamSettings extends Activity {
                     // Write the new bitrate value
                     resetBitrateToDefault(prefs, valueStr, null);
 
+                    // Manual change: the preset no longer matches
+                    markPresetCustom();
+
                     // Allow the original preference change to take place
                     return true;
                 }
@@ -663,10 +860,40 @@ public class StreamSettings extends Activity {
                     // Write the new bitrate value
                     resetBitrateToDefault(prefs, null, valueStr);
 
+                    // Manual change: the preset no longer matches
+                    markPresetCustom();
+
                     // Allow the original preference change to take place
                     return true;
                 }
             });
+
+            // Moonlight Ultimate quality presets: reflect the current
+            // settings and apply resolution/FPS/bitrate together.
+            ListPreference presetPref = (ListPreference) findPreference(PRESET_PREF_STRING);
+            if (presetPref != null) {
+                SharedPreferences presetPrefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+                presetPref.setValue(getCurrentPreset(presetPrefs));
+                presetPref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+                    @Override
+                    public boolean onPreferenceChange(Preference preference, Object newValue) {
+                        applyPreset((String) newValue);
+                        return true;
+                    }
+                });
+            }
+
+            // Changing the bitrate manually also makes the preset custom
+            Preference bitratePref = findPreference(PreferenceConfiguration.BITRATE_PREF_STRING);
+            if (bitratePref != null) {
+                bitratePref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+                    @Override
+                    public boolean onPreferenceChange(Preference preference, Object newValue) {
+                        markPresetCustom();
+                        return true;
+                    }
+                });
+            }
         }
     }
 }

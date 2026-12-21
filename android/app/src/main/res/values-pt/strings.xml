@@ -254,4 +254,42 @@
     <string name="analogscroll_left">Stick analógico esquerdo</string>
     <string name="title_analog_scrolling">Usar um stick analógico para fazer scroll</string>
     <string name="summary_analog_scrolling">Selecciona um stick analógico para fazer scroll quando a emulação de rato está ativada</string>
+    <string name="title_preset">Predefinição de qualidade</string>
+    <string name="summary_preset">Perfis rápidos que definem resolução, taxa de fotogramas e bitrate em conjunto. Alterar qualquer um manualmente volta a Personalizado.</string>
+    <string name="preset_max">Qualidade máxima</string>
+    <string name="preset_balanced">Equilibrado</string>
+    <string name="preset_fast">Rápido / poupança de bateria</string>
+    <string name="preset_custom">Personalizado</string>
+    <string name="summary_checkbox_stretch_video">Esticar o vídeo para preencher o ecrã. Pode distorcer a imagem em ecrãs com proporção diferente.</string>
+
+    <string name="ultimate_tools_title">Teste de ligação e comando</string>
+    <string name="ultimate_network_check_title">Verificação da rede</string>
+    <string name="ultimate_network_check_description">Verifica a ligação ativa reportada pelo Android. Não mede a latência até ao PC nem garante que o Sunshine esteja acessível.</string>
+    <string name="ultimate_network_refresh">Atualizar estado da rede</string>
+    <string name="ultimate_network_unavailable">Não foi possível obter informações da rede neste dispositivo.</string>
+    <string name="ultimate_network_disconnected">Sem ligação de rede ativa.</string>
+    <string name="ultimate_network_wifi">Wi-Fi</string>
+    <string name="ultimate_network_ethernet">Ethernet</string>
+    <string name="ultimate_network_mobile">Dados móveis</string>
+    <string name="ultimate_network_vpn">VPN</string>
+    <string name="ultimate_network_other">Outra ligação</string>
+    <string name="ultimate_status_yes">sim</string>
+    <string name="ultimate_status_no">não</string>
+    <string name="ultimate_network_validated">O Android confirma que há acesso à Internet.</string>
+    <string name="ultimate_network_not_validated">O Android ainda não confirmou o acesso à Internet.</string>
+    <string name="ultimate_network_result">Ligação: %1$s
+Internet disponível: %2$s
+%3$s</string>
+    <string name="ultimate_network_connected_legacy">Ligado por %1$s. A verificação detalhada requer Android 6 ou mais recente.</string>
+    <string name="ultimate_controller_check_title">Teste do comando</string>
+    <string name="ultimate_controller_check_description">Liga um comando, prime os botões e move os sticks. Este teste verifica apenas a entrada local do Android — não testa o PC nem a transmissão.</string>
+    <string name="ultimate_controller_waiting">Prime um botão do comando ou move um stick para ver a entrada aqui.</string>
+    <string name="ultimate_controller_none">Não foi detetado nenhum comando físico. Liga um e volta a abrir este ecrã.</string>
+    <string name="ultimate_controller_detected">Comando(s) detetado(s):</string>
+    <string name="ultimate_controller_button_down">%1$s — premido: %2$s</string>
+    <string name="ultimate_controller_button_up">%1$s — libertado: %2$s</string>
+    <string name="ultimate_controller_axes">%1$s — eixos ativos: %2$s</string>
+    <string name="ultimate_controller_unknown">Comando</string>
+    <string name="ultimate_preflight_link_title">Teste de ligação e comando</string>
+    <string name="ultimate_preflight_link_summary">Verifica a rede no Android e testa um comando ligado.</string>
 </resources>
