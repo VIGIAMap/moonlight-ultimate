@@ -82,8 +82,13 @@ jobs:
           fi
 
       - name: Verify APK signature
-        if: ${{ secrets.ULTIMATE_KEYSTORE_BASE64 != '' }}
+        env:
+          ULTIMATE_KEYSTORE_B64: ${{ secrets.ULTIMATE_KEYSTORE_BASE64 }}
         run: |
+          if [ -z "$ULTIMATE_KEYSTORE_B64" ]; then
+            echo "No stable signing secret configured; skipping signature verification."
+            exit 0
+          fi
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk | head -20
 
