@@ -7,6 +7,8 @@ name: Release Android APK (Ultimate)
 # a Release asset does not.
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -71,7 +73,7 @@ jobs:
       - name: Publish GitHub Release with APK asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
           ASSET: dist/MoonlightUltimate-Android-12.2-ultimate.1-debug.apk
         run: |
