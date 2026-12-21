@@ -9,6 +9,9 @@
 #include <QRegularExpression>
 #include <QUrl>
 #include <QDebug>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFileInfo>
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent),
@@ -17,9 +20,122 @@ AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
 {
     m_Nam->setStrictTransportSecurityEnabled(true);
     m_Nam->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
-    connect(m_Nam, &QNetworkAccessManager::finished,
-            this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
     parseStringToVersionQuad(m_CurrentVersion, m_CurrentVersionQuad);
+
+void AutoUpdateChecker::downloadPackage(const QString& url,
+                                        const QString& expectedSha256,
+                                        const QString& assetName)
+{
+    if (m_DownloadReply || m_DownloadFile || m_DownloadHash) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Já existe um download em curso."));
+        return;
+    }
+
+    const QUrl downloadUrl(url);
+    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
+    const bool knownAsset = assetName == QStringLiteral("MoonlightUltimate-win-x64.zip") ||
+                            assetName == QStringLiteral("MoonlightUltimate-win-arm64.zip");
+    if (!downloadUrl.isValid() || downloadUrl.scheme() != QStringLiteral("https") ||
+        !digestPattern.match(expectedSha256).hasMatch() || !knownAsset) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Dados do pacote de atualização inválidos."));
+        return;
+    }
+
+    const QString tempDirectory = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    if (tempDirectory.isEmpty()) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Diretório temporário indisponível."));
+        return;
+    }
+
+    m_DownloadPath = QDir(tempDirectory).filePath(
+        QStringLiteral("MoonlightUltimate-") + assetName);
+    m_DownloadFile = new QSaveFile(m_DownloadPath, this);
+    if (!m_DownloadFile->open(QIODevice::WriteOnly)) {
+        const QString error = m_DownloadFile->errorString();
+        delete m_DownloadFile;
+        m_DownloadFile = nullptr;
+        emit onUpdateDownloadFinished(false, QString(), error);
+        return;
+    }
+
+    m_ExpectedSha256 = expectedSha256.toLower();
+    m_DownloadHash = new QCryptographicHash(QCryptographicHash::Sha256);
+    m_DownloadedBytes = 0;
+
+    QNetworkRequest request(downloadUrl);
+    request.setRawHeader("User-Agent", "Moonlight-Ultimate-Updater");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(120000);
+    m_DownloadReply = m_Nam->get(request);
+    connect(m_DownloadReply, &QNetworkReply::readyRead,
+            this, &AutoUpdateChecker::handlePackageReadyRead);
+    connect(m_DownloadReply, &QNetworkReply::finished,
+            this, &AutoUpdateChecker::handlePackageDownloadFinished);
+}
+
+void AutoUpdateChecker::handlePackageReadyRead()
+{
+    if (!m_DownloadReply || !m_DownloadFile || !m_DownloadHash)
+        return;
+
+    const QByteArray data = m_DownloadReply->readAll();
+    constexpr qint64 maximumPackageSize = 1024LL * 1024LL * 1024LL;
+    if (m_DownloadedBytes > maximumPackageSize - data.size()) {
+        m_DownloadReply->abort();
+        return;
+    }
+
+    if (m_DownloadFile->write(data) != data.size()) {
+        m_DownloadReply->abort();
+        return;
+    }
+    m_DownloadHash->addData(data);
+    m_DownloadedBytes += data.size();
+}
+
+void AutoUpdateChecker::handlePackageDownloadFinished()
+{
+    if (!m_DownloadReply)
+        return;
+
+    QNetworkReply* reply = m_DownloadReply;
+    handlePackageReadyRead();
+    const QString networkError = reply->error() == QNetworkReply::NoError
+        ? QString() : reply->errorString();
+    const QByteArray actualDigest = m_DownloadHash
+        ? m_DownloadHash->result().toHex() : QByteArray();
+
+    bool success = networkError.isEmpty() && m_DownloadFile && m_DownloadHash &&
+                   actualDigest == m_ExpectedSha256.toLatin1() &&
+                   m_DownloadedBytes > 0;
+    QString error = networkError;
+    if (error.isEmpty() && actualDigest != m_ExpectedSha256.toLatin1())
+        error = QStringLiteral("A verificação SHA-256 falhou. O pacote foi rejeitado.");
+    if (error.isEmpty() && m_DownloadedBytes == 0)
+        error = QStringLiteral("O pacote descarregado está vazio.");
+
+    if (success && !m_DownloadFile->commit()) {
+        success = false;
+        error = m_DownloadFile->errorString();
+    }
+    if (!success && m_DownloadFile)
+        m_DownloadFile->cancelWriting();
+
+    const QString path = success ? m_DownloadPath : QString();
+    delete m_DownloadFile;
+    m_DownloadFile = nullptr;
+    delete m_DownloadHash;
+    m_DownloadHash = nullptr;
+    m_DownloadReply = nullptr;
+    reply->deleteLater();
+
+    if (!success)
+        QFile::remove(m_DownloadPath);
+
+    emit onUpdateDownloadFinished(success, path, error);
+}
+
 }
 
 void AutoUpdateChecker::start()
@@ -39,7 +155,8 @@ void AutoUpdateChecker::start()
     request.setAttribute(QNetworkRequest::HTTP2AllowedAttribute, true);
 #endif
     request.setTransferTimeout(15000);
-    m_Nam->get(request);
+    QNetworkReply* reply = m_Nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
 }
 
 void AutoUpdateChecker::parseStringToVersionQuad(QString string, QVector<int>& version)
@@ -72,8 +189,11 @@ int AutoUpdateChecker::compareVersion(const QVector<int>& version1, const QVecto
     return 0;
 }
 
-void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
+void AutoUpdateChecker::handleUpdateCheckRequestFinished()
 {
+    QNetworkReply* reply = qobject_cast<QNetworkReply*>(sender());
+    if (!reply)
+        return;
     m_CheckInProgress = false;
     const QNetworkReply::NetworkError networkError = reply->error();
     const QString networkErrorText = reply->errorString();
