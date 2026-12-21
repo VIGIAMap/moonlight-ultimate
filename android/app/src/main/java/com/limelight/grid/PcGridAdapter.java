@@ -73,6 +73,37 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
             txtView.setAlpha(0.4f);
         }
 
+        // Moonlight Ultimate wide host card: live status line under the PC
+        // name (Online / Pairing required / Offline / Checking), colored to
+        // match the launcher concept. Data comes from the same state the
+        // overlay icon above reflects.
+        TextView subTextView = parentView.findViewById(R.id.grid_subtext);
+        if (subTextView != null) {
+            int statusTextRes;
+            int statusColor;
+            if (obj.details.state == ComputerDetails.State.ONLINE) {
+                if (obj.details.pairState == PairingManager.PairState.PAIRED) {
+                    statusTextRes = R.string.ultimate_status_online;
+                    statusColor = 0xFF27C58B;
+                }
+                else {
+                    statusTextRes = R.string.ultimate_status_pairing;
+                    statusColor = 0xFF35D6E8;
+                }
+            }
+            else if (obj.details.state == ComputerDetails.State.OFFLINE) {
+                statusTextRes = R.string.ultimate_status_offline;
+                statusColor = 0xFF91A8B8;
+            }
+            else {
+                statusTextRes = R.string.ultimate_status_checking;
+                statusColor = 0xFF91A8B8;
+            }
+            subTextView.setText(statusTextRes);
+            subTextView.setTextColor(statusColor);
+            subTextView.setAlpha(obj.details.state == ComputerDetails.State.ONLINE ? 1.0f : 0.7f);
+        }
+
         if (obj.details.state == ComputerDetails.State.OFFLINE) {
             overlayView.setImageResource(R.drawable.ic_pc_offline);
             overlayView.setAlpha(0.4f);

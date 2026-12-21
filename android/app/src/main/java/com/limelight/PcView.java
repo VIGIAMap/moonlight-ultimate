@@ -161,6 +161,45 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             }
         });
 
+        // Moonlight Ultimate bottom navigation: Games opens the app list of
+        // the first online paired PC (the mockup's games section); Settings
+        // and Add PC duplicate the top-bar actions for thumb reach.
+        View navGamesButton = findViewById(R.id.ultimateNavGames);
+        if (navGamesButton != null) {
+            navGamesButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+                        ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);
+                        if (computer.details.state == ComputerDetails.State.ONLINE &&
+                                computer.details.pairState == PairState.PAIRED) {
+                            doAppList(computer.details, false, false);
+                            return;
+                        }
+                    }
+                    Toast.makeText(PcView.this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        View navSettingsButton = findViewById(R.id.ultimateNavSettings);
+        if (navSettingsButton != null) {
+            navSettingsButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(PcView.this, StreamSettings.class));
+                }
+            });
+        }
+        View navAddButton = findViewById(R.id.ultimateNavAdd);
+        if (navAddButton != null) {
+            navAddButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(PcView.this, AddComputerManually.class));
+                }
+            });
+        }
+
         // Amazon review didn't like the help button because the wiki was not entirely
         // navigable via the Fire TV remote (though the relevant parts were). Let's hide
         // it on Fire TV.

@@ -18,11 +18,12 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
 - **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
-- **Version:** `versionName 12.2-ultimate.4` (versionCode 318).
+- **Version:** `versionName 12.2-ultimate.5` (versionCode 319).
 - **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The `StreamTheme` itself is untouched; only the in-stream performance overlay panel was restyled (ultimate.3, below).
 - **Visible branding (ultimate.2):** "MOONLIGHT ULTIMATE" cyan wordmark header on the PC screens (portrait + landscape), cyan discovery text, PC/app grid items become surface cards with a cyan outline on focus/press (`ultimate_grid_item_background`), the app-list title turns bold cyan, and the launcher tile background goes `#565C64` → `#0D1721`. (v1 only changed label/version/backgrounds, which looked near-identical to the official app.)
 - **In-stream overlay (ultimate.3):** the performance overlay gets the same identity as the desktop client's new stats panel — `MOONLIGHT ULTIMATE` header line (prepended in `MediaCodecDecoderRenderer`), cyan text on a dark navy panel with cyan border (`ultimate_perf_overlay_background` in `activity_game.xml`, also used by the notification overlay). Stats content itself is unchanged upstream data.
 - **Launcher header (ultimate.4):** following the approved concept in `docs/mockups/`, the PC screens' wordmark becomes a header block — cyan crescent moon mark (`ultimate_moon_logo` vector) + wordmark + `STREAM YOUR PC GAMES ANYWHERE` tagline (portrait and landscape) — and PC tile names turn bold Ultimate white. The mockup's combined PCs+Games home and bottom nav were not copied literally: browsing is PC-first (games load per host) and the top bar already carries settings/help/add-PC actions, so a bottom bar would duplicate them; per-host GPU/OS card data is also not exposed by the protocol model.
+- **Layout pass (ultimate.5, per user feedback that v4 did not match the mockup layout):** PC tiles become wide horizontal host cards (icon left, name + live status line right — Online/Pairing required/Offline/Checking bound in `PcGridAdapter` from the real computer state) in 2 columns; game tiles move to 3-column width (118dp, 118×158dp covers); a bottom navigation bar (HOME/GAMES/SETTINGS/ADD PC) is added to `PcView` and `AppView` with real actions (Games opens the first online paired PC's app list; Home finishes `AppView`). Still not faked: GPU/OS card subtitles (not in the protocol model) and a combined PCs+Games feed on one screen (games are per-host; the GAMES tab is the entry point).
 
 Not yet ported from desktop: the GitHub release updater and the bandwidth telemetry QML properties (the Android client already has its own in-stream performance overlay).
 
@@ -49,7 +50,7 @@ Still untested: installing/running the APK on a real device or emulator (UI, pai
 ## Publishing a test release (APK on GitHub)
 
 Releases are published from GitHub's side: create a prerelease with a
-tag like `android-12.2-ultimate.4` targeting the desired commit. The
+tag like `android-12.2-ultimate.5` targeting the desired commit. The
 `release:published`/`prereleased` trigger in
 `.github/workflows/release-android.yml` (checked out from the tagged
 tree) then builds the APK in CI and attaches it to the release as

@@ -3,6 +3,15 @@
     <!-- Moonlight Ultimate branding (see ULTIMATE.md) -->
     <string name="ultimate_header">MOONLIGHT ULTIMATE</string>
     <string name="ultimate_tagline">STREAM YOUR PC GAMES ANYWHERE</string>
+    <string name="ultimate_status_online">Online</string>
+    <string name="ultimate_status_pairing">Pairing required</string>
+    <string name="ultimate_status_offline">Offline</string>
+    <string name="ultimate_status_checking">Checking…</string>
+    <string name="ultimate_no_paired_pc">No online paired PC yet — tap a PC tile to pair or connect first</string>
+    <string name="ultimate_nav_home">HOME</string>
+    <string name="ultimate_nav_games">GAMES</string>
+    <string name="ultimate_nav_settings">SETTINGS</string>
+    <string name="ultimate_nav_add_pc">ADD PC</string>
 
     <!-- Shortcut strings -->
     <string name="scut_deleted_pc">PC deleted</string>

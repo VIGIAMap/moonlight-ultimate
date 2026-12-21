@@ -314,6 +314,38 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        // Moonlight Ultimate bottom navigation: Home returns to the PC list,
+        // Settings/Add PC open the same screens as on PcView.
+        View navHomeButton = findViewById(R.id.ultimateNavHome);
+        if (navHomeButton != null) {
+            navHomeButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finish();
+                }
+            });
+        }
+        View navSettingsButton = findViewById(R.id.ultimateNavSettings);
+        if (navSettingsButton != null) {
+            navSettingsButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(AppView.this,
+                            com.limelight.preferences.StreamSettings.class));
+                }
+            });
+        }
+        View navAddButton = findViewById(R.id.ultimateNavAdd);
+        if (navAddButton != null) {
+            navAddButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(AppView.this,
+                            com.limelight.preferences.AddComputerManually.class));
+                }
+            });
+        }
+
         // Bind to the computer manager service
         bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
