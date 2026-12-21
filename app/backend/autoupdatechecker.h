@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QNetworkAccessManager>
 #include <QVector>
+#include <QCryptographicHash>
+#include <QSaveFile>
 
 class QNetworkReply;
 
@@ -15,14 +17,18 @@ public:
     // Checks the latest stable GitHub Release for this repository.
     // Safe to call more than once; concurrent requests are ignored.
     Q_INVOKABLE void start();
+    Q_INVOKABLE void downloadPackage(const QString& url, const QString& expectedSha256, const QString& assetName);
 
 signals:
     void onUpdateAvailable(QString newVersion, QString url);
     void onUpdateCheckFinished(bool updateAvailable, QString latestVersion, QString releaseUrl, QString error);
     void onUpdatePackageAvailable(QString version, QString assetName, QString downloadUrl, QString sha256);
+    void onUpdateDownloadFinished(bool success, QString packagePath, QString error);
 
 private slots:
-    void handleUpdateCheckRequestFinished(QNetworkReply* reply);
+    void handleUpdateCheckRequestFinished();
+    void handlePackageReadyRead();
+    void handlePackageDownloadFinished();
 
 private:
     void parseStringToVersionQuad(QString string, QVector<int>& version);
@@ -32,4 +38,10 @@ private:
     QString m_CurrentVersion;
     QNetworkAccessManager* m_Nam;
     bool m_CheckInProgress = false;
+    QNetworkReply* m_DownloadReply = nullptr;
+    QSaveFile* m_DownloadFile = nullptr;
+    QCryptographicHash* m_DownloadHash = nullptr;
+    QString m_ExpectedSha256;
+    QString m_DownloadPath;
+    qint64 m_DownloadedBytes = 0;
 };
