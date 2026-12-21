@@ -23,9 +23,9 @@ namespace {
 QVersionNumber parseVersionNumber(QString string)
 {
     string = string.trimmed();
-    if (string.startsWith(QLatin1Char("v"), Qt::CaseInsensitive))
+    if (string.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
         string.remove(0, 1);
-    const QString numeric = string.section(QLatin1Char("-"), 0, 0).section(QLatin1Char("+"), 0, 0);
+    const QString numeric = string.section(QLatin1Char('-'), 0, 0).section(QLatin1Char('+'), 0, 0);
     return QVersionNumber::fromString(numeric);
 }
 
