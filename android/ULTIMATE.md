@@ -37,6 +37,12 @@ cd android
 
 Release/Play: requires your own upload keystore (see `bundleNonRootRelease`); never reuse the official Moonlight applicationId or signing key.
 
+## CI validation (2026-12-21)
+
+[Run 50756691133](https://github.com/VIGIAMap/moonlight-ultimate/actions/runs/50756691133) — ✅ success (1m43s): `assembleNonRootDebug` built and the `MoonlightUltimate-Android-nonRoot-debug` artifact (13.3 MB zip containing the debug-signed APK) was uploaded. The desktop workflows in this repository were unaffected and re-validated green on the same HEAD.
+
+Still untested: installing/running the APK on a real device or emulator (UI, pairing, streaming) — do that before distributing beyond sideload testing.
+
 ## Syncing with upstream / extracting to a standalone fork
 
 The Ultimate delta is one small commit on top of the vendored tree, so it can be cherry-picked onto a fresh upstream clone. To extract this into its own repository later: copy `android/` to a new repo, `git init`, restore submodule handling from `.gitmodules`, and re-apply that branding commit. Re-vendoring a future upstream: clone upstream recursively, strip nested `.git` dirs, replace the tree, re-apply the branding commit.
