@@ -115,7 +115,7 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: 204
+        width: Math.max(204, Math.min(255, window.width * 0.166))
         color: "#0D1721"
         border.color: "#1C3443"
         border.width: 1
@@ -172,18 +172,33 @@ ApplicationWindow {
                 bottomPadding: 4
             }
 
+            Label {
+                text: "MENU PRINCIPAL"
+                color: "#71899A"
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 1.5
+                leftPadding: 8
+                topPadding: 12
+                bottomPadding: 4
+            }
+
             Repeater {
                 model: [
                     { title: "Início", glyph: "⌂", page: "home" },
                     { title: "Computadores", glyph: "▣", page: "pcs" },
-                    { title: "Definições", glyph: "⚙", page: "settings" }
+                    { title: "Jogos", glyph: "♧", page: "games" },
+                    { title: "Biblioteca", glyph: "▦", page: "library" },
+                    { title: "Definições", glyph: "⚙", page: "settings" },
+                    { title: "Desempenho", glyph: "⌁", page: "performance" },
+                    { title: "Perfil", glyph: "♙", page: "profile" }
                 ]
 
                 delegate: ItemDelegate {
                     width: ultimateSidebar.width - 28
                     height: 46
                     highlighted: (modelData.page === "settings" && stackView.currentItem instanceof SettingsView) ||
-                                 (modelData.page !== "settings" && !(stackView.currentItem instanceof SettingsView))
+                                 ((modelData.page === "home" || modelData.page === "pcs" || modelData.page === "games" || modelData.page === "library") && !(stackView.currentItem instanceof SettingsView))
                     background: Rectangle {
                         radius: 9
                         color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
@@ -210,6 +225,8 @@ ApplicationWindow {
                         if (modelData.page === "settings") {
                             navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
                         } else {
+                            // Host and game navigation stays on the original Moonlight
+                            // models and launch flow. Dedicated pages are added separately.
                             navigateTo(initialView, PcView)
                         }
                     }
