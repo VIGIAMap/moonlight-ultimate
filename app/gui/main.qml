@@ -714,6 +714,7 @@ ApplicationWindow {
                 property string packageName: ""
                 property bool packageReady: false
                 property bool downloadInProgress: false
+                property string downloadedPackagePath: ""
 
                 id: updateButton
 
@@ -726,7 +727,9 @@ ApplicationWindow {
                 visible: false
 
                 onClicked: {
-                    if (packageReady && !downloadInProgress) {
+                    if (downloadedPackagePath.length > 0) {
+                        AutoUpdateChecker.installDownloadedPackage(downloadedPackagePath, packageSha256)
+                    } else if (packageReady && !downloadInProgress) {
                         downloadInProgress = true
                         ToolTip.text = qsTr("Downloading and verifying update package...")
                         AutoUpdateChecker.downloadPackage(packageUrl, packageSha256, packageName)
@@ -755,7 +758,8 @@ ApplicationWindow {
                 {
                     updateButton.downloadInProgress = false
                     if (success) {
-                        ToolTip.text = qsTr("Update package downloaded and SHA-256 verified. Installation is not automatic yet: %1").arg(packagePath)
+                        updateButton.downloadedPackagePath = packagePath
+                        ToolTip.text = qsTr("Update package verified. Click again to install.")
                     } else {
                         ToolTip.text = qsTr("Update download failed: %1").arg(error)
                     }
@@ -772,10 +776,22 @@ ApplicationWindow {
                     }
                 }
 
+                function updateInstallStarted()
+                {
+                    ToolTip.text = qsTr("Installing update. Moonlight will restart.")
+                }
+
+                function updateInstallFailed(error)
+                {
+                    ToolTip.text = qsTr("Update installation failed: %1").arg(error)
+                }
+
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
                     AutoUpdateChecker.onUpdatePackageAvailable.connect(updatePackageAvailable)
                     AutoUpdateChecker.onUpdateDownloadFinished.connect(updateDownloadFinished)
+                    AutoUpdateChecker.onUpdateInstallStarted.connect(updateInstallStarted)
+                    AutoUpdateChecker.onUpdateInstallFailed.connect(updateInstallFailed)
                     AutoUpdateChecker.onUpdateCheckFinished.connect(updateCheckFinished)
                     AutoUpdateChecker.start()
                 }
