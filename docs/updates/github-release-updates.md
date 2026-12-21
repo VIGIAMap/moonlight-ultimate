@@ -1,6 +1,6 @@
 # Moonlight Ultimate update package contract
 
-The GitHub Release checker only reports a newer stable release. It does not install files.
+The GitHub Release checker reports a newer stable release and can download a compatible package when GitHub exposes a SHA-256 asset digest. The current build workflow uploads ZIPs as workflow artifacts; a separate tag/release publishing workflow is still required to attach them to GitHub Releases.
 
 ## Package format
 
@@ -24,7 +24,7 @@ The updater must select the asset matching `QSysInfo::buildCpuArchitecture()`, d
 
 `scripts/update-windows.ps1` accepts a downloaded ZIP, an independently obtained expected SHA-256, and the installation directory. It verifies the hash before touching the installation, stages the payload, backs up files that will be replaced, and restores those files if a copy fails.
 
-The helper accepts the original client process ID and waits for that process to exit before replacing files. It then starts the updated `Moonlight.exe` and checks that the process remains alive for five seconds. If startup fails, it restores the backed-up files. The caller must launch PowerShell with an argument list (not a concatenated command string) and must not report success until the helper exits with code 0.
+The helper accepts the original client process ID and waits up to 120 seconds for that process to exit before replacing files; if it does not exit, installation is cancelled. It then starts the updated `Moonlight.exe` and checks that the process remains alive for five seconds. If startup fails, it restores the backed-up files. The caller must launch PowerShell with an argument list (not a concatenated command string) and must not report success until the helper exits with code 0.
 
 ## Security and release requirements
 
