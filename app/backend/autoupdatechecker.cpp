@@ -12,7 +12,6 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFileInfo>
-#include <QFile>
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent),
@@ -130,9 +129,6 @@ void AutoUpdateChecker::handlePackageDownloadFinished()
     m_DownloadHash = nullptr;
     m_DownloadReply = nullptr;
     reply->deleteLater();
-
-    if (!success)
-        QFile::remove(m_DownloadPath);
 
     emit onUpdateDownloadFinished(success, path, error);
 }
