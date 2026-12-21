@@ -68,16 +68,23 @@ try {
         }
     }
 
+    $newFiles = @()
     try {
         foreach ($file in $files) {
             $relative = $file.FullName.Substring($payload.Length).TrimStart('\','/')
             $destination = Join-Path $install $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
+                $newFiles += $destination
+            }
             Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
         }
     }
     catch {
         # Restore previous files if any copy fails.
+        foreach ($newFile in $newFiles) {
+            Remove-Item -LiteralPath $newFile -Force -ErrorAction SilentlyContinue
+        }
         foreach ($backupFile in Get-ChildItem -LiteralPath $backup -File -Recurse) {
             $relative = $backupFile.FullName.Substring($backup.Length).TrimStart('\','/')
             $destination = Join-Path $install $relative
