@@ -54,7 +54,9 @@ void AutoUpdateChecker::start()
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
     request.setRawHeader("User-Agent", "Moonlight-Ultimate-UpdateChecker");
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     request.setTransferTimeout(15000);
+#endif
     QNetworkReply* reply = m_Nam->get(request);
     connect(reply, &QNetworkReply::finished, this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
 }
@@ -167,7 +169,9 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
     QNetworkRequest request(downloadUrl);
     request.setRawHeader("User-Agent", "Moonlight-Ultimate-Updater");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     request.setTransferTimeout(120000);
+#endif
     m_DownloadReply = m_Nam->get(request);
     connect(m_DownloadReply, &QNetworkReply::readyRead, this, &AutoUpdateChecker::handlePackageReadyRead);
     connect(m_DownloadReply, &QNetworkReply::finished, this, &AutoUpdateChecker::handlePackageDownloadFinished);
