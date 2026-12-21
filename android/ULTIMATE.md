@@ -18,7 +18,7 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
 - **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
-- **Version:** `versionName 12.2-ultimate.1` (versionCode unchanged).
+- **Version:** `versionName 12.2-ultimate.2` (versionCode 316).
 - **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The streaming theme is untouched.
 - **Visible branding (ultimate.2):** "MOONLIGHT ULTIMATE" cyan wordmark header on the PC screens (portrait + landscape), cyan discovery text, PC/app grid items become surface cards with a cyan outline on focus/press (`ultimate_grid_item_background`), the app-list title turns bold cyan, and the launcher tile background goes `#565C64` → `#0D1721`. (v1 only changed label/version/backgrounds, which looked near-identical to the official app.)
 
