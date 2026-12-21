@@ -1,0 +1,94 @@
+param(
+    [Parameter(Mandatory = $true)][string]$PackagePath,
+    [Parameter(Mandatory = $true)][string]$ExpectedSha256,
+    [Parameter(Mandatory = $true)][string]$InstallDirectory
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+function Fail([string]$Message) {
+    Write-Error $Message
+    exit 1
+}
+
+if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) {
+    Fail "Update package not found."
+}
+if ($ExpectedSha256 -notmatch '^[A-Fa-f0-9]{64}$') {
+    Fail "Expected SHA-256 is invalid."
+}
+
+$package = (Resolve-Path -LiteralPath $PackagePath).Path
+$install = [System.IO.Path]::GetFullPath($InstallDirectory)
+$actualHash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+if ($actualHash -ne $ExpectedSha256.ToUpperInvariant()) {
+    Fail "SHA-256 verification failed. Installation was not changed."
+}
+
+if (-not (Test-Path -LiteralPath $install -PathType Container)) {
+    Fail "Install directory does not exist."
+}
+
+$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("MoonlightUltimate-" + [guid]::NewGuid().ToString("N"))
+$stage = Join-Path $tempRoot "stage"
+$backup = Join-Path $tempRoot "backup"
+New-Item -ItemType Directory -Path $stage -Force | Out-Null
+New-Item -ItemType Directory -Path $backup -Force | Out-Null
+
+try {
+    Expand-Archive -LiteralPath $package -DestinationPath $stage -Force
+    $payload = Join-Path $stage "payload"
+    if (-not (Test-Path -LiteralPath $payload -PathType Container)) {
+        Fail "Package layout invalid: expected payload directory."
+    }
+
+    $files = Get-ChildItem -LiteralPath $payload -File -Recurse
+    if ($files.Count -eq 0) {
+        Fail "Package payload is empty."
+    }
+
+    # Refuse path traversal and only replace files present in the payload.
+    foreach ($file in $files) {
+        $relative = $file.FullName.Substring($payload.Length).TrimStart('\','/')
+        $destination = [System.IO.Path]::GetFullPath((Join-Path $install $relative))
+        if (-not $destination.StartsWith($install.TrimEnd('\') + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Fail "Package contains an unsafe path."
+        }
+    }
+
+    # Back up all destination files before replacing anything.
+    foreach ($file in $files) {
+        $relative = $file.FullName.Substring($payload.Length).TrimStart('\','/')
+        $destination = Join-Path $install $relative
+        if (Test-Path -LiteralPath $destination -PathType Leaf) {
+            $backupFile = Join-Path $backup $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $backupFile) -Force | Out-Null
+            Copy-Item -LiteralPath $destination -Destination $backupFile -Force
+        }
+    }
+
+    try {
+        foreach ($file in $files) {
+            $relative = $file.FullName.Substring($payload.Length).TrimStart('\','/')
+            $destination = Join-Path $install $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+        }
+    }
+    catch {
+        # Restore previous files if any copy fails.
+        foreach ($backupFile in Get-ChildItem -LiteralPath $backup -File -Recurse) {
+            $relative = $backupFile.FullName.Substring($backup.Length).TrimStart('\','/')
+            $destination = Join-Path $install $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $backupFile.FullName -Destination $destination -Force
+        }
+        throw
+    }
+
+    Write-Output "Update payload installed successfully."
+}
+finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
