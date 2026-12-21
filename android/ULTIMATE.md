@@ -18,7 +18,7 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
 - **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
-- **Version:** `versionName 12.2-ultimate.6` (versionCode 320).
+- **Version:** `versionName 12.2-ultimate.7` (versionCode 321).
 - **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The `StreamTheme` itself is untouched; only the in-stream performance overlay panel was restyled (ultimate.3, below).
 - **Visible branding (ultimate.2):** "MOONLIGHT ULTIMATE" cyan wordmark header on the PC screens (portrait + landscape), cyan discovery text, PC/app grid items become surface cards with a cyan outline on focus/press (`ultimate_grid_item_background`), the app-list title turns bold cyan, and the launcher tile background goes `#565C64` → `#0D1721`. (v1 only changed label/version/backgrounds, which looked near-identical to the official app.)
 - **In-stream overlay (ultimate.3):** the performance overlay gets the same identity as the desktop client's new stats panel — `MOONLIGHT ULTIMATE` header line (prepended in `MediaCodecDecoderRenderer`), cyan text on a dark navy panel with cyan border (`ultimate_perf_overlay_background` in `activity_game.xml`, also used by the notification overlay). Stats content itself is unchanged upstream data.
@@ -77,7 +77,7 @@ Still untested: installing/running the APK on a real device or emulator (UI, pai
 ## Publishing a test release (APK on GitHub)
 
 Releases are published from GitHub's side: create a prerelease with a
-tag like `android-12.2-ultimate.6` targeting the desired commit. The
+tag like `android-12.2-ultimate.7` targeting the desired commit. The
 `release:published`/`prereleased` trigger in
 `.github/workflows/release-android.yml` (checked out from the tagged
 tree) then builds the APK in CI and attaches it to the release as
