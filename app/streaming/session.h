@@ -2,6 +2,7 @@
 
 #include <QMap>
 #include <QSemaphore>
+#include <QTimer>
 #include <QQuickWindow>
 
 #include <Limelight.h>
@@ -106,9 +107,9 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
-    Q_PROPERTY(double averageVideoBitrateMbps READ averageVideoBitrateMbps)
-    Q_PROPERTY(double peakVideoBitrateMbps READ peakVideoBitrateMbps)
-    Q_PROPERTY(bool videoBandwidthStatsAvailable READ videoBandwidthStatsAvailable)
+    Q_PROPERTY(double averageVideoBitrateMbps READ averageVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double peakVideoBitrateMbps READ peakVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(bool videoBandwidthStatsAvailable READ videoBandwidthStatsAvailable NOTIFY videoBandwidthStatsChanged)
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -153,8 +154,12 @@ signals:
 
     void launchWarningsChanged();
 
+    void videoBandwidthStatsChanged();
+
 private:
     void exec();
+
+    void refreshVideoBandwidthStats();
 
     bool startConnectionAsync();
 
@@ -262,6 +267,10 @@ private:
     SDL_Window* m_Window;
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
+    QTimer* m_VideoStatsRefreshTimer;
+    double m_AverageVideoBitrateMbps;
+    double m_PeakVideoBitrateMbps;
+    bool m_VideoBandwidthStatsAvailable;
     bool m_AudioMuted;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
