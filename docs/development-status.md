@@ -1,0 +1,146 @@
+# Moonlight Ultimate — Estado de Desenvolvimento
+
+> **Atualizado:** 21 de dezembro de 2026 (sessão de integração/validação)
+> **Repositório:** https://github.com/VIGIAMap/moonlight-ultimate
+> Este documento atualiza o relatório de desenvolvimento original da branch
+> `ultimate/audit-and-baseline` (21/12/2026) ao estado real após a integração
+> na `master`. Ver também `ANALISE.md` (análise da integração) e
+> `android/ULTIMATE.md` (proveniência/build Android).
+
+## 1. Objetivo e decisões
+
+O Moonlight Ultimate é um fork do Moonlight Qt que evolui a experiência de
+streaming de jogos: launcher próprio, interface moderna, monitorização de
+desempenho, configurações inteligentes e atualização automática.
+
+- Edição: Ultimate · Plataforma inicial: Windows · Prioridade: Balanced
+  (equilíbrio qualidade/latência/estabilidade/recursos)
+- Interface Qt/QML, lógica/serviços em C++, motor de streaming original
+
+## 2. Auditoria técnica (original, mantém-se)
+
+Arquitetura analisada (motor, sessões, vídeo/áudio, input, QML, estatísticas,
+configurações, build Windows) e registada em
+`docs/architecture/ultimate-service-boundaries.md`.
+Limitação conhecida: a janela Qt principal fica escondida durante o streaming
+(o ciclo SDL pode bloquear o event loop do Qt), pelo que o dashboard em jogo
+terá de ser overlay/interface separada.
+
+## 3. Desktop — correções no motor de streaming (MERGED)
+
+Integrado na `master` via PR #2 (merge `bfa5994`, 21/12/2026), sobre o
+upstream `moonlight-stream/moonlight-qt@55b2e2e`:
+
+- Cálculos de largura de banda, média (janela de buckets completos) e pico
+  (exclui bucket em curso); intervalos de amostragem; storage limitado
+- Proteção contra overflow dos contadores, divisões por zero e NaN/Inf
+  nas estatísticas (FPS/percentagens/tempos)
+- Bitrate por defeito endurecido (dimensões/FPS inválidos, aritmética 64-bit,
+  clamp ao máximo de `int`)
+- Telemetria exposta à UI: bitrate médio/pico (Mbps), disponibilidade e
+  sinal de atualização (`Session`, snapshot thread-safe a 4 Hz via
+  `BandwidthTracker`); decoders sem suporte reportam `available=false`
+
+**Pendente (runtime):** confirmar a atualização das estatísticas *durante* o
+streaming (interação loop SDL ↔ event loop Qt) num host real.
+
+## 4. Interface e launcher (MERGED)
+
+Tema escuro com destaques ciano, navegação lateral, dashboard com contagem de
+computadores ligada ao modelo, cartões com estado real do host
+(a verificar/pronto/pairing/offline), capas com carregamento assíncrono,
+badge de jogo em execução, painel de perfil (resolução/FPS/codec/bitrate das
+preferências existentes) e foco visível de teclado/gamepad.
+
+**Pendente:** biblioteca completa de jogos, páginas adicionais e revisão
+visual em runtime.
+
+## 5. Sistema de atualização automática (código MERGED, validação pendente)
+
+Baseado em GitHub Releases (`AutoUpdateChecker` + `scripts/update-windows.ps1`):
+procura última release estável (ignora draft/prerelease), download assíncrono
+com verificação SHA-256, URLs HTTPS, limite de 1 GB, seleção x64/ARM64;
+instalador valida hash, aguarda o fim do processo (timeout 120 s), valida
+layout/`payload`/executável, limita extração a 2 GB, rejeita paths inseguros,
+faz backup, copia, reinicia e faz rollback se o arranque falhar.
+
+**Pendente:** assinatura Authenticode; publicação automática dos pacotes
+Windows nas Releases (hoje vão apenas como artefactos de CI); teste real de
+instalação/rollback.
+
+## 6. Builds (VALIDADOS no CI)
+
+✅ **Compilação validada em CI** (runs
+[50754098996](https://github.com/VIGIAMap/moonlight-ultimate/actions/runs/50754098996) e
+[50756690780](https://github.com/VIGIAMap/moonlight-ultimate/actions/runs/50756690780)):
+Windows x64+ARM64 (Qt 6.12.1/MSVC, pacote WiX, ZIPs de update nos artefactos),
+macOS, Linux/AppImage e Steam Link. Correções necessárias encontradas pelo CI:
+literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
+(Steam Link usa Qt 5.14.1).
+⚠️ **Runtime Windows por testar** no hardware de destino (§10).
+
+## 7. Android (NOVO — posterior ao relatório original)
+
+- Fonte oficial `moonlight-stream/moonlight-android@10ce79f` vendorizada em
+  `android/` (submodules incluídos; mesmo pin `moonlight-common-c@97dd7dd`
+  do desktop), GPLv3 preservada — detalhes em `android/ULTIMATE.md`
+- Branding Ultimate: `applicationId` próprio
+  (`com.vigiamap.moonlightultimate`), label "Moonlight Ultimate",
+  tema escuro/ciano
+- **v1** (`12.2-ultimate.1`): só label/versão/fundo — visualmente quase
+  idêntico ao oficial (confirmado em teste)
+- **v2** (`12.2-ultimate.2`): branding visível — wordmark ciano nos ecrãs de
+  PC, cartões com contorno ciano no foco, título de apps ciano, fundo do
+  ícone `#0D1721`
+- Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
+  `android-12.2-ultimate.1` e `android-12.2-ultimate.2`, via workflow
+  `release-android.yml` (criar a prerelease `android-*` anexa o APK)
+
+**Pendente:** teste em dispositivo real (pareamento/streaming); promover a
+v2 à `master` ([PR #3](https://github.com/VIGIAMap/moonlight-ultimate/pull/3), draft).
+
+## 8. Estado no GitHub (21/12/2026)
+
+| Item | Estado |
+|---|---|
+| `master` | `bfa5994` — **PR #2 merged** (sync upstream + integração do antigo PR #1 + correções) |
+| PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (automático: o código entrou na master via PR #2; a branch remota mantém-se) |
+| PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 08:48 UTC |
+| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | Draft — Android ultimate.2 (branding visível) + este relatório |
+| Builds na master | Disparados pelo merge (Android ✅; desktop em curso à data deste registo) |
+| Releases | `android-12.2-ultimate.1`, `android-12.2-ultimate.2` (prereleases de teste, só APK) |
+
+## 9. Funcionalidades — estado atual
+
+| Funcionalidade | Estado |
+|---|---|
+| Identidade visual Ultimate (desktop) | Implementada (merged) |
+| Estrutura do launcher / cartões / perfil | Implementada (merged), revisão runtime pendente |
+| Correções de estatísticas/bitrate | Implementadas (merged) + smoke-test isolado do `BandwidthTracker` ✅ |
+| Builds Windows/macOS/Linux/SteamLink | ✅ Validados no CI |
+| Sistema de atualização (código) | Implementado (merged); publicação Windows + Authenticode + teste E2E pendentes |
+| Android Ultimate (branding v1/v2 + APK em Releases) | Implementado; v2 aguarda promoção à master; teste em dispositivo pendente |
+| Monitorização durante streaming / overlay em jogo | Por concluir (código de telemetria merged; comportamento em runtime por validar) |
+| Biblioteca completa de jogos / perfis por jogo / otimização inteligente | Por desenvolver |
+
+## 10. Próximas etapas
+
+- **Fase 1 (build):** ✅ compilação x64/ARM64 validada — falta arrancar e
+  usar no PC de destino (i7-8700 / RTX 3070 / 16 GB)
+- **Fase 2 (atualizador):** publicação automática nas Releases (Windows),
+  hashes, teste download/instalação/rollback, Authenticode
+- **Fase 3 (monitorização):** validar telemetria durante streaming e
+  concorrência decoder/pacer/UI
+- **Fase 4 (biblioteca):** deteção de jogos, capas, favoritos, histórico
+- **Fase 5 (em jogo):** overlay, estatísticas, controlos rápidos
+- **Fase 6 (otimização/testes):** Sunshine real no hardware acima, prioridade
+  Balanced (qualidade/latência/estabilidade/recursos)
+
+## 11. Avaliação
+
+A base técnica e visual está integrada e **compila em todas as plataformas
+no CI**, com APK Android de teste publicado. Continua **não recomendada a
+distribuição pública** até: (1) teste runtime Windows + Sunshine no hardware
+de destino, (2) teste do APK em dispositivo, (3) validação ponta-a-ponta do
+atualizador. O próximo grande objetivo mantém-se: validar essas três frentes
+e só depois promover a distribuição.

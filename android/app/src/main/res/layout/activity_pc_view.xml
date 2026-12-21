@@ -42,6 +42,7 @@
                 android:layout_centerVertical="true"
                 android:textAppearance="?android:attr/textAppearanceLarge"
                 android:gravity="center"
+                android:textColor="@color/ultimate_accent"
                 android:text="@string/searching_pc"/>
         </RelativeLayout>
 
@@ -73,6 +74,25 @@
         android:preferKeepClear="true"
         style="?android:attr/borderlessButtonStyle"/>
     
+    <!-- Moonlight Ultimate wordmark (see ULTIMATE.md) -->
+    <TextView
+        android:id="@+id/ultimateHeaderText"
+        android:layout_width="wrap_content"
+        android:layout_height="65dp"
+        android:layout_alignParentTop="true"
+        android:layout_toRightOf="@id/helpButton"
+        android:layout_toEndOf="@id/helpButton"
+        android:layout_toLeftOf="@id/manuallyAddPc"
+        android:layout_toStartOf="@id/manuallyAddPc"
+        android:gravity="center"
+        android:text="@string/ultimate_header"
+        android:textColor="@color/ultimate_accent"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.15"
+        android:singleLine="true"
+        android:ellipsize="end" />
+
     <ImageButton
         android:id="@+id/manuallyAddPc"
         android:layout_width="70dp"
