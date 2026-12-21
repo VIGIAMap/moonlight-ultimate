@@ -43,6 +43,18 @@ Release/Play: requires your own upload keystore (see `bundleNonRootRelease`); ne
 
 Still untested: installing/running the APK on a real device or emulator (UI, pairing, streaming) — do that before distributing beyond sideload testing.
 
+## Publishing a test release (APK on GitHub)
+
+Releases are published from GitHub's side: create a prerelease with a
+tag like `android-12.2-ultimate.2` targeting the desired commit. The
+`release:published`/`prereleased` trigger in
+`.github/workflows/release-android.yml` (checked out from the tagged
+tree) then builds the APK in CI and attaches it to the release as
+`MoonlightUltimate-Android-<version>-debug.apk` — permanent and
+publicly downloadable, unlike CI artifacts. First such release:
+[`android-12.2-ultimate.1`](https://github.com/VIGIAMap/moonlight-ultimate/releases/tag/android-12.2-ultimate.1)
+(workflow run 50761099286).
+
 ## Syncing with upstream / extracting to a standalone fork
 
 The Ultimate delta is one small commit on top of the vendored tree, so it can be cherry-picked onto a fresh upstream clone. To extract this into its own repository later: copy `android/` to a new repo, `git init`, restore submodule handling from `.gitmodules`, and re-apply that branding commit. Re-vendoring a future upstream: clone upstream recursively, strip nested `.git` dirs, replace the tree, re-apply the branding commit.
