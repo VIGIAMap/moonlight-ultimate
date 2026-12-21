@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent),
