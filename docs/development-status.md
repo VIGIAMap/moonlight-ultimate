@@ -118,7 +118,7 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
 | PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (automático: o código entrou na master via PR #2; a branch remota mantém-se) |
 | PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 08:48 UTC |
 | PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 09:01 UTC (merge `f586543`) |
-| PR #4 (`arena/09fe2f6e-moonlight-ultimate`) | Overlay Ultimate desktop (Fase 5) + Android ultimate.3 |
+| PR #4 (`arena/09fe2f6e-moonlight-ultimate`) | Overlay Ultimate (Fase 5) + launcher do mockup aprovado (desktop) + Android ultimate.4 |
 | Builds na master | Android ✅ no merge do PR #3; desktop disparado pelo merge |
 | Releases | `android-12.2-ultimate.1`, `.2`, `.3` (prereleases de teste, só APK) |
 
