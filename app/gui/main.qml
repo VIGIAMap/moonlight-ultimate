@@ -450,7 +450,8 @@ ApplicationWindow {
                             } else if (modelData.action === "settings") {
                                 navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
                             } else if (modelData.action === "updates") {
-                                Qt.openUrlExternally("https://github.com/VIGIAMap/moonlight-ultimate/releases")
+                                ToolTip.text = qsTr("Checking GitHub for updates…")
+                                AutoUpdateChecker.start()
                             }
                         }
                     }
@@ -729,13 +730,25 @@ ApplicationWindow {
 
                 function updateAvailable(version, url)
                 {
-                    ToolTip.text = qsTr("Update available for Moonlight: Version %1").arg(version)
+                    ToolTip.text = qsTr("Moonlight Ultimate update available: %1").arg(version)
                     updateButton.browserUrl = url
                     updateButton.visible = true
                 }
 
+                function updateCheckFinished(available, version, url, error)
+                {
+                    if (available) {
+                        updateAvailable(version, url)
+                    } else if (error.length > 0) {
+                        ToolTip.text = qsTr("Update check failed: %1").arg(error)
+                    } else {
+                        ToolTip.text = qsTr("Moonlight Ultimate is up to date.")
+                    }
+                }
+
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
+                    AutoUpdateChecker.onUpdateCheckFinished.connect(updateCheckFinished)
                     AutoUpdateChecker.start()
                 }
 
