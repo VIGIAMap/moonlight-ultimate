@@ -108,8 +108,12 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   de PC largos/horizontais com estado em direto (Online/Pareamento/Offline),
   grelha de jogos a 3 colunas e barra inferior HOME/GAMES/SETTINGS/ADD PC
   com ações reais nas telas de PCs e de jogos
+- **v6** (`12.2-ultimate.6`): layout combinado aprovado — ecrã principal
+  único com COMPUTERS + GAMES (grelha alimentada pela cache real do primeiro
+  PC pareado) e ecrã Add PC redesenhado (passos Address→Pair→PIN, campo
+  Ultimate, botão CONNECT)
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1` … `.5`, via workflow
+  `android-12.2-ultimate.1` … `.6`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming/overlay).
