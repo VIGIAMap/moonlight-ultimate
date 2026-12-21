@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.10'
+        default: 'android-12.2-ultimate.11'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -116,6 +116,8 @@ jobs:
           GPLv3 license, and notices in the source tree are retained. `Luar Play`
           is only the download filename/branding; the app's in-app identity and
           upstream legal notices remain intact.
+          - New in ultimate.11: network status check (Android-reported transport
+            and internet validation, not a PC ping) and local gamepad input test.
 
           ### Install (sideload)
 
@@ -141,7 +143,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.10"
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.11"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

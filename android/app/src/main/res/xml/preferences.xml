@@ -11,6 +11,10 @@
             android:entryValues="@array/preset_values"
             android:summary="@string/summary_preset"
             android:defaultValue="custom" />
+        <Preference
+            android:key="ultimate_preflight_tools"
+            android:title="@string/ultimate_preflight_link_title"
+            android:summary="@string/ultimate_preflight_link_summary" />
         <ListPreference
             android:key="list_resolution"
             android:title="@string/title_resolution_list"

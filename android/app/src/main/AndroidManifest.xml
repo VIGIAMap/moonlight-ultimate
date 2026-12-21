@@ -125,6 +125,10 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
         <activity
+            android:name=".UltimateToolsActivity"
+            android:label="@string/ultimate_tools_title"
+            android:exported="false" />
+        <activity
             android:name=".preferences.StreamSettings"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"
