@@ -7,6 +7,7 @@
 #include <QLocale>
 #include <QReadWriteLock>
 #include <QtMath>
+#include <limits>
 
 #include <QtDebug>
 
@@ -366,6 +367,11 @@ void StreamingPreferences::save()
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)
 {
+    // Invalid display modes must never produce a negative or nonsensical bitrate.
+    if (width <= 0 || height <= 0 || fps <= 0) {
+        return 0;
+    }
+
     // Don't scale bitrate linearly beyond 60 FPS. It's definitely not a linear
     // bitrate increase for frame rate once we get to values that high.
     float frameRateFactor = (fps <= 60 ? fps : (qSqrt(fps / 60.f) * 60.f)) / 30.f;
@@ -387,7 +393,8 @@ int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool
 
     // Calculate the resolution factor by linear interpolation of the resolution table
     float resolutionFactor;
-    int pixels = width * height;
+    // Use 64-bit arithmetic to avoid overflow for large/custom display modes.
+    const qint64 pixels = static_cast<qint64>(width) * static_cast<qint64>(height);
     for (int i = 0;; i++) {
         if (pixels == resTable[i].pixels) {
             // We can bail immediately for exact matches
@@ -417,5 +424,11 @@ int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool
         resolutionFactor *= 2;
     }
 
-    return qRound(resolutionFactor * frameRateFactor) * 1000;
+    // Keep conversion to int well-defined for extreme custom FPS values.
+    const double bitrateKbps = static_cast<double>(resolutionFactor) * frameRateFactor * 1000.0;
+    if (bitrateKbps >= static_cast<double>(std::numeric_limits<int>::max())) {
+        return std::numeric_limits<int>::max();
+    }
+
+    return qRound(qMax(0.0, bitrateKbps));
 }

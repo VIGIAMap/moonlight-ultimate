@@ -85,6 +85,50 @@ static void drainPendingSessionEvents()
     SDL_FlushEvent(SDL_RENDER_DEVICE_RESET);
 }
 
+bool Session::videoBandwidthStatsAvailable()
+{
+    return m_VideoBandwidthStatsAvailable;
+}
+
+double Session::averageVideoBitrateMbps()
+{
+    return m_AverageVideoBitrateMbps;
+}
+
+double Session::peakVideoBitrateMbps()
+{
+    return m_PeakVideoBitrateMbps;
+}
+
+void Session::refreshVideoBandwidthStats()
+{
+    double averageMbps = 0.0;
+    double peakMbps = 0.0;
+    bool available = false;
+
+    if (SDL_LockMutex(m_DecoderLock) == 0) {
+        available = m_VideoDecoder != nullptr &&
+                    m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+        SDL_UnlockMutex(m_DecoderLock);
+    }
+
+    // Publish one coherent snapshot to QML. The decoder's bandwidth tracker
+    // provides its own synchronization for concurrent byte-counter updates.
+    if (!available) {
+        averageMbps = 0.0;
+        peakMbps = 0.0;
+    }
+
+    if (m_VideoBandwidthStatsAvailable != available ||
+            !qFuzzyCompare(m_AverageVideoBitrateMbps + 1.0, averageMbps + 1.0) ||
+            !qFuzzyCompare(m_PeakVideoBitrateMbps + 1.0, peakMbps + 1.0)) {
+        m_VideoBandwidthStatsAvailable = available;
+        m_AverageVideoBitrateMbps = averageMbps;
+        m_PeakVideoBitrateMbps = peakMbps;
+        emit videoBandwidthStatsChanged();
+    }
+}
+
 void Session::clStageStarting(int stage)
 {
     // We know this is called on the same thread as LiStartConnection()
@@ -592,6 +636,10 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_Window(nullptr),
       m_VideoDecoder(nullptr),
       m_DecoderLock(SDL_CreateMutex()),
+      m_VideoStatsRefreshTimer(new QTimer(this)),
+      m_AverageVideoBitrateMbps(0.0),
+      m_PeakVideoBitrateMbps(0.0),
+      m_VideoBandwidthStatsAvailable(false),
       m_AudioMuted(false),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
@@ -607,6 +655,12 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_AudioSampleCount(0),
       m_DropAudioEndTime(0)
 {
+    // Refresh the UI-facing telemetry at 4 Hz. Never poll decoder statistics
+    // from QML getters or at frame rate.
+    m_VideoStatsRefreshTimer->setInterval(250);
+    connect(m_VideoStatsRefreshTimer, &QTimer::timeout,
+            this, &Session::refreshVideoBandwidthStats);
+    m_VideoStatsRefreshTimer->start();
 }
 
 Session::~Session()

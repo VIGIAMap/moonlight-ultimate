@@ -96,7 +96,9 @@ jobs:
         if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-x64-${{ env.CI_VERSION }}
-          path: build/deploy-x64-release/*
+          path: |
+            build/deploy-x64-release/*
+            build/installer-x64-release/MoonlightUltimate-win-x64.zip
           if-no-files-found: error
 
       - name: Upload Binaries (Windows arm64)
@@ -104,7 +106,9 @@ jobs:
         if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-arm64-${{ env.CI_VERSION }}
-          path: build/deploy-arm64-release/*
+          path: |
+            build/deploy-arm64-release/*
+            build/installer-arm64-release/MoonlightUltimate-win-arm64.zip
           if-no-files-found: error
 
       - name: Upload Binaries (macOS)

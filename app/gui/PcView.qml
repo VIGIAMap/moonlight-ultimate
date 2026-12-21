@@ -110,6 +110,60 @@ CenteredGridView {
         }
     }
 
+    // Main dashboard header. The host count is bound to the live ComputerModel;
+    // no synthetic connection or performance values are shown here.
+    headerPositioning: GridView.InlineHeader
+    header: Rectangle {
+        width: pcGrid.width
+        height: 112
+        color: "transparent"
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    text: qsTr("Your gaming PCs")
+                    color: "#EAF2F8"
+                    font.pointSize: 22
+                    font.bold: true
+                }
+
+                Label {
+                    text: qsTr("Choose a host to browse games and start streaming.")
+                    color: "#9FB2C2"
+                    font.pointSize: 11
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                radius: 12
+                color: "#142330"
+                border.width: 1
+                border.color: "#294252"
+                implicitWidth: hostCountLabel.implicitWidth + 28
+                implicitHeight: 38
+
+                Label {
+                    id: hostCountLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%1 HOSTS").arg(pcGrid.count)
+                    color: "#35D6E8"
+                    font.pointSize: 10
+                    font.bold: true
+                }
+            }
+        }
+    }
+
     model: computerModel
 
     delegate: NavigableItemDelegate {
@@ -123,8 +177,8 @@ CenteredGridView {
             anchors.horizontalCenter: parent.horizontalCenter
             source: "qrc:/res/desktop_windows-48px.svg"
             sourceSize {
-                width: 200
-                height: 200
+                width: 150
+                height: 150
             }
         }
 
@@ -157,13 +211,53 @@ CenteredGridView {
             id: pcNameText
             text: model.name
 
-            width: parent.width
+            width: parent.width - 28
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: pcIcon.bottom
-            anchors.bottom: parent.bottom
-            font.pointSize: 30
+            anchors.topMargin: 8
+            anchors.bottom: pcStatusBadge.top
+            anchors.bottomMargin: 6
+            font.pointSize: 18
+            font.bold: true
             horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
             elide: Text.ElideRight
+            color: "#EAF2F8"
+        }
+
+        Rectangle {
+            id: pcStatusBadge
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 14
+            width: pcStatusText.implicitWidth + 26
+            height: 28
+            radius: 14
+            color: model.statusUnknown ? "#263746" : (model.online ? "#123B35" : "#263746")
+            border.width: 1
+            border.color: model.statusUnknown ? "#607D91" : (model.online ? "#27C58B" : "#607D91")
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 7
+
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: model.statusUnknown ? "#A9BDCC" : (model.online ? "#27C58B" : "#8296A8")
+                }
+
+                Label {
+                    id: pcStatusText
+                    text: model.statusUnknown ? qsTr("Checking") :
+                          (model.online ? (model.paired ? qsTr("Ready to stream") : qsTr("Pair required")) : qsTr("Offline"))
+                    font.pointSize: 10
+                    color: model.online ? "#8DE8C5" : "#B8C8D6"
+                }
+            }
         }
 
         // Display a tooltip with the full name if it's truncated
