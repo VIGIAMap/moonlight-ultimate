@@ -18,12 +18,15 @@ public:
     // Safe to call more than once; concurrent requests are ignored.
     Q_INVOKABLE void start();
     Q_INVOKABLE void downloadPackage(const QString& url, const QString& expectedSha256, const QString& assetName);
+    Q_INVOKABLE bool installDownloadedPackage(const QString& packagePath, const QString& expectedSha256);
 
 signals:
     void onUpdateAvailable(QString newVersion, QString url);
     void onUpdateCheckFinished(bool updateAvailable, QString latestVersion, QString releaseUrl, QString error);
     void onUpdatePackageAvailable(QString version, QString assetName, QString downloadUrl, QString sha256);
     void onUpdateDownloadFinished(bool success, QString packagePath, QString error);
+    void onUpdateInstallStarted();
+    void onUpdateInstallFailed(QString error);
 
 private slots:
     void handleUpdateCheckRequestFinished();
