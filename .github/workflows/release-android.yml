@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.6'
+        default: 'android-12.2-ultimate.7'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -91,7 +91,7 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk \
-             dist/MoonlightUltimate-Android-12.2-ultimate.6-debug.apk
+             dist/MoonlightUltimate-Android-12.2-ultimate.7-debug.apk
           ls -lh dist/
 
       - name: Publish GitHub Release with APK asset
@@ -99,7 +99,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
-          ASSET: dist/MoonlightUltimate-Android-12.2-ultimate.6-debug.apk
+          ASSET: dist/MoonlightUltimate-Android-12.2-ultimate.7-debug.apk
         run: |
           cat > release-notes.md <<'EOF'
           ## Moonlight Ultimate — Android test release
@@ -110,7 +110,7 @@ jobs:
 
           ### Install (sideload)
 
-          1. Download `MoonlightUltimate-Android-12.2-ultimate.6-debug.apk` below.
+          1. Download `MoonlightUltimate-Android-12.2-ultimate.7-debug.apk` below.
           2. On the phone/TV, allow installation from this source (unknown apps).
           3. Open the APK and install. Android 5.0+ required.
 
@@ -130,7 +130,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.6"
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.7"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
