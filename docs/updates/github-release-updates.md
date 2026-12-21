@@ -24,7 +24,7 @@ The updater must select the asset matching `QSysInfo::buildCpuArchitecture()`, d
 
 `scripts/update-windows.ps1` accepts a downloaded ZIP, an independently obtained expected SHA-256, and the installation directory. It verifies the hash before touching the installation, stages the payload, backs up files that will be replaced, and restores those files if a copy fails.
 
-Run the helper only after the Moonlight process has exited. The caller must launch it with an argument list (not a concatenated command string), wait for its exit code, and restart Moonlight only after exit code 0.
+The helper accepts the original client process ID and waits for that process to exit before replacing files. It then starts the updated `Moonlight.exe` and checks that the process remains alive for five seconds. If startup fails, it restores the backed-up files. The caller must launch PowerShell with an argument list (not a concatenated command string) and must not report success until the helper exits with code 0.
 
 ## Security and release requirements
 
