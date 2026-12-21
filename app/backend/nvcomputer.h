@@ -3,8 +3,11 @@
 #include "nvhttp.h"
 #include "nvaddress.h"
 
+#include <QAtomicInt>
+#include <QMetaType>
 #include <QReadWriteLock>
 #include <QSettings>
+#include <QSharedPointer>
 #include <QVector>
 
 class CopySafeReadWriteLock : public QReadWriteLock
@@ -21,16 +24,24 @@ class NvComputer
 {
     friend class PcMonitorThread;
     friend class ComputerManager;
-    friend class PendingQuitTask;
 
 private:
     void sortAppList();
 
     bool updateAppList(QVector<NvApp> newAppList);
 
-    bool pendingQuit;
+    void markDeleted()
+    {
+        m_Deleted.storeRelease(1);
+    }
 
 public:
+    bool
+    isDeleted() const
+    {
+        return m_Deleted.loadAcquire() != 0;
+    }
+
     NvComputer() = default;
 
     // Caller is responsible for synchronizing read access to the other host
@@ -118,5 +129,8 @@ public:
     mutable CopySafeReadWriteLock lock;
 
 private:
+    QAtomicInt m_Deleted;
     uint16_t externalPort;
 };
+
+Q_DECLARE_METATYPE(QSharedPointer<NvComputer>)
