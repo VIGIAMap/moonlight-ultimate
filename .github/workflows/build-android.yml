@@ -58,7 +58,23 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;30.0.16248370" || true
 
       - name: Build nonRoot debug APK
-        run: ./gradlew :app:assembleNonRootDebug
+        env:
+          ULTIMATE_KEYSTORE_B64: ${{ secrets.ULTIMATE_KEYSTORE_BASE64 }}
+          ULTIMATE_STORE_PASSWORD: ${{ secrets.ULTIMATE_STORE_PASSWORD }}
+          ULTIMATE_KEY_ALIAS: ${{ secrets.ULTIMATE_KEY_ALIAS }}
+          ULTIMATE_KEY_PASSWORD: ${{ secrets.ULTIMATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ULTIMATE_KEYSTORE_B64" ]; then
+            echo "$ULTIMATE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore"
+            ./gradlew :app:assembleNonRootDebug \
+              -PULTIMATE_KEYSTORE="$RUNNER_TEMP/ultimate.keystore" \
+              -PULTIMATE_STORE_PASSWORD="$ULTIMATE_STORE_PASSWORD" \
+              -PULTIMATE_KEY_ALIAS="$ULTIMATE_KEY_ALIAS" \
+              -PULTIMATE_KEY_PASSWORD="$ULTIMATE_KEY_PASSWORD"
+          else
+            echo "No stable signing secret configured; using default debug signing."
+            ./gradlew :app:assembleNonRootDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

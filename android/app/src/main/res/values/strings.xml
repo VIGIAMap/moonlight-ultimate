@@ -12,6 +12,16 @@
     <string name="ultimate_nav_games">GAMES</string>
     <string name="ultimate_nav_settings">SETTINGS</string>
     <string name="ultimate_nav_add_pc">ADD PC</string>
+    <string name="ultimate_section_computers">COMPUTERS</string>
+    <string name="ultimate_section_games">GAMES</string>
+    <string name="ultimate_all_games">ALL GAMES ›</string>
+    <string name="ultimate_games_empty_no_pc">No paired PC yet. Add a PC and pair it to see its games here.</string>
+    <string name="ultimate_games_empty_not_loaded">Games for %1$s will appear here after you open the PC once with ALL GAMES.</string>
+    <string name="ultimate_connect">CONNECT</string>
+    <string name="ultimate_add_pc_helper">Open Sunshine on the PC and check its IP address</string>
+    <string name="ultimate_step_address">Address</string>
+    <string name="ultimate_step_pair">Pair</string>
+    <string name="ultimate_step_pin">PIN</string>
 
     <!-- Shortcut strings -->
     <string name="scut_deleted_pc">PC deleted</string>

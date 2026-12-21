@@ -3,11 +3,14 @@ package com.limelight;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
+import java.io.StringReader;
+import java.util.List;
 
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
+import com.limelight.grid.AppGridAdapter;
 import com.limelight.grid.PcGridAdapter;
 import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -22,6 +25,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
+import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
@@ -52,6 +56,10 @@ import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ImageButton;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
+import android.database.DataSetObserver;
+import android.view.ViewGroup;
+import android.widget.GridView;
+import android.widget.TextView;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
 import org.xmlpull.v1.XmlPullParserException;
@@ -62,6 +70,9 @@ import javax.microedition.khronos.opengles.GL10;
 public class PcView extends Activity implements AdapterFragmentCallbacks {
     private RelativeLayout noPcFoundLayout;
     private PcGridAdapter pcGridAdapter;
+    private AppGridAdapter homeGamesAdapter;
+    private ComputerDetails homeGamesComputer;
+    private String homeGamesLoadedUuid;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
@@ -169,15 +180,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             navGamesButton.setOnClickListener(new OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    for (int i = 0; i < pcGridAdapter.getCount(); i++) {
-                        ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);
-                        if (computer.details.state == ComputerDetails.State.ONLINE &&
-                                computer.details.pairState == PairState.PAIRED) {
-                            doAppList(computer.details, false, false);
-                            return;
-                        }
-                    }
-                    Toast.makeText(PcView.this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
+                    openFirstPairedPcAppList();
                 }
             });
         }
@@ -198,6 +201,45 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     startActivity(new Intent(PcView.this, AddComputerManually.class));
                 }
             });
+        }
+
+        // Moonlight Ultimate combined home (portrait): GAMES section under the
+        // PCs, fed from the first paired PC's cached app list. Tiles and
+        // ALL GAMES open the full AppView for that PC.
+        final GridView homeGamesGrid = findViewById(R.id.ultimateGamesGrid);
+        if (homeGamesGrid != null) {
+            homeGamesGrid.setOnItemClickListener(new OnItemClickListener() {
+                @Override
+                public void onItemClick(AdapterView<?> parent, View view, int pos, long id) {
+                    if (homeGamesComputer != null) {
+                        doAppList(homeGamesComputer, false, false);
+                    }
+                }
+            });
+            View allGamesButton = findViewById(R.id.ultimateAllGamesButton);
+            if (allGamesButton != null) {
+                allGamesButton.setOnClickListener(new OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openFirstPairedPcAppList();
+                    }
+                });
+            }
+            pcGridAdapter.registerDataSetObserver(new DataSetObserver() {
+                @Override
+                public void onChanged() {
+                    refreshHomeGamesSection(false);
+                }
+            });
+            View homeContainer = findViewById(R.id.pcFragmentContainer);
+            if (homeContainer != null) {
+                homeContainer.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        refreshHomeGamesSection(false);
+                    }
+                });
+            }
         }
 
         // Amazon review didn't like the help button because the wiki was not entirely
@@ -338,6 +380,158 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+
+    private void openFirstPairedPcAppList() {
+        for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+            ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);
+            if (computer.details.state == ComputerDetails.State.ONLINE &&
+                    computer.details.pairState == PairState.PAIRED) {
+                doAppList(computer.details, false, false);
+                return;
+            }
+        }
+        Toast.makeText(PcView.this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
+    }
+
+    private void refreshHomeGamesSection(final boolean force) {
+        GridView gamesGrid = findViewById(R.id.ultimateGamesGrid);
+        if (gamesGrid == null) {
+            return; // landscape layout has no combined games section
+        }
+        ComputerDetails firstPaired = null;
+        ComputerDetails target = null;
+        for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+            ComputerDetails details = ((ComputerObject) pcGridAdapter.getItem(i)).details;
+            if (details.pairState == PairState.PAIRED) {
+                if (firstPaired == null) {
+                    firstPaired = details;
+                }
+                if (details.state == ComputerDetails.State.ONLINE) {
+                    target = details;
+                    break;
+                }
+            }
+        }
+        if (target == null) {
+            target = firstPaired;
+        }
+        if (target == null) {
+            homeGamesLoadedUuid = null;
+            showHomeGamesEmpty(getString(R.string.ultimate_games_empty_no_pc));
+            return;
+        }
+        if (!force && target.uuid.equals(homeGamesLoadedUuid)) {
+            updateHomeSectionHeights();
+            return;
+        }
+        final ComputerDetails computer = target;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String raw = CacheHelper.readInputStreamToString(
+                            CacheHelper.openCacheFileForInput(getCacheDir(), "applist", computer.uuid));
+                    final List<NvApp> applist = NvHTTP.getAppListByReader(new StringReader(raw));
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            showHomeGames(computer, applist);
+                        }
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            homeGamesLoadedUuid = computer.uuid;
+                            showHomeGamesEmpty(getString(
+                                    R.string.ultimate_games_empty_not_loaded, computer.name));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void showHomeGamesEmpty(String message) {
+        GridView gamesGrid = findViewById(R.id.ultimateGamesGrid);
+        if (gamesGrid == null) {
+            return;
+        }
+        if (homeGamesAdapter != null) {
+            homeGamesAdapter.cancelQueuedOperations();
+            homeGamesAdapter = null;
+        }
+        homeGamesComputer = null;
+        gamesGrid.setAdapter(null);
+        TextView empty = findViewById(R.id.ultimateGamesEmpty);
+        if (empty != null) {
+            empty.setText(message);
+            empty.setVisibility(View.VISIBLE);
+        }
+        updateHomeSectionHeights();
+    }
+
+    private void showHomeGames(ComputerDetails computer, List<NvApp> applist) {
+        GridView gamesGrid = findViewById(R.id.ultimateGamesGrid);
+        if (gamesGrid == null) {
+            return;
+        }
+        homeGamesLoadedUuid = computer.uuid;
+        if (applist == null || applist.isEmpty()) {
+            showHomeGamesEmpty(getString(R.string.ultimate_games_empty_not_loaded, computer.name));
+            return;
+        }
+        if (homeGamesAdapter != null) {
+            homeGamesAdapter.cancelQueuedOperations();
+        }
+        homeGamesComputer = computer;
+        homeGamesAdapter = new AppGridAdapter(this,
+                PreferenceConfiguration.readPreferences(this), computer,
+                managerBinder != null ? managerBinder.getUniqueId() : "", false);
+        for (NvApp app : applist) {
+            homeGamesAdapter.addApp(new AppView.AppObject(app));
+        }
+        gamesGrid.setAdapter(homeGamesAdapter);
+        TextView empty = findViewById(R.id.ultimateGamesEmpty);
+        if (empty != null) {
+            empty.setVisibility(View.GONE);
+        }
+        updateHomeSectionHeights();
+    }
+
+    private int dpToPx(int dp) {
+        return (int) (dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void updateHomeSectionHeights() {
+        View container = findViewById(R.id.pcFragmentContainer);
+        GridView gamesGrid = findViewById(R.id.ultimateGamesGrid);
+        if (container == null || gamesGrid == null) {
+            return;
+        }
+        int width = container.getWidth();
+        if (width <= 0) {
+            width = getResources().getDisplayMetrics().widthPixels;
+        }
+        int cols = Math.max(1, width / Math.max(1, dpToPx(172)));
+        int rows = (pcGridAdapter.getCount() + cols - 1) / cols;
+        if (rows < 1) {
+            rows = 1;
+        }
+        ViewGroup.LayoutParams lp = container.getLayoutParams();
+        if (lp != null) {
+            lp.height = rows * dpToPx(106);
+            container.setLayoutParams(lp);
+        }
+        int gcount = homeGamesAdapter != null ? homeGamesAdapter.getCount() : 0;
+        int grows = (gcount + 2) / 3;
+        ViewGroup.LayoutParams glp = gamesGrid.getLayoutParams();
+        if (glp != null) {
+            glp.height = gcount == 0 ? 0 : grows * dpToPx(158) + (grows - 1) * dpToPx(8);
+            gamesGrid.setLayoutParams(glp);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -347,6 +541,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         inForeground = true;
         startComputerUpdates();
+        // Coming back from AppView may have refreshed the cache: force reload
+        refreshHomeGamesSection(true);
     }
 
     @Override
