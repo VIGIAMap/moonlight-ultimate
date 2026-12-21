@@ -2,6 +2,8 @@
 <resources>
     <!-- Moonlight Ultimate branding (see ULTIMATE.md) -->
     <string name="ultimate_header">MOONLIGHT ULTIMATE</string>
+    <string name="ultimate_wordmark_main">MOONLIGHT</string>
+    <string name="ultimate_wordmark_accent">ULTIMATE</string>
     <string name="ultimate_tagline">STREAM YOUR PC GAMES ANYWHERE</string>
     <string name="ultimate_status_online">Online</string>
     <string name="ultimate_status_pairing">Pairing required</string>
