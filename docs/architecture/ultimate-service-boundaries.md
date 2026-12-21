@@ -98,3 +98,16 @@ Each step should be a separate reviewable change with focused tests. Do not mark
 - Every exposed metric has documented units, update semantics, availability behavior, and synchronization.
 - Windows-specific code remains isolated and build-guarded.
 - CI and real Sunshine validation are green before the PR is promoted from Draft.
+
+
+## First telemetry implementation
+
+The initial UI-facing contract is implemented on `Session`:
+- `averageVideoBitrateMbps` — average incoming video bitrate in Mbps.
+- `peakVideoBitrateMbps` — peak incoming video bitrate in Mbps, according to the existing `BandwidthTracker` window semantics.
+- `videoBandwidthStatsAvailable` — whether the active decoder currently exposes bandwidth telemetry.
+- `videoBandwidthStatsChanged` — notification emitted when any of the three cached values changes.
+
+The Session refreshes this snapshot at 4 Hz. The getter methods return cached values only. A decoder lifetime lock protects the decoder pointer while querying it; the bandwidth tracker protects its own counters. No `VIDEO_STATS` fields are read by this provider.
+
+This is deliberately a first, narrow provider boundary rather than a new generic telemetry framework. It can be expanded after the remaining metrics have proven synchronization and test coverage.
