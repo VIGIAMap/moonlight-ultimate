@@ -527,13 +527,6 @@ ApplicationWindow {
         anchors.bottomMargin: 96
         focus: true
 
-        onCurrentItemChanged: {
-            // Re-apply the launcher search filter on the newly shown page
-            if (currentItem && "searchFilter" in currentItem) {
-                currentItem.searchFilter = ultimateSearch.text
-            }
-        }
-
         Component.onCompleted: {
             // Perform our early initialization before constructing
             // the initial view and pushing it to the StackView
