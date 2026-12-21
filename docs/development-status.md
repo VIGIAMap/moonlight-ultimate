@@ -121,6 +121,10 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v9** (`12.2-ultimate.9`): correção de insets — a barra inferior do
+  menu ficava por baixo dos botões digitais/gesto do telemóvel
+  (edge-to-edge do targetSdk 36); `PcView`/`AppView` passam padding
+  inferior igual ao inset da barra do sistema
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
   `android-12.2-ultimate.1` … `.8`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
