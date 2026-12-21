@@ -4,6 +4,8 @@
 #include <QNetworkRequest>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
+#include <QSysInfo>
 #include <QUrl>
 #include <QDebug>
 
@@ -110,6 +112,41 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
 
     const bool available = compareVersion(m_CurrentVersionQuad, latestVersionQuad) < 0;
     emit onUpdateCheckFinished(available, latestVersion, releaseUrl, QString());
-    if (available)
+    if (available) {
         emit onUpdateAvailable(latestVersion, releaseUrl);
+
+        // Only advertise a package when the release contains the exact
+        // architecture-specific asset and GitHub provides a SHA-256 digest.
+        QString architecture = QSysInfo::buildCpuArchitecture().toLower();
+        QString assetName;
+        if (architecture == QStringLiteral("x86_64") ||
+            architecture == QStringLiteral("amd64")) {
+            assetName = QStringLiteral("MoonlightUltimate-win-x64.zip");
+        } else if (architecture == QStringLiteral("arm64") ||
+                   architecture == QStringLiteral("aarch64")) {
+            assetName = QStringLiteral("MoonlightUltimate-win-arm64.zip");
+        }
+
+        const QJsonArray assets = release.value(QStringLiteral("assets")).toArray();
+        for (const QJsonValue& value : assets) {
+            if (!value.isObject())
+                continue;
+            const QJsonObject asset = value.toObject();
+            if (asset.value(QStringLiteral("name")).toString() != assetName)
+                continue;
+
+            const QString downloadUrl = asset.value(QStringLiteral("browser_download_url")).toString();
+            QString digest = asset.value(QStringLiteral("digest")).toString();
+            if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive))
+                digest.remove(0, 7);
+
+            const QUrl assetUrl(downloadUrl);
+            if (!assetName.isEmpty() && digest.size() == 64 &&
+                QRegularExpression(QStringLiteral("^[A-Fa-f0-9]{64}$")).match(digest).hasMatch() &&
+                assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
+                emit onUpdatePackageAvailable(latestVersion, assetName, downloadUrl, digest.toLower());
+            }
+            break;
+        }
+    }
 }
