@@ -184,4 +184,15 @@ Ficheiros principais:
 
 **Submodules:** inicializados nos pins novos do upstream (`moonlight-common-c@97dd7dd` + `enet`/`nanors`, `qmdnsengine@920c097`, `SDL_GameControllerDB@3fcd764`).
 
-**Validação de build — estado:** compilação local impossível neste sandbox (sem Qt; repositórios Debian bloqueados — só `github.com`/`npm`/`pypi` acessíveis), pelo que a validação é feita pelo **GitHub Actions no push** desta branch (`build.yml` → AppImage + Steam Link + Windows/macOS, agora com `workflow_dispatch` também. O PR#1 passa a incluir o ZIP de update `MoonlightUltimate-win-<arch>.zip` nos artefactos Windows). Resultado a acompanhar no run do Actions; as verificações QML em runtime e o teste com host Sunshine continuam a exigir uma máquina Windows com Qt/MSVC — **não assinalar como validado sem isso**.
+**Validação de build — resultado (2026-12-21):** compilação local impossível neste sandbox (sem Qt; repositórios Debian bloqueados — só `github.com`/`npm`/`pypi` acessíveis), pelo que a validação foi feita pelo **GitHub Actions no push** desta branch — **[run 50754098996: ✅ success em todos os jobs](https://github.com/VIGIAMap/moonlight-ultimate/actions/runs/50754098996)** (HEAD `d690bca`): AppImage/Linux, Steam Link (Qt 5.14.1), Windows x64+ARM64 (Qt 6.12.1/MSVC, pacote WiX, upload do ZIP de update) e macOS (Qt 6.11.3, DMG), com artefactos das 4 plataformas. O build de release Windows/macOS usa `qtquickcompiler`, pelo que os QML do PR também foram compilados.
+
+O caminho até verde exigiu duas correções de compilação (ambas herdadas do código nunca compilado do PR):
+
+| Commit | Correção | Origem |
+|---|---|---|
+| `4d263c7` | `QLatin1Char("v"/"-"/"+")` → `QLatin1Char('v'/'-'/'+')` (C2440 no MSVC) | Parser de versão do PR, copiado para o helper `parseVersionNumber` na resolução de conflitos |
+| `d690bca` | Guard `QT_VERSION >= 5.15` em `setTransferTimeout` (2 sítios) | API do Qt 5.15 usada em build Steam Link com Qt 5.14.1 |
+
+Adicionalmente, o `BandwidthTracker` merged foi compilado e testado isoladamente com `g++ -std=c++17` (só depende da STL): bucket de 125 000 bytes ⇒ média 0,400 Mbps / pico 4,000 Mbps exatos, bucket em curso excluído, saturação sem wrap e configs degeneradas (janela 0, intervalo 0, janela minúscula, janela enorme com buckets limitados a 4096) sem crash.
+
+**O que continua por validar (não assinalar como validado sem isto):** execução/visual QML em runtime, pairing/discovery/streaming/reconnect/overlay contra um host Sunshine real, e o fluxo de update Windows (download → instalador) numa máquina Windows. O próximo passo natural é promover esta branch a PR (substituindo o Draft #1 da branch antiga) depois desse teste end-to-end.
