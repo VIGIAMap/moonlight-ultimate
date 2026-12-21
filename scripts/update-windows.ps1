@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory = $true)][string]$PackagePath,
     [Parameter(Mandatory = $true)][string]$ExpectedSha256,
-    [Parameter(Mandatory = $true)][string]$InstallDirectory
+    [Parameter(Mandatory = $true)][string]$InstallDirectory,
+    [Parameter(Mandatory = $true)][int]$ProcessId,
+    [string]$ExecutableName = "Moonlight.exe"
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +30,14 @@ if ($actualHash -ne $ExpectedSha256.ToUpperInvariant()) {
 
 if (-not (Test-Path -LiteralPath $install -PathType Container)) {
     Fail "Install directory does not exist."
+}
+
+try {
+    $running = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if ($running) { $running.WaitForExit() }
+}
+catch {
+    Fail "Could not wait for the Moonlight process to exit."
 }
 
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("MoonlightUltimate-" + [guid]::NewGuid().ToString("N"))
@@ -94,7 +104,37 @@ try {
         throw
     }
 
-    Write-Output "Update payload installed successfully."
+    $executablePath = Join-Path $install $ExecutableName
+    if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
+        throw "Updated application executable was not found."
+    }
+
+    try {
+        $started = Start-Process -FilePath $executablePath -WorkingDirectory $install -PassThru
+        Start-Sleep -Seconds 5
+        $started.Refresh()
+        if ($started.HasExited) {
+            throw "Updated application exited during startup."
+        }
+    }
+    catch {
+        foreach ($newFile in $files) {
+            $relative = $newFile.FullName.Substring($payload.Length).TrimStart('\','/')
+            $destination = Join-Path $install $relative
+            if (Test-Path -LiteralPath $destination -PathType Leaf) {
+                Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
+            }
+        }
+        foreach ($backupFile in Get-ChildItem -LiteralPath $backup -File -Recurse) {
+            $relative = $backupFile.FullName.Substring($backup.Length).TrimStart('\','/')
+            $destination = Join-Path $install $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $backupFile.FullName -Destination $destination -Force
+        }
+        throw
+    }
+
+    Write-Output "Update installed and application startup confirmed."
 }
 finally {
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
