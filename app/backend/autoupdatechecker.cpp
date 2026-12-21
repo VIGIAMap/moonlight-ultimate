@@ -11,6 +11,9 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QDebug>
+#include <QFile>
+#include <QProcess>
+#include <QCoreApplication>
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent),
@@ -230,4 +233,75 @@ void AutoUpdateChecker::handlePackageDownloadFinished()
     m_DownloadReply = nullptr;
     reply->deleteLater();
     emit onUpdateDownloadFinished(success, path, error);
+}
+
+
+bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
+                                                  const QString& expectedSha256)
+{
+#ifndef Q_OS_WIN
+    Q_UNUSED(packagePath);
+    Q_UNUSED(expectedSha256);
+    emit onUpdateInstallFailed(QStringLiteral("Automatic installation is currently supported only on Windows."));
+    return false;
+#else
+    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
+    if (!digestPattern.match(expectedSha256).hasMatch() ||
+        !QFile::exists(packagePath) ||
+        !QFileInfo(packagePath).isFile()) {
+        emit onUpdateInstallFailed(QStringLiteral("Verified update package is missing or its digest is invalid."));
+        return false;
+    }
+
+    QFile helperResource(QStringLiteral(":/scripts/update-windows.ps1"));
+    if (!helperResource.open(QIODevice::ReadOnly)) {
+        emit onUpdateInstallFailed(QStringLiteral("Windows update helper is missing from application resources."));
+        return false;
+    }
+
+    const QString helperPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+        .filePath(QStringLiteral("MoonlightUltimate-update-%1.ps1").arg(QCoreApplication::applicationPid()));
+    QSaveFile helperFile(helperPath);
+    if (!helperFile.open(QIODevice::WriteOnly)) {
+        emit onUpdateInstallFailed(helperFile.errorString());
+        return false;
+    }
+    const QByteArray helperData = helperResource.readAll();
+    if (helperFile.write(helperData) != helperData.size() || !helperFile.commit()) {
+        emit onUpdateInstallFailed(QStringLiteral("Could not stage the Windows update helper."));
+        return false;
+    }
+
+    const QString installDirectory = QCoreApplication::applicationDirPath();
+    const QString processId = QString::number(QCoreApplication::applicationPid());
+    const QStringList arguments = {
+        QStringLiteral("-NoProfile"),
+        QStringLiteral("-NonInteractive"),
+        QStringLiteral("-ExecutionPolicy"),
+        QStringLiteral("Bypass"),
+        QStringLiteral("-File"),
+        helperPath,
+        QStringLiteral("-PackagePath"),
+        QFileInfo(packagePath).absoluteFilePath(),
+        QStringLiteral("-ExpectedSha256"),
+        expectedSha256,
+        QStringLiteral("-InstallDirectory"),
+        installDirectory,
+        QStringLiteral("-ProcessId"),
+        processId
+    };
+
+    qint64 helperProcessId = 0;
+    const bool started = QProcess::startDetached(
+        QStringLiteral("powershell.exe"), arguments, QDir::tempPath(), &helperProcessId);
+    if (!started) {
+        QFile::remove(helperPath);
+        emit onUpdateInstallFailed(QStringLiteral("Could not start the Windows update helper."));
+        return false;
+    }
+
+    emit onUpdateInstallStarted();
+    QCoreApplication::quit();
+    return true;
+#endif
 }
