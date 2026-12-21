@@ -328,4 +328,11 @@
     <string name="analogscroll_none">None (both sticks move the mouse)</string>
     <string name="analogscroll_right">Right analog stick</string>
     <string name="analogscroll_left">Left analog stick</string>
+    <string name="title_preset">Quality preset</string>
+    <string name="summary_preset">Quick profiles that set resolution, frame rate and bitrate together. Changing any of them manually switches back to Custom.</string>
+    <string name="preset_max">Maximum quality</string>
+    <string name="preset_balanced">Balanced</string>
+    <string name="preset_fast">Fast / battery saver</string>
+    <string name="preset_custom">Custom</string>
+    <string name="summary_checkbox_stretch_video">Stretch the video to fill the screen. May distort the image on screens with a different aspect ratio.</string>
 </resources>

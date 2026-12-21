@@ -121,6 +121,10 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v10** (`12.2-ultimate.10`): Settings com predefinições de qualidade
+  (Máxima/Equilibrado/Rápido), dependência HDR/formato, overlay de desempenho
+  em Streaming e textos/resumos novos em PT-PT. Resolução/FPS automáticos
+  continuam adiados para uma fase com teste em dispositivo.
 - **v9** (`12.2-ultimate.9`): correção de insets — a barra inferior do
   menu ficava por baixo dos botões digitais/gesto do telemóvel
   (edge-to-edge do targetSdk 36); `PcView`/`AppView` passam padding
