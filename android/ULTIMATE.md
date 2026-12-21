@@ -14,6 +14,8 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 | Submodule pins | `moonlight-common-c @ 97dd7dd` (+ `enet dc2b340`, `nanors 5438d0e`) — note the desktop tree uses the same `moonlight-common-c` pin |
 | License | GPLv3 (`LICENSE.txt` preserved) |
 
+The APK filename is branded for easy identification, but the project remains a fork: the upstream Moonlight Android authorship/copyright notices and GPLv3 license are preserved in the source and distributed notices. The name change does not claim original authorship or change the license.
+
 ## Ultimate changes (single follow-up commit — reappliable on upstream bumps)
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
@@ -85,7 +87,7 @@ tag like `android-12.2-ultimate.10` targeting the desired commit. The
 `release:published`/`prereleased` trigger in
 `.github/workflows/release-android.yml` (checked out from the tagged
 tree) then builds the APK in CI and attaches it to the release as
-`MoonlightUltimate-Android-<version>-debug.apk` — permanent and
+`Moonlight-Ultimate-Android-v<version>-debug.apk` (for example, `Moonlight-Ultimate-Android-v12.2.10-debug.apk`) — permanent and
 publicly downloadable, unlike CI artifacts. First such release:
 [`android-12.2-ultimate.1`](https://github.com/VIGIAMap/moonlight-ultimate/releases/tag/android-12.2-ultimate.1)
 (workflow run 50761099286).
