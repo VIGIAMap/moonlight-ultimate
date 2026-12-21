@@ -254,10 +254,218 @@ ApplicationWindow {
         }
     }
 
+    // Dashboard title and context
+    Column {
+        id: ultimateHeader
+        anchors.left: ultimateSidebar.right
+        anchors.leftMargin: 28
+        anchors.top: parent.top
+        anchors.topMargin: 18
+        anchors.right: ultimateRightPanel.left
+        anchors.rightMargin: 20
+        spacing: 5
+        z: 1
+
+        Label {
+            text: "Bem-vindo ao Moonlight Ultimate"
+            color: "#EAF2F8"
+            font.pixelSize: 25
+            font.bold: true
+        }
+        Label {
+            text: "O teu centro de streaming de jogos, com desempenho, controlo e qualidade."
+            color: "#9FB2C2"
+            font.pixelSize: 12
+        }
+    }
+
+    // Live client-side stream preferences. Values come from the existing
+    // StreamingPreferences object; no host or performance metrics are fabricated.
+    Rectangle {
+        id: ultimateRightPanel
+        width: 266
+        anchors.top: parent.top
+        anchors.topMargin: 82
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.bottom: ultimateFooter.top
+        anchors.bottomMargin: 14
+        radius: 16
+        color: "#0D1A24"
+        border.color: "#1E3B4B"
+        border.width: 1
+        visible: window.width > 1100
+        z: 1
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 13
+
+            Label {
+                text: "PERFIL DE STREAMING"
+                color: "#35D6E8"
+                font.pixelSize: 12
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 42
+                radius: 8
+                color: "#142633"
+                border.color: "#315365"
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    text: "Equilibrado"
+                    color: "#EAF2F8"
+                    font.pixelSize: 13
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    text: "BALANCED"
+                    color: "#35D6E8"
+                    font.pixelSize: 9
+                    font.bold: true
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: "#203746" }
+
+            Label { text: "Resolução"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.width + " × " + StreamingPreferences.height
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Label { text: "Taxa de atualização"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.fps + " FPS"
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Label { text: "Codec de vídeo"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_H264 ? "H.264" :
+                      (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_HEVC ? "HEVC (H.265)" :
+                      (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_AV1 ? "AV1" : "Automático"))
+                color: "#EAF2F8"
+                font.pixelSize: 15
+                font.bold: true
+            }
+
+            Label { text: "Bitrate configurado"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: (StreamingPreferences.bitrateKbps / 1000).toFixed(1) + " Mbps"
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Item { width: 1; height: 8 }
+
+            Button {
+                width: parent.width
+                text: "Abrir definições"
+                onClicked: navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+            }
+        }
+    }
+
+    // Shortcuts stay connected to existing Moonlight settings and controls.
+    Rectangle {
+        id: ultimateFooter
+        height: 76
+        anchors.left: ultimateSidebar.right
+        anchors.leftMargin: 16
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 12
+        color: "transparent"
+        z: 1
+
+        Row {
+            anchors.fill: parent
+            spacing: 10
+
+            Repeater {
+                model: [
+                    { title: "Desempenho", subtitle: "Overlay de estatísticas", glyph: "▥", action: "performance" },
+                    { title: "Perfis", subtitle: "Resolução e qualidade", glyph: "▰", action: "settings" },
+                    { title: "Rede", subtitle: "Definições de ligação", glyph: "⌁", action: "settings" },
+                    { title: "Integração Windows", subtitle: "Controlos nativos", glyph: "⊞", action: "windows" },
+                    { title: "Atualizações", subtitle: "Versão do Moonlight", glyph: "↓", action: "updates" }
+                ]
+
+                delegate: Rectangle {
+                    width: (ultimateFooter.width - 40) / 5
+                    height: ultimateFooter.height
+                    radius: 12
+                    color: "#0D1A24"
+                    border.color: "#1E3B4B"
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+                        Label {
+                            text: modelData.glyph
+                            color: "#35D6E8"
+                            font.pixelSize: 24
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 38
+                            Label {
+                                text: modelData.title
+                                color: "#EAF2F8"
+                                font.pixelSize: 11
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                text: modelData.subtitle
+                                color: "#91A8B8"
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (modelData.action === "performance") {
+                                StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
+                                StreamingPreferences.save()
+                            } else if (modelData.action === "settings") {
+                                navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                            } else if (modelData.action === "updates") {
+                                Qt.openUrlExternally("https://github.com/VIGIAMap/moonlight-ultimate/releases")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     StackView {
         id: stackView
         anchors.fill: parent
-        anchors.leftMargin: ultimateSidebar.width
+        anchors.leftMargin: ultimateSidebar.width + 16
+        anchors.topMargin: 82
+        anchors.rightMargin: window.width > 1100 ? 290 : 16
+        anchors.bottomMargin: 96
         focus: true
 
         Component.onCompleted: {
