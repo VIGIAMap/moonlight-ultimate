@@ -16,7 +16,8 @@
  * return an average of the past 2.5s of data, ignoring the in-progress bucket. Using only 2.5s of data for the
  * average provides a good balance of reactivity and smoothness.
  *
- * GetPeakMbps() returns the peak bandwidth seen during any one bucket interval across the full time window.
+ * GetPeakMbps() returns the peak bandwidth seen during any one completed bucket interval across the full time window.
+ * In-progress buckets are excluded so their partial byte counts are not diluted over a full interval.
  *
  * All public methods are thread safe. A typical use case is calling AddBytes() in a data processing thread while
  * calling GetAverageMbps() from a UI thread.
@@ -41,6 +42,7 @@ public:
      *
      * @param windowSeconds The duration of the tracking window in seconds. Default is 10 seconds.
      * @param bucketIntervalMs The interval for each bucket in milliseconds. Default is 250 ms.
+     *        The effective interval may be increased to cap storage at 4096 buckets.
      */
     BandwidthTracker(std::uint32_t windowSeconds = 10, std::uint32_t bucketIntervalMs = 250);
 
@@ -96,8 +98,8 @@ private:
         size_t bytes = 0;                              ///< The number of bytes recorded in this bucket.
     };
 
-    const std::chrono::seconds windowSeconds;          ///< T he duration of the tracking window.
-    const int bucketIntervalMs;                        ///< The duration of each bucket (in milliseconds).
+    const std::chrono::seconds windowSeconds;          ///< The duration of the tracking window.
+    std::uint32_t bucketIntervalMs;                   ///< Effective duration of each bucket (in milliseconds).
     std::uint32_t bucketCount;                         ///< The total number of buckets covering the window.
     std::vector<Bucket> buckets;                       ///< Fixed-size circular buffer of buckets.
     std::mutex mtx;                                    ///< Mutex to ensure thread-safe access.

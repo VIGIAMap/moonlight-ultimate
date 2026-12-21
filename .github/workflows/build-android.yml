@@ -1,0 +1,68 @@
+---
+name: Build Android (Ultimate)
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - '**'
+      - '!renovate/**'
+    tags:
+      - '**'
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK (nonRoot debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        # The Android sources are vendored (including moonlight-common-c
+        # and its submodules) as plain files under android/, so no
+        # submodule checkout is needed for this workflow.
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Accept Android SDK licenses and install packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # Best effort: AGP can also auto-download missing components.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;30.0.16248370" || true
+
+      - name: Build nonRoot debug APK
+        run: ./gradlew :app:assembleNonRootDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MoonlightUltimate-Android-nonRoot-debug
+          path: android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk
+          if-no-files-found: error

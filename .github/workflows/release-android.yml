@@ -1,0 +1,122 @@
+---
+name: Release Android APK (Ultimate)
+# Manual workflow: builds the nonRoot debug APK from the vendored
+# android/ tree and attaches it to a GitHub Release (prerelease by
+# default) so it can be downloaded and sideload-installed for testing.
+# Artifact downloads from regular CI runs expire and require sign-in;
+# a Release asset does not.
+
+on:
+  release:
+    types: [published, prereleased]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create or update'
+        required: true
+        default: 'android-12.2-ultimate.1'
+        type: string
+      prerelease:
+        description: 'Mark the release as a prerelease'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  # A prerelease can fire both published and prereleased; let the
+  # later run supersede the earlier duplicate.
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    name: Build APK and publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        # Android sources are vendored under android/ (see
+        # android/ULTIMATE.md); no submodule checkout needed.
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Accept Android SDK licenses and install packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # Best effort: AGP can also auto-download missing components.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;30.0.16248370" || true
+
+      - name: Build nonRoot debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleNonRootDebug
+
+      - name: Prepare release asset
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk \
+             dist/MoonlightUltimate-Android-12.2-ultimate.1-debug.apk
+          ls -lh dist/
+
+      - name: Publish GitHub Release with APK asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_PRERELEASE: ${{ inputs.prerelease }}
+          ASSET: dist/MoonlightUltimate-Android-12.2-ultimate.1-debug.apk
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## Moonlight Ultimate — Android test release
+
+          Test build of **Moonlight Ultimate for Android** (based on the official
+          Moonlight Android app v12.2, upstream commit `10ce79f`), branded to match
+          the Moonlight Ultimate desktop client.
+
+          ### Install (sideload)
+
+          1. Download `MoonlightUltimate-Android-12.2-ultimate.1-debug.apk` below.
+          2. On the phone/TV, allow installation from this source (unknown apps).
+          3. Open the APK and install. Android 5.0+ required.
+
+          ### Notes
+
+          - This is a **debug-signed sideload build** for testing, not a Play Store
+            release. Its application id is `com.vigiamap.moonlightultimate.debug`,
+            so it installs side-by-side with the official Moonlight app.
+          - Pair with a Sunshine / NVIDIA GameStream host on the same network,
+            exactly like the official app.
+          - Runtime on a real device has not been validated yet — this release
+            exists so it can be tested. Please report issues on the repository.
+          - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
+            release; they are produced by the regular CI workflow.
+          EOF
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.1"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; updating asset and notes."
+            gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-notes.md
+            if [ "$RELEASE_PRERELEASE" = "true" ]; then
+              gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease
+            fi
+          else
+            ARGS=(--title "$TITLE" --notes-file release-notes.md --target "$GITHUB_SHA")
+            if [ "$RELEASE_PRERELEASE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" "$ASSET" "${ARGS[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,name --jq .

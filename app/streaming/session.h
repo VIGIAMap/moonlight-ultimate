@@ -2,10 +2,12 @@
 
 #include <QMap>
 #include <QSemaphore>
+#include <QTimer>
 #include <QQuickWindow>
 
 #include <Limelight.h>
 #include <opus_multistream.h>
+#include "backend/nvcomputer.h"
 #include "settings/streamingpreferences.h"
 #include "input/input.h"
 #include "video/decoder.h"
@@ -99,13 +101,16 @@ class Session : public QObject
     friend class AsyncConnectionStartThread;
 
 public:
-    explicit Session(NvComputer* computer, NvApp& app, StreamingPreferences *preferences = nullptr);
+    explicit Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPreferences *preferences = nullptr);
     virtual ~Session();
 
     Q_INVOKABLE bool initialize(QQuickWindow* qtWindow);
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
+    Q_PROPERTY(double averageVideoBitrateMbps READ averageVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double peakVideoBitrateMbps READ peakVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(bool videoBandwidthStatsAvailable READ videoBandwidthStatsAvailable NOTIFY videoBandwidthStatsChanged)
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -116,6 +121,12 @@ public:
     {
         return s_ActiveSession;
     }
+
+    // Thread-safe read-only telemetry for QML. Unsupported decoders report
+    // videoBandwidthStatsAvailable == false rather than fabricated zeroes.
+    double averageVideoBitrateMbps();
+    double peakVideoBitrateMbps();
+    bool videoBandwidthStatsAvailable();
 
     Overlay::OverlayManager& getOverlayManager()
     {
@@ -144,8 +155,16 @@ signals:
 
     void launchWarningsChanged();
 
+    void videoBandwidthStatsChanged();
+
 private:
     void exec();
+
+    void handleConnectionTerminated(int errorCode);
+
+    void dispatchDeferredCleanup();
+
+    void refreshVideoBandwidthStats();
 
     bool startConnectionAsync();
 
@@ -248,15 +267,20 @@ private:
     STREAM_CONFIGURATION m_StreamConfig;
     DECODER_RENDERER_CALLBACKS m_VideoCallbacks;
     AUDIO_RENDERER_CALLBACKS m_AudioCallbacks;
-    NvComputer* m_Computer;
+    QSharedPointer<NvComputer> m_Computer;
     NvApp m_App;
     SDL_Window* m_Window;
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
+    QTimer* m_VideoStatsRefreshTimer;
+    double m_AverageVideoBitrateMbps;
+    double m_PeakVideoBitrateMbps;
+    bool m_VideoBandwidthStatsAvailable;
     bool m_AudioMuted;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
     bool m_UnexpectedTermination;
+    int m_TerminationErrorCode;
     SdlInputHandler* m_InputHandler;
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;

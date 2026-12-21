@@ -28,6 +28,7 @@
 #define SDL_CODE_GAMECONTROLLER_SET_MOTION_EVENT_STATE 103
 #define SDL_CODE_GAMECONTROLLER_SET_CONTROLLER_LED 104
 #define SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS 105
+#define SDL_CODE_CONNECTION_TERMINATED 106
 
 #include <openssl/rand.h>
 
@@ -71,6 +72,63 @@ CONNECTION_LISTENER_CALLBACKS Session::k_ConnCallbacks = {
 Session* Session::s_ActiveSession;
 QSemaphore Session::s_ActiveSessionSemaphore(1);
 
+static void drainPendingSessionEvents()
+{
+    SDL_Event event;
+    while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_USEREVENT, SDL_USEREVENT) > 0) {
+        if (event.user.code == SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS) {
+            SDL_free(event.user.data2);
+        }
+    }
+
+    SDL_FlushEvent(SDL_QUIT);
+    SDL_FlushEvent(SDL_RENDER_DEVICE_RESET);
+}
+
+bool Session::videoBandwidthStatsAvailable()
+{
+    return m_VideoBandwidthStatsAvailable;
+}
+
+double Session::averageVideoBitrateMbps()
+{
+    return m_AverageVideoBitrateMbps;
+}
+
+double Session::peakVideoBitrateMbps()
+{
+    return m_PeakVideoBitrateMbps;
+}
+
+void Session::refreshVideoBandwidthStats()
+{
+    double averageMbps = 0.0;
+    double peakMbps = 0.0;
+    bool available = false;
+
+    if (SDL_LockMutex(m_DecoderLock) == 0) {
+        available = m_VideoDecoder != nullptr &&
+                    m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+        SDL_UnlockMutex(m_DecoderLock);
+    }
+
+    // Publish one coherent snapshot to QML. The decoder's bandwidth tracker
+    // provides its own synchronization for concurrent byte-counter updates.
+    if (!available) {
+        averageMbps = 0.0;
+        peakMbps = 0.0;
+    }
+
+    if (m_VideoBandwidthStatsAvailable != available ||
+            !qFuzzyCompare(m_AverageVideoBitrateMbps + 1.0, averageMbps + 1.0) ||
+            !qFuzzyCompare(m_PeakVideoBitrateMbps + 1.0, peakMbps + 1.0)) {
+        m_VideoBandwidthStatsAvailable = available;
+        m_AverageVideoBitrateMbps = averageMbps;
+        m_PeakVideoBitrateMbps = peakMbps;
+        emit videoBandwidthStatsChanged();
+    }
+}
+
 void Session::clStageStarting(int stage)
 {
     // We know this is called on the same thread as LiStartConnection()
@@ -92,8 +150,22 @@ void Session::clStageFailed(int stage, int errorCode)
 
 void Session::clConnectionTerminated(int errorCode)
 {
-    unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
-    s_ActiveSession->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                 "Connection terminated: %d",
+                 errorCode);
+
+    // Dispatch termination handling onto the main thread so it is serialized
+    // with session teardown and never dereferences s_ActiveSession off-thread.
+    SDL_Event event = {};
+    event.type = SDL_USEREVENT;
+    event.user.code = SDL_CODE_CONNECTION_TERMINATED;
+    event.user.data1 = reinterpret_cast<void*>(static_cast<intptr_t>(errorCode));
+    SDL_PushEvent(&event);
+}
+
+void Session::handleConnectionTerminated(int errorCode)
+{
+    m_TerminationErrorCode = errorCode;
 
     // Display the termination dialog if this was not intended
     switch (errorCode) {
@@ -101,52 +173,46 @@ void Session::clConnectionTerminated(int errorCode)
         break;
 
     case ML_ERROR_NO_VIDEO_TRAFFIC:
-        s_ActiveSession->m_UnexpectedTermination = true;
+    {
+        m_UnexpectedTermination = true;
 
+        unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
         char ports[128];
         SDL_assert(portFlags != 0);
         LiStringifyPortFlags(portFlags, ", ", ports, sizeof(ports));
-        emit s_ActiveSession->displayLaunchError(tr("No video received from host.") + "\n\n"+
-                                                 tr("Check your firewall and port forwarding rules for port(s): %1").arg(ports));
+        emit displayLaunchError(tr("No video received from host.") + "\n\n" +
+                                tr("Check your firewall and port forwarding rules for port(s): %1").arg(ports));
         break;
+    }
 
     case ML_ERROR_NO_VIDEO_FRAME:
-        s_ActiveSession->m_UnexpectedTermination = true;
-        emit s_ActiveSession->displayLaunchError(tr("Your network connection isn't performing well. Reduce your video bitrate setting or try a faster connection."));
+        m_UnexpectedTermination = true;
+        emit displayLaunchError(tr("Your network connection isn't performing well. Reduce your video bitrate setting or try a faster connection."));
         break;
 
     case ML_ERROR_PROTECTED_CONTENT:
     case ML_ERROR_UNEXPECTED_EARLY_TERMINATION:
-        s_ActiveSession->m_UnexpectedTermination = true;
-        emit s_ActiveSession->displayLaunchError(tr("Something went wrong on your host PC when starting the stream.") + "\n\n" +
-                                                 tr("Make sure you don't have any DRM-protected content open on your host PC. You can also try restarting your host PC."));
+        m_UnexpectedTermination = true;
+        emit displayLaunchError(tr("Something went wrong on your host PC when starting the stream.") + "\n\n" +
+                                tr("Make sure you don't have any DRM-protected content open on your host PC. You can also try restarting your host PC."));
         break;
 
     case ML_ERROR_FRAME_CONVERSION:
-        s_ActiveSession->m_UnexpectedTermination = true;
-        emit s_ActiveSession->displayLaunchError(tr("The host PC reported a fatal video encoding error.") + "\n\n" +
-                                                 tr("Try disabling HDR mode, changing the streaming resolution, or changing your host PC's display resolution."));
+        m_UnexpectedTermination = true;
+        emit displayLaunchError(tr("The host PC reported a fatal video encoding error.") + "\n\n" +
+                                tr("Try disabling HDR mode, changing the streaming resolution, or changing your host PC's display resolution."));
         break;
 
     default:
-        s_ActiveSession->m_UnexpectedTermination = true;
+        m_UnexpectedTermination = true;
 
         // We'll assume large errors are hex values
-        bool hexError = qAbs(errorCode) > 1000;
-        emit s_ActiveSession->displayLaunchError(tr("Connection terminated") + "\n\n" +
-                                                 tr("Error code: %1").arg(errorCode, hexError ? 8 : 0, hexError ? 16 : 10, QChar('0')));
+        bool hexError = errorCode < -1000 || errorCode > 1000;
+        emit displayLaunchError(tr("Connection terminated") + "\n\n" +
+                                tr("Error code: %1").arg(hexError ? QString::asprintf("%08x", (unsigned int)errorCode) :
+                                                                    QString::number(errorCode)));
         break;
     }
-
-    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                 "Connection terminated: %d",
-                 errorCode);
-
-    // Push a quit event to the main loop
-    SDL_Event event;
-    event.type = SDL_QUIT;
-    event.quit.timestamp = SDL_GetTicks();
-    SDL_PushEvent(&event);
 }
 
 void Session::clRumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor)
@@ -256,6 +322,9 @@ void Session::clSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlag
     // Based on the following SDL code:
     // https://github.com/libsdl-org/SDL/blob/120c76c84bbce4c1bfed4e9eb74e10678bd83120/test/testgamecontroller.c#L286-L307
     DualSenseOutputReport *state = (DualSenseOutputReport *) SDL_malloc(sizeof(DualSenseOutputReport));
+    if (state == nullptr) {
+        return;
+    }
     SDL_zero(*state);
     state->validFlag0 = (eventFlags & DS_EFFECT_RIGHT_TRIGGER) | (eventFlags & DS_EFFECT_LEFT_TRIGGER);
     state->rightTriggerEffectType = typeRight;
@@ -264,7 +333,9 @@ void Session::clSetAdaptiveTriggers(uint16_t controllerNumber, uint8_t eventFlag
     SDL_memcpy(state->leftTriggerEffect, left, sizeof(state->leftTriggerEffect));
 
     setControllerLEDEvent.user.data2 = (void *) state;
-    SDL_PushEvent(&setControllerLEDEvent);
+    if (SDL_PushEvent(&setControllerLEDEvent) <= 0) {
+        SDL_free(state);
+    }
 }
 
 
@@ -557,7 +628,7 @@ bool Session::populateDecoderProperties(SDL_Window* window)
     return true;
 }
 
-Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *preferences)
+Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPreferences *preferences)
     : m_Preferences(preferences ? preferences : StreamingPreferences::get()),
       m_IsFullScreen(m_Preferences->windowMode != StreamingPreferences::WM_WINDOWED || !WMUtils::isRunningDesktopEnvironment()),
       m_Computer(computer),
@@ -565,9 +636,14 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_Window(nullptr),
       m_VideoDecoder(nullptr),
       m_DecoderLock(SDL_CreateMutex()),
+      m_VideoStatsRefreshTimer(new QTimer(this)),
+      m_AverageVideoBitrateMbps(0.0),
+      m_PeakVideoBitrateMbps(0.0),
+      m_VideoBandwidthStatsAvailable(false),
       m_AudioMuted(false),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
+      m_TerminationErrorCode(0),
       m_InputHandler(nullptr),
       m_MouseEmulationRefCount(0),
       m_FlushingWindowEventsRef(0),
@@ -579,6 +655,12 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_AudioSampleCount(0),
       m_DropAudioEndTime(0)
 {
+    // Refresh the UI-facing telemetry at 4 Hz. Never poll decoder statistics
+    // from QML getters or at frame rate.
+    m_VideoStatsRefreshTimer->setInterval(250);
+    connect(m_VideoStatsRefreshTimer, &QTimer::timeout,
+            this, &Session::refreshVideoBandwidthStats);
+    m_VideoStatsRefreshTimer->start();
 }
 
 Session::~Session()
@@ -592,6 +674,11 @@ Session::~Session()
 bool Session::initialize(QQuickWindow* qtWindow)
 {
     m_QtWindow = qtWindow;
+
+    // Wait for any previous session to finish tearing down connection/SDL state
+    // before probing video decoders or SDL audio.
+    s_ActiveSessionSemaphore.acquire();
+    s_ActiveSessionSemaphore.release();
 
 #ifdef Q_OS_DARWIN
     if (qEnvironmentVariableIntValue("I_WANT_BUGGY_FULLSCREEN") == 0) {
@@ -940,6 +1027,9 @@ bool Session::initialize(QQuickWindow* qtWindow)
         // Populate decoder-dependent properties.
         // Must be done after validateLaunch() since m_StreamConfig is finalized.
         ret = populateDecoderProperties(testWindow);
+        if (!ret) {
+            emit displayLaunchError(tr("Unable to initialize video decoder. Please check your streaming settings and try again."));
+        }
     }
 
     SDL_DestroyWindow(testWindow);
@@ -1258,6 +1348,9 @@ private:
 
         // Notify that the session is ready to be cleaned up
         emit m_Session->readyForDeletion();
+
+        // Schedule deletion on the session's owning thread now that cleanup is done
+        m_Session->deleteLater();
     }
 
     void run() override
@@ -1267,6 +1360,24 @@ private:
                 !m_Session->m_UnexpectedTermination &&
                 m_Session->m_Preferences->quitAppAfter;
 
+        // The video decoder must already be destroyed, since it could
+        // try to interact with APIs that can only be called between
+        // LiStartConnection() and LiStopConnection().
+        SDL_assert(m_Session->m_VideoDecoder == nullptr);
+
+        unsigned int portFlags = m_Session->m_TerminationErrorCode != 0 ?
+                    LiGetPortFlagsFromTerminationErrorCode(m_Session->m_TerminationErrorCode) : 0;
+        if (portFlags != 0) {
+            // Finish cleanup of the connection state before running the port test
+            // so audio playback and background stream threads do not continue while
+            // connectivity checks wait for network timeouts.
+            LiStopConnection();
+
+            // Run the port test for unexpected terminations that have associated ports
+            // before notifying the UI so sessionFinished() receives the result.
+            m_Session->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+        }
+
         // Notify the UI
         if (shouldQuit) {
             emit m_Session->quitStarting();
@@ -1275,17 +1386,14 @@ private:
             emit m_Session->sessionFinished(m_Session->m_PortTestResults);
         }
 
-        // The video decoder must already be destroyed, since it could
-        // try to interact with APIs that can only be called between
-        // LiStartConnection() and LiStopConnection().
-        SDL_assert(m_Session->m_VideoDecoder == nullptr);
-
-        // Finish cleanup of the connection state
-        LiStopConnection();
+        // Finish cleanup of the connection state if we didn't already do so above
+        if (portFlags == 0) {
+            LiStopConnection();
+        }
 
         // Perform a best-effort app quit
         if (shouldQuit) {
-            NvHTTP http(m_Session->m_Computer);
+            NvHTTP http(m_Session->m_Computer.data());
 
             // Logging is already done inside NvHTTP
             try {
@@ -1375,7 +1483,7 @@ void Session::getWindowDimensions(int desiredWidth, int desiredHeight, bool only
         float ddpi;
         if (SDL_GetDisplayDPI(displayIndex, &ddpi, nullptr, nullptr) == 0) {
             // Don't allow scaling below 50% to avoid bogus DPI EDID data
-            float scale = SDL_max(ddpi, 0.48f) / 96.0f;
+            float scale = SDL_max(ddpi, 48.0f) / 96.0f;
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "DPI scaling factor: %.02f", scale);
 
             desiredWidth = (int)SDL_roundf(desiredWidth * scale) & ~0x1;    // even width
@@ -1641,7 +1749,7 @@ bool Session::startConnectionAsync()
     QString rtspSessionUrl;
 
     try {
-        NvHTTP http(m_Computer);
+        NvHTTP http(m_Computer.data());
         http.startApp(m_Computer->currentGameId != 0 ? "resume" : "launch",
                       m_Computer->isNvidiaServerSoftware,
                       m_App.id, &m_StreamConfig,
@@ -1662,6 +1770,7 @@ bool Session::startConnectionAsync()
     QByteArray siAppVersion = m_Computer->appVersion.toUtf8();
 
     SERVER_INFORMATION hostInfo;
+    LiInitializeServerInformation(&hostInfo);
     hostInfo.address = hostnameStr.data();
     hostInfo.serverInfoAppVersion = siAppVersion.data();
     hostInfo.serverCodecModeSupport = m_Computer->serverCodecModeSupport;
@@ -1782,6 +1891,9 @@ void Session::start()
     // Wait for any old session to finish cleanup
     s_ActiveSessionSemaphore.acquire();
 
+    // Discard any stale session events left over from a previous session
+    drainPendingSessionEvents();
+
     // We're now active
     s_ActiveSession = this;
 
@@ -1808,14 +1920,53 @@ void Session::interrupt()
     SDL_PushEvent(&event);
 }
 
+void Session::dispatchDeferredCleanup()
+{
+    // Interrupt the connection immediately so moonlight-common-c does not
+    // spawn new termination callbacks before LiStopConnection() runs.
+    LiInterruptConnection();
+
+    // Destroy the input handler now. This must be destroyed
+    // before allowing the UI to continue execution or it could
+    // interfere with SdlGamepadKeyNavigation.
+    delete m_InputHandler;
+    m_InputHandler = nullptr;
+
+    // Destroy the decoder, since this must be done on the main thread.
+    // NB: This must happen before LiStopConnection() for pull-based
+    // decoders.
+    SDL_LockMutex(m_DecoderLock);
+    delete m_VideoDecoder;
+    m_VideoDecoder = nullptr;
+    SDL_UnlockMutex(m_DecoderLock);
+
+    // This must be called after the decoder is deleted, because
+    // the renderer may want to interact with the window.
+    if (m_Window != nullptr) {
+        SDL_DestroyWindow(m_Window);
+        m_Window = nullptr;
+    }
+
+    // Discard any stale session events before returning to the Qt GUI.
+    drainPendingSessionEvents();
+
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+
+    // Transfer ownership away from QML GC so deferred cleanup cannot UAF this
+    // Session after StreamSegue is popped and destroyed by StackView.
+    QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
+
+    // Cleanup can take a while, so dispatch it to a worker thread.
+    // When it is complete, it will release our s_ActiveSessionSemaphore
+    // reference.
+    QThreadPool::globalInstance()->start(new DeferredSessionCleanupTask(this));
+}
+
 void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
     if (!m_AsyncConnectionSuccess) {
-        delete m_InputHandler;
-        m_InputHandler = nullptr;
-        SDL_QuitSubSystem(SDL_INIT_VIDEO);
-        QThreadPool::globalInstance()->start(new DeferredSessionCleanupTask(this));
+        dispatchDeferredCleanup();
         return;
     }
 
@@ -1900,10 +2051,7 @@ void Session::exec()
                          "SDL_CreateWindow() failed: %s",
                          SDL_GetError());
 
-            delete m_InputHandler;
-            m_InputHandler = nullptr;
-            SDL_QuitSubSystem(SDL_INIT_VIDEO);
-            QThreadPool::globalInstance()->start(new DeferredSessionCleanupTask(this));
+            dispatchDeferredCleanup();
             return;
         }
     }
@@ -2043,6 +2191,9 @@ void Session::exec()
             case SDL_CODE_FLUSH_WINDOW_EVENT_BARRIER:
                 m_FlushingWindowEventsRef--;
                 break;
+            case SDL_CODE_CONNECTION_TERMINATED:
+                handleConnectionTerminated(static_cast<int>(reinterpret_cast<intptr_t>(event.user.data1)));
+                goto DispatchDeferredCleanup;
             case SDL_CODE_GAMECONTROLLER_RUMBLE:
                 m_InputHandler->rumble((uint16_t)(uintptr_t)event.user.data1,
                                        (uint16_t)((uintptr_t)event.user.data2 >> 16),
@@ -2067,6 +2218,9 @@ void Session::exec()
             case SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS:
                 m_InputHandler->setAdaptiveTriggers((uint16_t)(uintptr_t)event.user.data1,
                                                     (DualSenseOutputReport *)event.user.data2);
+                break;
+            case SDL_CODE_MOUSE_EMULATION_TICK:
+                m_InputHandler->handleMouseEmulationTick((int)(uintptr_t)event.user.data1);
                 break;
             default:
                 SDL_assert(false);
@@ -2126,7 +2280,7 @@ void Session::exec()
             // us to start drawing on the screen even while our window is minimized. Minimizing on Windows also
             // moves the window to -32000, -32000 which can cause a false window display index change. Avoid
             // that whole mess by never recreating the decoder if we're minimized.
-            else if (SDL_GetWindowFlags(m_Window) & SDL_WINDOW_MINIMIZED) {
+            if (SDL_GetWindowFlags(m_Window) & SDL_WINDOW_MINIMIZED) {
                 break;
             }
 #endif
@@ -2352,22 +2506,9 @@ DispatchDeferredCleanup:
         QGuiApplication::restoreOverrideCursor();
     }
 
-    // Raise any keys that are still down
+    // Raise any keys and emulated mouse buttons that are still down
     m_InputHandler->raiseAllKeys();
-
-    // Destroy the input handler now. This must be destroyed
-    // before allowwing the UI to continue execution or it could
-    // interfere with SDLGamepadKeyNavigation.
-    delete m_InputHandler;
-    m_InputHandler = nullptr;
-
-    // Destroy the decoder, since this must be done on the main thread
-    // NB: This must happen before LiStopConnection() for pull-based
-    // decoders.
-    SDL_LockMutex(m_DecoderLock);
-    delete m_VideoDecoder;
-    m_VideoDecoder = nullptr;
-    SDL_UnlockMutex(m_DecoderLock);
+    m_InputHandler->releaseAllEmulatedMouseButtons();
 
     // Propagate state changes from the SDL window back to the Qt window
     //
@@ -2394,18 +2535,9 @@ DispatchDeferredCleanup:
 #endif
     }
 
-    // This must be called after the decoder is deleted, because
-    // the renderer may want to interact with the window
-    SDL_DestroyWindow(m_Window);
-
     if (iconSurface != nullptr) {
         SDL_FreeSurface(iconSurface);
     }
 
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
-
-    // Cleanup can take a while, so dispatch it to a worker thread.
-    // When it is complete, it will release our s_ActiveSessionSemaphore
-    // reference.
-    QThreadPool::globalInstance()->start(new DeferredSessionCleanupTask(this));
+    dispatchDeferredCleanup();
 }

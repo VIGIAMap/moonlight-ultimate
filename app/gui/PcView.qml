@@ -46,6 +46,11 @@ CenteredGridView {
 
     function pairingComplete(error)
     {
+        // Ignore stale pairing completions if the dialog was already cancelled
+        if (!pairDialog.pairingInProgress) {
+            return
+        }
+
         // Close the PIN dialog
         pairDialog.close()
 
@@ -64,6 +69,7 @@ CenteredGridView {
 
             if (detectedPortBlocking) {
                 errorDialog.text += "\n\n" + qsTr("This PC's Internet connection is blocking Moonlight. Streaming over the Internet may not work while connected to this network.")
+                errorDialog.helpText = ""
             }
             else {
                 errorDialog.helpText = qsTr("Click the Help button for possible solutions.")
@@ -75,7 +81,7 @@ CenteredGridView {
 
     function createModel()
     {
-        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', parent, '')
+        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', pcGrid, '')
         model.initialize(ComputerManager)
         model.pairingCompleted.connect(pairingComplete)
         model.connectionTestCompleted.connect(testConnectionDialog.connectionTestComplete)
@@ -104,6 +110,60 @@ CenteredGridView {
         }
     }
 
+    // Main dashboard header. The host count is bound to the live ComputerModel;
+    // no synthetic connection or performance values are shown here.
+    headerPositioning: GridView.InlineHeader
+    header: Rectangle {
+        width: pcGrid.width
+        height: 112
+        color: "transparent"
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    text: qsTr("Your gaming PCs")
+                    color: "#EAF2F8"
+                    font.pointSize: 22
+                    font.bold: true
+                }
+
+                Label {
+                    text: qsTr("Choose a host to browse games and start streaming.")
+                    color: "#9FB2C2"
+                    font.pointSize: 11
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                radius: 12
+                color: "#142330"
+                border.width: 1
+                border.color: "#294252"
+                implicitWidth: hostCountLabel.implicitWidth + 28
+                implicitHeight: 38
+
+                Label {
+                    id: hostCountLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%1 HOSTS").arg(pcGrid.count)
+                    color: "#35D6E8"
+                    font.pointSize: 10
+                    font.bold: true
+                }
+            }
+        }
+    }
+
     model: computerModel
 
     delegate: NavigableItemDelegate {
@@ -117,8 +177,8 @@ CenteredGridView {
             anchors.horizontalCenter: parent.horizontalCenter
             source: "qrc:/res/desktop_windows-48px.svg"
             sourceSize {
-                width: 200
-                height: 200
+                width: 150
+                height: 150
             }
         }
 
@@ -151,13 +211,53 @@ CenteredGridView {
             id: pcNameText
             text: model.name
 
-            width: parent.width
+            width: parent.width - 28
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: pcIcon.bottom
-            anchors.bottom: parent.bottom
-            font.pointSize: 30
+            anchors.topMargin: 8
+            anchors.bottom: pcStatusBadge.top
+            anchors.bottomMargin: 6
+            font.pointSize: 18
+            font.bold: true
             horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
             elide: Text.ElideRight
+            color: "#EAF2F8"
+        }
+
+        Rectangle {
+            id: pcStatusBadge
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 14
+            width: pcStatusText.implicitWidth + 26
+            height: 28
+            radius: 14
+            color: model.statusUnknown ? "#263746" : (model.online ? "#123B35" : "#263746")
+            border.width: 1
+            border.color: model.statusUnknown ? "#607D91" : (model.online ? "#27C58B" : "#607D91")
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 7
+
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: model.statusUnknown ? "#A9BDCC" : (model.online ? "#27C58B" : "#8296A8")
+                }
+
+                Label {
+                    id: pcStatusText
+                    text: model.statusUnknown ? qsTr("Checking") :
+                          (model.online ? (model.paired ? qsTr("Ready to stream") : qsTr("Pair required")) : qsTr("Offline"))
+                    font.pointSize: 10
+                    color: model.online ? "#8DE8C5" : "#B8C8D6"
+                }
+            }
         }
 
         // Display a tooltip with the full name if it's truncated
@@ -180,9 +280,12 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: qsTr("View All Apps")
                     onTriggered: {
+                        if (pcGrid.StackView.status !== StackView.Active) {
+                            return
+                        }
+
                         var component = Qt.createComponent("AppView.qml")
-                        var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "showHiddenGames": true})
-                        stackView.push(appView)
+                        stackView.push(component, {"computerUuid": model.uuid, "objectName": model.name, "showHiddenGames": true})
                     }
                     visible: model.online && model.paired
                 }
@@ -202,7 +305,7 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: qsTr("Rename PC")
                     onTriggered: {
-                        renamePcDialog.pcIndex = index
+                        renamePcDialog.pcUuid = model.uuid
                         renamePcDialog.originalName = model.name
                         renamePcDialog.open()
                     }
@@ -210,7 +313,7 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: qsTr("Delete PC")
                     onTriggered: {
-                        deletePcDialog.pcIndex = index
+                        deletePcDialog.pcUuid = model.uuid
                         deletePcDialog.pcName = model.name
                         deletePcDialog.open()
                     }
@@ -226,6 +329,10 @@ CenteredGridView {
         }
 
         onClicked: {
+            if (pcGrid.StackView.status !== StackView.Active) {
+                return
+            }
+
             if (model.online) {
                 if (!model.serverSupported) {
                     errorDialog.text = qsTr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(model.name)
@@ -235,10 +342,9 @@ CenteredGridView {
                 else if (model.paired) {
                     // go to game view
                     var component = Qt.createComponent("AppView.qml")
-                    var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name})
-                    stackView.push(appView)
+                    stackView.push(component, {"computerUuid": model.uuid, "objectName": model.name})
                 }
-                else {
+                else if (!pairDialog.pairingInProgress) {
                     var pin = computerModel.generatePinString()
 
                     // Kick off pairing in the background
@@ -280,7 +386,7 @@ CenteredGridView {
         }
 
         Keys.onDeletePressed: {
-            deletePcDialog.pcIndex = index
+            deletePcDialog.pcUuid = model.uuid
             deletePcDialog.pcName = model.name
             deletePcDialog.open()
         }
@@ -300,9 +406,16 @@ CenteredGridView {
 
         // don't allow edits to the rest of the window while open
         property string pin : "0000"
+        property bool pairingInProgress : false
         text:qsTr("Please enter %1 on your host PC. This dialog will close when pairing is completed.").arg(pin)+"\n\n"+
              qsTr("If your host PC is running Sunshine, navigate to the Sunshine web UI to enter the PIN.")
         standardButtons: Dialog.Cancel
+        onAboutToShow: {
+            pairingInProgress = true
+        }
+        onAboutToHide: {
+            pairingInProgress = false
+        }
         onRejected: {
             // FIXME: We should interrupt pairing here
         }
@@ -311,13 +424,13 @@ CenteredGridView {
     NavigableMessageDialog {
         id: deletePcDialog
         // don't allow edits to the rest of the window while open
-        property int pcIndex : -1
+        property string pcUuid : ""
         property string pcName : ""
         text: qsTr("Are you sure you want to remove '%1'?").arg(pcName)
         standardButtons: Dialog.Yes | Dialog.No
 
         onAccepted: {
-            computerModel.deleteComputer(pcIndex)
+            computerModel.deleteComputer(pcUuid)
         }
     }
 
@@ -356,7 +469,7 @@ CenteredGridView {
         id: renamePcDialog
         property string label: qsTr("Enter the new name for this PC:")
         property string originalName
-        property int pcIndex : -1;
+        property string pcUuid : ""
 
         standardButtons: Dialog.Ok | Dialog.Cancel
 
@@ -371,7 +484,7 @@ CenteredGridView {
 
         onAccepted: {
             if (editText.text) {
-                computerModel.renameComputer(pcIndex, editText.text)
+                computerModel.renameComputer(pcUuid, editText.text)
             }
         }
 

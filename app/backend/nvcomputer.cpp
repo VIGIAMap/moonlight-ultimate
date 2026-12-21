@@ -36,6 +36,9 @@ NvComputer::NvComputer(QSettings& settings)
     this->uuid = settings.value(SER_UUID).toString();
     this->hasCustomName = settings.value(SER_CUSTOMNAME).toBool();
     this->macAddress = settings.value(SER_MAC).toByteArray();
+    if (this->macAddress.size() != 6 || this->macAddress == QByteArray(6, '\0')) {
+        this->macAddress.clear();
+    }
     this->localAddress = NvAddress(settings.value(SER_LOCALADDR).toString(),
                                    settings.value(SER_LOCALPORT, QVariant(DEFAULT_HTTP_PORT)).toUInt());
     this->remoteAddress = NvAddress(settings.value(SER_REMOTEADDR).toString(),
@@ -65,7 +68,6 @@ NvComputer::NvComputer(QSettings& settings)
     this->appVersion = nullptr;
     this->maxLumaPixelsHEVC = 0;
     this->serverCodecModeSupport = 0;
-    this->pendingQuit = false;
     this->gpuModel = nullptr;
     this->isSupportedServerVersion = true;
     this->externalPort = this->remoteAddress.port();
@@ -146,10 +148,22 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
 
     this->uuid = NvHTTP::getXmlString(serverInfo, "uniqueid");
     QString newMacString = NvHTTP::getXmlString(serverInfo, "mac");
-    if (newMacString != "00:00:00:00:00:00") {
-        QStringList macOctets = newMacString.split(':');
+    QStringList macOctets = newMacString.split(':');
+    if (macOctets.size() == 6) {
+        QByteArray parsedMac;
+        parsedMac.reserve(6);
+        bool validMac = true;
         for (const QString& macOctet : std::as_const(macOctets)) {
-            this->macAddress.append((char) macOctet.toInt(nullptr, 16));
+            bool ok = false;
+            int octet = macOctet.toInt(&ok, 16);
+            if (!ok || octet < 0 || octet > 0xFF) {
+                validMac = false;
+                break;
+            }
+            parsedMac.append((char)octet);
+        }
+        if (validMac && parsedMac != QByteArray(6, '\0')) {
+            this->macAddress = parsedMac;
         }
     }
 
@@ -216,7 +230,6 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
     this->gpuModel = NvHTTP::getXmlString(serverInfo, "gputype");
     this->activeAddress = http.address();
     this->state = NvComputer::CS_ONLINE;
-    this->pendingQuit = false;
     this->isSupportedServerVersion = CompatFetcher::isGfeVersionSupported(this->gfeVersion);
 }
 
@@ -232,8 +245,8 @@ bool NvComputer::wake() const
             return true;
         }
 
-        if (macAddress.isEmpty()) {
-            qWarning() << name << "has no MAC address stored";
+        if (macAddress.size() != 6) {
+            qWarning() << name << "has no valid MAC address stored";
             return false;
         }
 
@@ -323,7 +336,7 @@ bool NvComputer::wake() const
 
             // Send to all static ports
             for (quint16 port : STATIC_WOL_PORTS) {
-                if (sock.writeDatagram(wolPayload, address, port)) {
+                if (sock.writeDatagram(wolPayload, address, port) == wolPayload.size()) {
                     qInfo().nospace().noquote() << "Sent WoL packet to " << name << " via " << address.toString() << ":" << port;
                     success = true;
                 }
@@ -347,7 +360,7 @@ bool NvComputer::wake() const
                 for (quint16 port : DYNAMIC_WOL_PORTS) {
                     port = (port - 47989) + basePort;
 
-                    if (sock.writeDatagram(wolPayload, address, port)) {
+                    if (sock.writeDatagram(wolPayload, address, port) == wolPayload.size()) {
                         qInfo().nospace().noquote() << "Sent WoL packet to " << name << " via " << address.toString() << ":" << port;
                         success = true;
                     }
@@ -470,10 +483,6 @@ NvComputer::ReachabilityType NvComputer::getActiveAddressReachability() const
 }
 
 bool NvComputer::updateAppList(QVector<NvApp> newAppList) {
-    if (appList == newAppList) {
-        return false;
-    }
-
     // Propagate client-side attributes to the new app list
     for (const NvApp& existingApp : std::as_const(appList)) {
         for (NvApp& newApp : newAppList) {
@@ -484,8 +493,15 @@ bool NvComputer::updateAppList(QVector<NvApp> newAppList) {
         }
     }
 
+    std::stable_sort(newAppList.begin(), newAppList.end(), [](const NvApp& app1, const NvApp& app2) {
+        return app1.name.toLower() < app2.name.toLower();
+    });
+
+    if (appList == newAppList) {
+        return false;
+    }
+
     appList = newAppList;
-    sortAppList();
     return true;
 }
 

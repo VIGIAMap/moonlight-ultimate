@@ -1,222 +1,298 @@
 #include "autoupdatechecker.h"
 
 #include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QJsonDocument>
-#include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QSysInfo>
-#include <QTextStream>
+#include <QRegularExpression>
+#include <QUrl>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFileInfo>
+#include <QDebug>
+#include <QFile>
+#include <QProcess>
+#include <QCoreApplication>
 
-#include <utility>
+namespace {
+
+// Normalizes release tags ("v6.2.0", "6.2.0-beta.1+build") to the numeric
+// version quad before parsing, mirroring upstream's QVersionNumber usage.
+QVersionNumber parseVersionNumber(QString string)
+{
+    string = string.trimmed();
+    if (string.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+        string.remove(0, 1);
+    const QString numeric = string.section(QLatin1Char('-'), 0, 0).section(QLatin1Char('+'), 0, 0);
+    return QVersionNumber::fromString(numeric);
+}
+
+} // namespace
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
-    QObject(parent)
+    QObject(parent),
+    m_CurrentVersion(parseVersionNumber(QStringLiteral(VERSION_STR))),
+    m_Nam(new QNetworkAccessManager(this))
 {
-    m_Nam = new QNetworkAccessManager(this);
-
-    // Never communicate over HTTP
     m_Nam->setStrictTransportSecurityEnabled(true);
-
-    // Allow HTTP redirects
     m_Nam->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
 
-    connect(m_Nam, &QNetworkAccessManager::finished,
-            this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
-
-    QString currentVersion(VERSION_STR);
-    qDebug() << "Current Moonlight version:" << currentVersion;
-    parseStringToVersionQuad(currentVersion, m_CurrentVersionQuad);
-
     // Should at least have a 1.0-style version number
-    Q_ASSERT(m_CurrentVersionQuad.count() > 1);
+    Q_ASSERT(m_CurrentVersion.segmentCount() > 1);
 }
 
 void AutoUpdateChecker::start()
 {
-    if (!m_Nam) {
-        Q_ASSERT(m_Nam);
+    if (m_CheckInProgress)
+        return;
+
+    m_CheckInProgress = true;
+    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases/latest"));
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+    request.setRawHeader("User-Agent", "Moonlight-Ultimate-UpdateChecker");
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    request.setTransferTimeout(15000);
+#endif
+    QNetworkReply* reply = m_Nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, &AutoUpdateChecker::handleUpdateCheckRequestFinished);
+}
+
+void AutoUpdateChecker::handleUpdateCheckRequestFinished()
+{
+    QNetworkReply* reply = qobject_cast<QNetworkReply*>(sender());
+    if (!reply)
+        return;
+    m_CheckInProgress = false;
+    const QNetworkReply::NetworkError networkError = reply->error();
+    const QString networkErrorText = reply->errorString();
+    if (networkError != QNetworkReply::NoError) {
+        emit onUpdateCheckFinished(false, QString(), QString(), networkErrorText);
+        reply->deleteLater();
         return;
     }
 
-#if defined(Q_OS_WIN32) || defined(Q_OS_DARWIN) || defined(STEAM_LINK) || defined(APP_IMAGE) // Only run update checker on platforms without auto-update
-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 1) && !defined(QT_NO_BEARERMANAGEMENT)
-    // HACK: Set network accessibility to work around QTBUG-80947 (introduced in Qt 5.14.0 and fixed in Qt 5.15.1)
-    QT_WARNING_PUSH
-    QT_WARNING_DISABLE_DEPRECATED
-    m_Nam->setNetworkAccessible(QNetworkAccessManager::Accessible);
-    QT_WARNING_POP
-#endif
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(reply->readAll(), &parseError);
+    reply->deleteLater();
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Invalid GitHub API response."));
+        return;
+    }
 
-    // We'll get a callback when this is finished
-    QUrl url("https://moonlight-stream.org/updates/qt.json");
-    QNetworkRequest request(url);
+    const QJsonObject release = document.object();
+    if (release.value(QStringLiteral("draft")).toBool() || release.value(QStringLiteral("prerelease")).toBool()) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("GitHub did not return a stable release."));
+        return;
+    }
+
+    const QString latestVersion = release.value(QStringLiteral("tag_name")).toString();
+    const QString releaseUrl = release.value(QStringLiteral("html_url")).toString();
+    const QVersionNumber latestVersionNumber = parseVersionNumber(latestVersion);
+    const QUrl releasePage(releaseUrl);
+    if (latestVersionNumber.isNull() || !releasePage.isValid() || releasePage.scheme() != QStringLiteral("https")) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Release version or HTTPS URL is invalid."));
+        return;
+    }
+
+    const bool available = QVersionNumber::compare(m_CurrentVersion.normalized(),
+                                                   latestVersionNumber.normalized()) < 0;
+    emit onUpdateCheckFinished(available, latestVersion, releaseUrl, QString());
+    if (!available)
+        return;
+    emit onUpdateAvailable(latestVersion, releaseUrl);
+
+    QString assetName;
+    const QString architecture = QSysInfo::buildCpuArchitecture().toLower();
+    if (architecture == QStringLiteral("x86_64") || architecture == QStringLiteral("amd64"))
+        assetName = QStringLiteral("MoonlightUltimate-win-x64.zip");
+    else if (architecture == QStringLiteral("arm64") || architecture == QStringLiteral("aarch64"))
+        assetName = QStringLiteral("MoonlightUltimate-win-arm64.zip");
+
+    const QJsonArray assets = release.value(QStringLiteral("assets")).toArray();
+    for (const QJsonValue& value : assets) {
+        if (!value.isObject())
+            continue;
+        const QJsonObject asset = value.toObject();
+        if (asset.value(QStringLiteral("name")).toString() != assetName || assetName.isEmpty())
+            continue;
+        const QString downloadUrl = asset.value(QStringLiteral("browser_download_url")).toString();
+        QString digest = asset.value(QStringLiteral("digest")).toString();
+        if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive))
+            digest.remove(0, 7);
+        const QUrl assetUrl(downloadUrl);
+        if (QRegularExpression(QStringLiteral("^[A-Fa-f0-9]{64}$")).match(digest).hasMatch() &&
+            assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
+            emit onUpdatePackageAvailable(latestVersion, assetName, downloadUrl, digest.toLower());
+        }
+        break;
+    }
+}
+
+void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expectedSha256, const QString& assetName)
+{
+    if (m_DownloadReply || m_DownloadFile || m_DownloadHash) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("A download is already in progress."));
+        return;
+    }
+    const QUrl downloadUrl(url);
+    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
+    const bool knownAsset = assetName == QStringLiteral("MoonlightUltimate-win-x64.zip") ||
+                            assetName == QStringLiteral("MoonlightUltimate-win-arm64.zip");
+    if (!downloadUrl.isValid() || downloadUrl.scheme() != QStringLiteral("https") ||
+        !digestPattern.match(expectedSha256).hasMatch() || !knownAsset) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Invalid update package metadata."));
+        return;
+    }
+
+    const QString tempDirectory = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    if (tempDirectory.isEmpty()) {
+        emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Temporary directory unavailable."));
+        return;
+    }
+    m_DownloadPath = QDir(tempDirectory).filePath(QStringLiteral("MoonlightUltimate-") + assetName);
+    m_DownloadFile = new QSaveFile(m_DownloadPath, this);
+    if (!m_DownloadFile->open(QIODevice::WriteOnly)) {
+        const QString error = m_DownloadFile->errorString();
+        delete m_DownloadFile;
+        m_DownloadFile = nullptr;
+        emit onUpdateDownloadFinished(false, QString(), error);
+        return;
+    }
+    m_ExpectedSha256 = expectedSha256.toLower();
+    m_DownloadHash = new QCryptographicHash(QCryptographicHash::Sha256);
+    m_DownloadedBytes = 0;
+
+    QNetworkRequest request(downloadUrl);
+    request.setRawHeader("User-Agent", "Moonlight-Ultimate-Updater");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
-#else
-    request.setAttribute(QNetworkRequest::HTTP2AllowedAttribute, true);
+    request.setTransferTimeout(120000);
 #endif
-    m_Nam->get(request);
-#endif
+    m_DownloadReply = m_Nam->get(request);
+    connect(m_DownloadReply, &QNetworkReply::readyRead, this, &AutoUpdateChecker::handlePackageReadyRead);
+    connect(m_DownloadReply, &QNetworkReply::finished, this, &AutoUpdateChecker::handlePackageDownloadFinished);
 }
 
-void AutoUpdateChecker::parseStringToVersionQuad(QString& string, QVector<int>& version)
+void AutoUpdateChecker::handlePackageReadyRead()
 {
-    QStringList list = string.split('.');
-    for (const QString& component : std::as_const(list)) {
-        version.append(component.toInt());
+    if (!m_DownloadReply || !m_DownloadFile || !m_DownloadHash)
+        return;
+    const QByteArray data = m_DownloadReply->readAll();
+    constexpr qint64 maximumPackageSize = 1024LL * 1024LL * 1024LL;
+    if (data.size() > maximumPackageSize - m_DownloadedBytes) {
+        m_DownloadReply->abort();
+        return;
     }
+    if (m_DownloadFile->write(data) != data.size()) {
+        m_DownloadReply->abort();
+        return;
+    }
+    m_DownloadHash->addData(data);
+    m_DownloadedBytes += data.size();
 }
 
-QString AutoUpdateChecker::getPlatform()
+void AutoUpdateChecker::handlePackageDownloadFinished()
 {
-#if defined(STEAM_LINK)
-    return QStringLiteral("steamlink");
-#elif defined(APP_IMAGE)
-    return QStringLiteral("appimage");
-#elif defined(Q_OS_DARWIN) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Qt 6 changed this from 'osx' to 'macos'. Use the old one
-    // to be consistent (and not require another entry in the manifest).
-    return QStringLiteral("osx");
-#else
-    return QSysInfo::productType();
-#endif
-}
-
-int AutoUpdateChecker::compareVersion(QVector<int>& version1, QVector<int>& version2) {
-    for (int i = 0;; i++) {
-        int v1Val = 0;
-        int v2Val = 0;
-
-        // Treat missing decimal places as 0
-        if (i < version1.count()) {
-            v1Val = version1[i];
-        }
-        if (i < version2.count()) {
-            v2Val = version2[i];
-        }
-        if (i >= version1.count() && i >= version2.count()) {
-            // Equal versions
-            return 0;
-        }
-
-        if (v1Val < v2Val) {
-            return -1;
-        }
-        else if (v1Val > v2Val) {
-            return 1;
-        }
+    if (!m_DownloadReply)
+        return;
+    QNetworkReply* reply = m_DownloadReply;
+    handlePackageReadyRead();
+    const QString networkError = reply->error() == QNetworkReply::NoError ? QString() : reply->errorString();
+    const QByteArray actualDigest = m_DownloadHash ? m_DownloadHash->result().toHex() : QByteArray();
+    bool success = networkError.isEmpty() && m_DownloadFile && m_DownloadHash &&
+                   actualDigest == m_ExpectedSha256.toLatin1() && m_DownloadedBytes > 0;
+    QString error = networkError;
+    if (error.isEmpty() && actualDigest != m_ExpectedSha256.toLatin1())
+        error = QStringLiteral("SHA-256 verification failed. Package rejected.");
+    if (error.isEmpty() && m_DownloadedBytes == 0)
+        error = QStringLiteral("Downloaded package is empty.");
+    if (success && !m_DownloadFile->commit()) {
+        success = false;
+        error = m_DownloadFile->errorString();
     }
+    if (!success && m_DownloadFile)
+        m_DownloadFile->cancelWriting();
+    const QString path = success ? m_DownloadPath : QString();
+    delete m_DownloadFile;
+    m_DownloadFile = nullptr;
+    delete m_DownloadHash;
+    m_DownloadHash = nullptr;
+    m_DownloadReply = nullptr;
+    reply->deleteLater();
+    emit onUpdateDownloadFinished(success, path, error);
 }
 
-void AutoUpdateChecker::handleUpdateCheckRequestFinished(QNetworkReply* reply)
+
+bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
+                                                  const QString& expectedSha256)
 {
-    Q_ASSERT(reply->isFinished());
-
-    // Delete the QNetworkAccessManager to free resources and
-    // prevent the bearer plugin from polling in the background.
-    m_Nam->deleteLater();
-    m_Nam = nullptr;
-
-    if (reply->error() == QNetworkReply::NoError) {
-        QTextStream stream(reply);
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        stream.setEncoding(QStringConverter::Utf8);
+#ifndef Q_OS_WIN
+    Q_UNUSED(packagePath);
+    Q_UNUSED(expectedSha256);
+    emit onUpdateInstallFailed(QStringLiteral("Automatic installation is currently supported only on Windows."));
+    return false;
 #else
-        stream.setCodec("UTF-8");
+    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
+    if (!digestPattern.match(expectedSha256).hasMatch() ||
+        !QFile::exists(packagePath) ||
+        !QFileInfo(packagePath).isFile()) {
+        emit onUpdateInstallFailed(QStringLiteral("Verified update package is missing or its digest is invalid."));
+        return false;
+    }
+
+    QFile helperResource(QStringLiteral(":/scripts/update-windows.ps1"));
+    if (!helperResource.open(QIODevice::ReadOnly)) {
+        emit onUpdateInstallFailed(QStringLiteral("Windows update helper is missing from application resources."));
+        return false;
+    }
+
+    const QString helperPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+        .filePath(QStringLiteral("MoonlightUltimate-update-%1.ps1").arg(QCoreApplication::applicationPid()));
+    QSaveFile helperFile(helperPath);
+    if (!helperFile.open(QIODevice::WriteOnly)) {
+        emit onUpdateInstallFailed(helperFile.errorString());
+        return false;
+    }
+    const QByteArray helperData = helperResource.readAll();
+    if (helperFile.write(helperData) != helperData.size() || !helperFile.commit()) {
+        emit onUpdateInstallFailed(QStringLiteral("Could not stage the Windows update helper."));
+        return false;
+    }
+
+    const QString installDirectory = QCoreApplication::applicationDirPath();
+    const QString processId = QString::number(QCoreApplication::applicationPid());
+    const QStringList arguments = {
+        QStringLiteral("-NoProfile"),
+        QStringLiteral("-NonInteractive"),
+        QStringLiteral("-ExecutionPolicy"),
+        QStringLiteral("Bypass"),
+        QStringLiteral("-File"),
+        helperPath,
+        QStringLiteral("-PackagePath"),
+        QFileInfo(packagePath).absoluteFilePath(),
+        QStringLiteral("-ExpectedSha256"),
+        expectedSha256,
+        QStringLiteral("-InstallDirectory"),
+        installDirectory,
+        QStringLiteral("-ProcessId"),
+        processId
+    };
+
+    qint64 helperProcessId = 0;
+    const bool started = QProcess::startDetached(
+        QStringLiteral("powershell.exe"), arguments, QDir::tempPath(), &helperProcessId);
+    if (!started) {
+        QFile::remove(helperPath);
+        emit onUpdateInstallFailed(QStringLiteral("Could not start the Windows update helper."));
+        return false;
+    }
+
+    emit onUpdateInstallStarted();
+    QCoreApplication::quit();
+    return true;
 #endif
-
-        // Read all data and queue the reply for deletion
-        QString jsonString = stream.readAll();
-        reply->deleteLater();
-
-        QJsonParseError error;
-        QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonString.toUtf8(), &error);
-        if (jsonDoc.isNull()) {
-            qWarning() << "Update manifest malformed:" << error.errorString();
-            return;
-        }
-
-        QJsonArray array = jsonDoc.array();
-        if (array.isEmpty()) {
-            qWarning() << "Update manifest doesn't contain an array";
-            return;
-        }
-
-        for (const auto& updateEntry : std::as_const(array)) {
-            if (updateEntry.isObject()) {
-                QJsonObject updateObj = updateEntry.toObject();
-                if (!updateObj.contains("platform") ||
-                        !updateObj.contains("arch") ||
-                        !updateObj.contains("version") ||
-                        !updateObj.contains("browser_url")) {
-                    qWarning() << "Update manifest entry missing vital field";
-                    continue;
-                }
-
-                if (!updateObj["platform"].isString() ||
-                        !updateObj["arch"].isString() ||
-                        !updateObj["version"].isString() ||
-                        !updateObj["browser_url"].isString()) {
-                    qWarning() << "Update manifest entry has unexpected vital field type";
-                    continue;
-                }
-
-                if (updateObj["arch"] == QSysInfo::buildCpuArchitecture() &&
-                        updateObj["platform"] == getPlatform()) {
-
-                    // Check the kernel version minimum if one exists
-                    if (updateObj.contains("kernel_version_at_least") && updateObj["kernel_version_at_least"].isString()) {
-                        QVector<int> requiredVersionQuad;
-                        QVector<int> actualVersionQuad;
-
-                        QString requiredVersion = updateObj["kernel_version_at_least"].toString();
-                        QString actualVersion = QSysInfo::kernelVersion();
-                        parseStringToVersionQuad(requiredVersion, requiredVersionQuad);
-                        parseStringToVersionQuad(actualVersion, actualVersionQuad);
-
-                        if (compareVersion(actualVersionQuad, requiredVersionQuad) < 0) {
-                            qDebug() << "Skipping manifest entry due to kernel version (" << actualVersion << "<" << requiredVersion << ")";
-                            continue;
-                        }
-                    }
-
-                    qDebug() << "Found update manifest match for current platform";
-
-                    QString latestVersion = updateObj["version"].toString();
-                    qDebug() << "Latest version of Moonlight for this platform is:" << latestVersion;
-
-                    QVector<int> latestVersionQuad;
-                    parseStringToVersionQuad(latestVersion, latestVersionQuad);
-
-                    int res = compareVersion(m_CurrentVersionQuad, latestVersionQuad);
-                    if (res < 0) {
-                        // m_CurrentVersionQuad < latestVersionQuad
-                        qDebug() << "Update available";
-                        emit onUpdateAvailable(updateObj["version"].toString(),
-                                               updateObj["browser_url"].toString());
-                        return;
-                    }
-                    else if (res > 0) {
-                        qDebug() << "Update manifest version lower than current version";
-                        return;
-                    }
-                    else {
-                        qDebug() << "Update manifest version equal to current version";
-                        return;
-                    }
-                }
-            }
-            else {
-                qWarning() << "Update manifest contained unrecognized entry:" << updateEntry.toString();
-            }
-        }
-
-        qWarning() << "No entry in update manifest found for current platform:"
-                   << QSysInfo::buildCpuArchitecture() << getPlatform() << QSysInfo::kernelVersion();
-    }
-    else {
-        qWarning() << "Update checking failed with error:" << reply->error();
-        reply->deleteLater();
-    }
 }

@@ -321,6 +321,16 @@ if defined CI_VERSION (
 7z a %INSTALLER_FOLDER%\MoonlightPortable-%ARCH%-%VERSION%.zip %DEPLOY_FOLDER%\*
 if !ERRORLEVEL! NEQ 0 goto Error
 
+echo Building update package
+set UPDATE_STAGE=%INSTALLER_FOLDER%\update-package
+rmdir /s /q "%UPDATE_STAGE%"
+mkdir "%UPDATE_STAGE%\payload"
+if !ERRORLEVEL! NEQ 0 goto Error
+xcopy "%DEPLOY_FOLDER%\*" "%UPDATE_STAGE%\payload\" /E /I /Y
+if !ERRORLEVEL! GEQ 2 goto Error
+powershell -NoProfile -Command "Compress-Archive -Path '%UPDATE_STAGE%\*' -DestinationPath '%INSTALLER_FOLDER%\MoonlightUltimate-win-%ARCH%.zip' -Force"
+if !ERRORLEVEL! NEQ 0 goto Error
+
 echo Build successful for Moonlight v%VERSION% %ARCH% binaries!
 exit /b 0
 

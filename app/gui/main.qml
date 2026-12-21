@@ -21,16 +21,18 @@ ApplicationWindow {
     id: window
     width: 1280
     height: 600
+    color: "#0B1118"
+
+    // Moonlight Ultimate visual foundation. Keep the native Qt Quick Controls
+    // stack to preserve startup time, input handling, and streaming performance.
+    Material.theme: Material.Dark
+    Material.accent: "#35D6E8"
+    Material.primary: "#142330"
+    Material.background: "#0B1118"
+    Material.foreground: "#EAF2F8"
 
     // This function runs prior to creation of the initial StackView item
     function doEarlyInit() {
-        // Override the background color to Material 2 colors for Qt 6.5+
-        // in order to improve contrast between GFE's placeholder box art
-        // and the background of the app grid.
-        if (SystemProperties.usesMaterial3Theme) {
-            Material.background = "#303030"
-        }
-
         SdlGamepadKeyNavigation.enable()
     }
 
@@ -96,6 +98,10 @@ ApplicationWindow {
     ToolTip.toolTip.contentWidth: Math.min(tooltipTextLayoutHelper.width, 400)
 
     function goBack() {
+        if (stackView.busy) {
+            return
+        }
+
         if (clearOnBack) {
             // Pop all items except the first one
             stackView.pop(null)
@@ -106,9 +112,365 @@ ApplicationWindow {
         }
     }
 
+    // Moonlight Ultimate launcher shell. The existing StackView remains the
+    // owner of host, game, settings and streaming navigation.
+    Rectangle {
+        id: ultimateSidebar
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.max(204, Math.min(255, window.width * 0.166))
+        color: "#0D1721"
+        border.color: "#1C3443"
+        border.width: 1
+        z: 2
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 8
+
+            Row {
+                width: parent.width
+                height: 66
+                spacing: 10
+                Label {
+                    text: "M"
+                    color: "#35D6E8"
+                    font.pixelSize: 38
+                    font.bold: true
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        text: "MOONLIGHT"
+                        color: "#EAF2F8"
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+                    Label {
+                        text: "ULTIMATE"
+                        color: "#35D6E8"
+                        font.pixelSize: 12
+                        font.letterSpacing: 3
+                        font.bold: true
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: "#203746"
+            }
+
+            Label {
+                text: "WORKSPACE"
+                color: "#71899A"
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 1.5
+                leftPadding: 8
+                topPadding: 12
+                bottomPadding: 4
+            }
+
+            Label {
+                text: "MENU PRINCIPAL"
+                color: "#71899A"
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 1.5
+                leftPadding: 8
+                topPadding: 12
+                bottomPadding: 4
+            }
+
+            Repeater {
+                model: [
+                    { title: "Início", glyph: "⌂", page: "home" },
+                    { title: "Computadores", glyph: "▣", page: "pcs" },
+                    { title: "Jogos", glyph: "♧", page: "games" },
+                    { title: "Biblioteca", glyph: "▦", page: "library" },
+                    { title: "Definições", glyph: "⚙", page: "settings" },
+                    { title: "Desempenho", glyph: "⌁", page: "performance" },
+                    { title: "Perfil", glyph: "♙", page: "profile" }
+                ]
+
+                delegate: ItemDelegate {
+                    width: ultimateSidebar.width - 28
+                    height: 46
+                    highlighted: (modelData.page === "settings" && stackView.currentItem instanceof SettingsView) ||
+                                 ((modelData.page === "home" || modelData.page === "pcs" || modelData.page === "games" || modelData.page === "library") && !(stackView.currentItem instanceof SettingsView))
+                    background: Rectangle {
+                        radius: 9
+                        color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
+                        border.width: parent.highlighted ? 1 : 0
+                        border.color: "#35D6E8"
+                    }
+                    contentItem: Row {
+                        spacing: 13
+                        Label {
+                            text: modelData.glyph
+                            color: parent.parent.highlighted ? "#35D6E8" : "#AFC2D0"
+                            font.pixelSize: 20
+                            width: 24
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            text: modelData.title
+                            color: "#EAF2F8"
+                            font.pixelSize: 13
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                    onClicked: {
+                        if (modelData.page === "settings") {
+                            navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                        } else {
+                            // Host and game navigation stays on the original Moonlight
+                            // models and launch flow. Dedicated pages are added separately.
+                            navigateTo(initialView, PcView)
+                        }
+                    }
+                }
+            }
+
+            Item { width: 1; height: 1; Layout.fillHeight: true }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: "#203746"
+            }
+            Label {
+                text: "ULTIMATE EDITION"
+                color: "#EAF2F8"
+                font.pixelSize: 11
+                font.bold: true
+            }
+            Label {
+                text: "Balanced experience"
+                color: "#7F98A9"
+                font.pixelSize: 10
+            }
+        }
+    }
+
+    // Dashboard title and context
+    Column {
+        id: ultimateHeader
+        anchors.left: ultimateSidebar.right
+        anchors.leftMargin: 28
+        anchors.top: parent.top
+        anchors.topMargin: 18
+        anchors.right: ultimateRightPanel.left
+        anchors.rightMargin: 20
+        spacing: 5
+        z: 1
+
+        Label {
+            text: "Bem-vindo ao Moonlight Ultimate"
+            color: "#EAF2F8"
+            font.pixelSize: 25
+            font.bold: true
+        }
+        Label {
+            text: "O teu centro de streaming de jogos, com desempenho, controlo e qualidade."
+            color: "#9FB2C2"
+            font.pixelSize: 12
+        }
+    }
+
+    // Live client-side stream preferences. Values come from the existing
+    // StreamingPreferences object; no host or performance metrics are fabricated.
+    Rectangle {
+        id: ultimateRightPanel
+        width: 266
+        anchors.top: parent.top
+        anchors.topMargin: 82
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.bottom: ultimateFooter.top
+        anchors.bottomMargin: 14
+        radius: 16
+        color: "#0D1A24"
+        border.color: "#1E3B4B"
+        border.width: 1
+        visible: window.width > 1100
+        z: 1
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 13
+
+            Label {
+                text: "PERFIL DE STREAMING"
+                color: "#35D6E8"
+                font.pixelSize: 12
+                font.bold: true
+                font.letterSpacing: 0.8
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 42
+                radius: 8
+                color: "#142633"
+                border.color: "#315365"
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    text: "Equilibrado"
+                    color: "#EAF2F8"
+                    font.pixelSize: 13
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    text: "BALANCED"
+                    color: "#35D6E8"
+                    font.pixelSize: 9
+                    font.bold: true
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: "#203746" }
+
+            Label { text: "Resolução"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.width + " × " + StreamingPreferences.height
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Label { text: "Taxa de atualização"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.fps + " FPS"
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Label { text: "Codec de vídeo"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_H264 ? "H.264" :
+                      (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_HEVC ? "HEVC (H.265)" :
+                      (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_AV1 ? "AV1" : "Automático"))
+                color: "#EAF2F8"
+                font.pixelSize: 15
+                font.bold: true
+            }
+
+            Label { text: "Bitrate configurado"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label {
+                text: (StreamingPreferences.bitrateKbps / 1000).toFixed(1) + " Mbps"
+                color: "#EAF2F8"
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            Item { width: 1; height: 8 }
+
+            Button {
+                width: parent.width
+                text: "Abrir definições"
+                onClicked: navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+            }
+        }
+    }
+
+    // Shortcuts stay connected to existing Moonlight settings and controls.
+    Rectangle {
+        id: ultimateFooter
+        height: 76
+        anchors.left: ultimateSidebar.right
+        anchors.leftMargin: 16
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 12
+        color: "transparent"
+        z: 1
+
+        Row {
+            anchors.fill: parent
+            spacing: 10
+
+            Repeater {
+                model: [
+                    { title: "Desempenho", subtitle: "Overlay de estatísticas", glyph: "▥", action: "performance" },
+                    { title: "Perfis", subtitle: "Resolução e qualidade", glyph: "▰", action: "settings" },
+                    { title: "Rede", subtitle: "Definições de ligação", glyph: "⌁", action: "settings" },
+                    { title: "Integração Windows", subtitle: "Controlos nativos", glyph: "⊞", action: "windows" },
+                    { title: "Atualizações", subtitle: "Versão do Moonlight", glyph: "↓", action: "updates" }
+                ]
+
+                delegate: Rectangle {
+                    width: (ultimateFooter.width - 40) / 5
+                    height: ultimateFooter.height
+                    radius: 12
+                    color: "#0D1A24"
+                    border.color: "#1E3B4B"
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+                        Label {
+                            text: modelData.glyph
+                            color: "#35D6E8"
+                            font.pixelSize: 24
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 38
+                            Label {
+                                text: modelData.title
+                                color: "#EAF2F8"
+                                font.pixelSize: 11
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                text: modelData.subtitle
+                                color: "#91A8B8"
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (modelData.action === "performance") {
+                                StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
+                                StreamingPreferences.save()
+                            } else if (modelData.action === "settings") {
+                                navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                            } else if (modelData.action === "updates") {
+                                ToolTip.text = qsTr("Checking GitHub for updates…")
+                                AutoUpdateChecker.start()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     StackView {
         id: stackView
         anchors.fill: parent
+        anchors.leftMargin: ultimateSidebar.width + 16
+        anchors.topMargin: 82
+        anchors.rightMargin: window.width > 1100 ? 290 : 16
+        anchors.bottomMargin: 96
         focus: true
 
         Component.onCompleted: {
@@ -126,6 +488,10 @@ ApplicationWindow {
         }
 
         Keys.onEscapePressed: {
+            if (!toolBar.visible || stackView.busy) {
+                return
+            }
+
             if (depth > 1) {
                 goBack()
             }
@@ -135,6 +501,10 @@ ApplicationWindow {
         }
 
         Keys.onBackPressed: {
+            if (!toolBar.visible || stackView.busy) {
+                return
+            }
+
             if (depth > 1) {
                 goBack()
             }
@@ -144,14 +514,14 @@ ApplicationWindow {
         }
 
         Keys.onMenuPressed: {
-            settingsButton.clicked()
+            settingsButton.activate()
         }
 
         // This is a keypress we've reserved for letting the
         // SdlGamepadKeyNavigation object tell us to show settings
         // when Menu is consumed by a focused control.
         Keys.onHangupPressed: {
-            settingsButton.clicked()
+            settingsButton.activate()
         }
     }
 
@@ -227,6 +597,10 @@ ApplicationWindow {
 
     function navigateTo(url, objectType)
     {
+        if (stackView.busy) {
+            return
+        }
+
         var existingItem = stackView.find(function(item, index) {
             return item instanceof objectType
         })
@@ -246,6 +620,7 @@ ApplicationWindow {
         height: 60
         anchors.topMargin: 5
         anchors.bottomMargin: 5
+        Material.background: "#111B26"
 
         Label {
             id: titleLabel
@@ -335,8 +710,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: newPcShortcut
+                    enabled: addPcButton.visible && addPcButton.enabled
                     sequence: StandardKey.New
-                    onActivated: addPcButton.clicked()
+                    onActivated: addPcButton.activate()
                 }
 
                 onClicked: {
@@ -350,34 +726,90 @@ ApplicationWindow {
 
             NavigableToolButton {
                 property string browserUrl: ""
+                property string packageUrl: ""
+                property string packageSha256: ""
+                property string packageName: ""
+                property bool packageReady: false
+                property bool downloadInProgress: false
+                property string downloadedPackagePath: ""
 
                 id: updateButton
 
                 iconSource: "qrc:/res/update.svg"
 
                 ToolTip.delay: 1000
-                ToolTip.timeout: 3000
+                ToolTip.timeout: 5000
                 ToolTip.visible: hovered || visible
 
-                // Invisible until we get a callback notifying us that
-                // an update is available
                 visible: false
 
                 onClicked: {
-                    if (SystemProperties.hasBrowser) {
-                        Qt.openUrlExternally(browserUrl);
+                    if (downloadedPackagePath.length > 0) {
+                        AutoUpdateChecker.installDownloadedPackage(downloadedPackagePath, packageSha256)
+                    } else if (packageReady && !downloadInProgress) {
+                        downloadInProgress = true
+                        ToolTip.text = qsTr("Downloading and verifying update package...")
+                        AutoUpdateChecker.downloadPackage(packageUrl, packageSha256, packageName)
+                    } else if (SystemProperties.hasBrowser && browserUrl.length > 0) {
+                        Qt.openUrlExternally(browserUrl)
                     }
                 }
 
                 function updateAvailable(version, url)
                 {
-                    ToolTip.text = qsTr("Update available for Moonlight: Version %1").arg(version)
+                    ToolTip.text = qsTr("Moonlight Ultimate update available: %1").arg(version)
                     updateButton.browserUrl = url
                     updateButton.visible = true
                 }
 
+                function updatePackageAvailable(version, assetName, url, sha256)
+                {
+                    updateButton.packageName = assetName
+                    updateButton.packageUrl = url
+                    updateButton.packageSha256 = sha256
+                    updateButton.packageReady = true
+                    ToolTip.text = qsTr("Update %1 is ready to download and verify.").arg(version)
+                }
+
+                function updateDownloadFinished(success, packagePath, error)
+                {
+                    updateButton.downloadInProgress = false
+                    if (success) {
+                        updateButton.downloadedPackagePath = packagePath
+                        ToolTip.text = qsTr("Update package verified. Click again to install.")
+                    } else {
+                        ToolTip.text = qsTr("Update download failed: %1").arg(error)
+                    }
+                }
+
+                function updateCheckFinished(available, version, url, error)
+                {
+                    if (available) {
+                        updateAvailable(version, url)
+                    } else if (error.length > 0) {
+                        ToolTip.text = qsTr("Update check failed: %1").arg(error)
+                    } else {
+                        ToolTip.text = qsTr("Moonlight Ultimate is up to date.")
+                    }
+                }
+
+                function updateInstallStarted()
+                {
+                    ToolTip.text = qsTr("Installing update. Moonlight will restart.")
+                }
+
+                function updateInstallFailed(error)
+                {
+                    ToolTip.text = qsTr("Update installation failed: %1").arg(error)
+                }
+
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
+                    AutoUpdateChecker.onUpdatePackageAvailable.connect(updatePackageAvailable)
+                    AutoUpdateChecker.onUpdateDownloadFinished.connect(updateDownloadFinished)
+                    AutoUpdateChecker.onUpdateInstallStarted.connect(updateInstallStarted)
+                    AutoUpdateChecker.onUpdateInstallFailed.connect(updateInstallFailed)
+                    AutoUpdateChecker.onUpdateCheckFinished.connect(updateCheckFinished)
                     AutoUpdateChecker.start()
                 }
 
@@ -399,8 +831,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: helpShortcut
+                    enabled: helpButton.visible && helpButton.enabled
                     sequence: StandardKey.HelpContents
-                    onActivated: helpButton.clicked()
+                    onActivated: helpButton.activate()
                 }
 
                 // TODO need to make sure browser is brought to foreground.
@@ -442,8 +875,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: settingsShortcut
+                    enabled: settingsButton.visible && settingsButton.enabled
                     sequence: StandardKey.Preferences
-                    onActivated: settingsButton.clicked()
+                    onActivated: settingsButton.activate()
                 }
 
                 ToolTip.delay: 1000

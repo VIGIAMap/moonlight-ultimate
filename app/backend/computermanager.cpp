@@ -27,7 +27,7 @@ class PcMonitorThread : public QThread
 #define POLLS_PER_APPLIST_FETCH 10
 
 public:
-    PcMonitorThread(NvComputer* computer)
+    PcMonitorThread(QSharedPointer<NvComputer> computer)
         : m_Computer(computer)
     {
         setObjectName("Polling thread for " + computer->name);
@@ -59,7 +59,7 @@ private:
 
     bool updateAppList(QNetworkAccessManager* nam, bool& changed)
     {
-        NvHTTP http(m_Computer, nam);
+        NvHTTP http(m_Computer.data(), nam);
 
         QVector<NvApp> appList;
 
@@ -157,10 +157,10 @@ private:
     }
 
 signals:
-   void computerStateChanged(NvComputer* computer);
+   void computerStateChanged(QSharedPointer<NvComputer> computer);
 
 private:
-    NvComputer* m_Computer;
+    QSharedPointer<NvComputer> m_Computer;
 };
 
 ComputerManager::ComputerManager(StreamingPreferences* prefs)
@@ -168,7 +168,8 @@ ComputerManager::ComputerManager(StreamingPreferences* prefs)
       m_PollingRef(0),
       m_MdnsBrowser(nullptr),
       m_CompatFetcher(nullptr),
-      m_NeedsDelayedFlush(false)
+      m_NeedsDelayedFlush(false),
+      m_NextPairingAttemptId(0)
 {
     QSettings settings;
 
@@ -184,7 +185,7 @@ ComputerManager::ComputerManager(StreamingPreferences* prefs)
     // Inflate our hosts from QSettings
     for (int i = 0; i < hosts; i++) {
         settings.setArrayIndex(i);
-        NvComputer* computer = new NvComputer(settings);
+        QSharedPointer<NvComputer> computer = QSharedPointer<NvComputer>::create(settings);
         m_KnownHosts[computer->uuid] = computer;
         m_LastSerializedHosts[computer->uuid] = *computer;
     }
@@ -249,10 +250,8 @@ ComputerManager::~ComputerManager()
         delete entry;
     }
 
-    // Destroy all NvComputer objects now that polling is halted
-    for (NvComputer* computer : std::as_const(m_KnownHosts)) {
-        delete computer;
-    }
+    // Release our references to NvComputer objects now that polling is halted
+    m_KnownHosts.clear();
 }
 
 void DelayedFlushThread::run() {
@@ -277,11 +276,14 @@ void DelayedFlushThread::run() {
 
             // Update the last serialized hosts map under the delayed flush mutex
             m_ComputerManager->m_LastSerializedHosts.clear();
-            for (const NvComputer* computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
-                // Copy the current state of the NvComputer to allow us to check later if we need
-                // to serialize it again when attribute updates occur.
-                QReadLocker computerLock(&computer->lock);
-                m_ComputerManager->m_LastSerializedHosts[computer->uuid] = *computer;
+            {
+                QReadLocker lock(&m_ComputerManager->m_Lock);
+                for (const QSharedPointer<NvComputer>& computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
+                    // Copy the current state of the NvComputer to allow us to check later if we need
+                    // to serialize it again when attribute updates occur.
+                    QReadLocker computerLock(&computer->lock);
+                    m_ComputerManager->m_LastSerializedHosts[computer->uuid] = *computer;
+                }
             }
         }
 
@@ -294,7 +296,7 @@ void DelayedFlushThread::run() {
             {
                 QReadLocker lock(&m_ComputerManager->m_Lock);
                 int i = 0;
-                for (const NvComputer* computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
+                for (const QSharedPointer<NvComputer>& computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
                     settings.setArrayIndex(i++);
                     computer->serialize(settings, false);
                 }
@@ -307,7 +309,7 @@ void DelayedFlushThread::run() {
             {
                 QReadLocker lock(&m_ComputerManager->m_Lock);
                 int i = 0;
-                for (const NvComputer* computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
+                for (const QSharedPointer<NvComputer>& computer : std::as_const(m_ComputerManager->m_KnownHosts)) {
                     settings.setArrayIndex(i++);
                     computer->serialize(settings, true);
                 }
@@ -394,7 +396,7 @@ void ComputerManager::startPolling()
     }
 
     // Start polling threads for each known host
-    QMapIterator<QString, NvComputer*> i(m_KnownHosts);
+    QMapIterator<QString, QSharedPointer<NvComputer>> i(m_KnownHosts);
     while (i.hasNext()) {
         i.next();
         startPollingComputer(i.value());
@@ -402,7 +404,7 @@ void ComputerManager::startPolling()
 }
 
 // Must hold m_Lock for write
-void ComputerManager::startPollingComputer(NvComputer* computer)
+void ComputerManager::startPollingComputer(QSharedPointer<NvComputer> computer)
 {
     if (m_PollingRef == 0) {
         return;
@@ -468,7 +470,7 @@ void ComputerManager::handleMdnsServiceResolved(MdnsPendingComputer* computer,
     computer->deleteLater();
 }
 
-void ComputerManager::saveHost(NvComputer *computer)
+void ComputerManager::saveHost(QSharedPointer<NvComputer> computer)
 {
     // If no serializable properties changed, don't bother saving hosts
     QMutexLocker lock(&m_DelayedFlushMutex);
@@ -481,26 +483,62 @@ void ComputerManager::saveHost(NvComputer *computer)
     }
 }
 
-void ComputerManager::handleComputerStateChanged(NvComputer* computer)
+void ComputerManager::handleComputerStateChanged(QSharedPointer<NvComputer> computer)
 {
-    emit computerStateChanged(computer);
-
-    if (computer->pendingQuit && computer->currentGameId == 0) {
-        computer->pendingQuit = false;
-        emit quitAppCompleted(QVariant());
+    // Ignore stale queued signals for hosts that have already been deleted
+    {
+        QReadLocker lock(&m_Lock);
+        if (m_KnownHosts.value(computer->uuid) != computer) {
+            return;
+        }
     }
+
+    emit computerStateChanged(computer);
 
     // Save updates to this host
     saveHost(computer);
 }
 
-QVector<NvComputer*> ComputerManager::getComputers()
+void ComputerManager::handleQuitAppCompleted(QSharedPointer<NvComputer> computer, QString error)
+{
+    if (error.isEmpty()) {
+        handleComputerStateChanged(computer);
+    }
+
+    emit quitAppCompleted(error.isEmpty() ? QVariant() : error);
+}
+
+void ComputerManager::handlePairingCompleted(QSharedPointer<NvComputer> computer, QString error, quint64 attemptId)
+{
+    // Ignore stale queued signals for hosts that have already been deleted
+    {
+        QReadLocker lock(&m_Lock);
+        if (m_KnownHosts.value(computer->uuid) != computer) {
+            return;
+        }
+    }
+
+    if (error.isEmpty()) {
+        // Persist the newly pinned server certificate for this host
+        saveHost(computer);
+    }
+
+    // Ignore completions from superseded pairing attempts for this host
+    if (m_ActivePairingAttempts.value(computer->uuid) != attemptId) {
+        return;
+    }
+    m_ActivePairingAttempts.remove(computer->uuid);
+
+    emit pairingCompleted(computer, error);
+}
+
+QVector<QSharedPointer<NvComputer>> ComputerManager::getComputers()
 {
     QReadLocker lock(&m_Lock);
 
     // Return a sorted host list
-    auto hosts = QVector<NvComputer*>::fromList(m_KnownHosts.values());
-    std::stable_sort(hosts.begin(), hosts.end(), [](const NvComputer* host1, const NvComputer* host2) {
+    auto hosts = QVector<QSharedPointer<NvComputer>>::fromList(m_KnownHosts.values());
+    std::stable_sort(hosts.begin(), hosts.end(), [](const QSharedPointer<NvComputer>& host1, const QSharedPointer<NvComputer>& host2) {
         return host1->name.toLower() < host2->name.toLower();
     });
     return hosts;
@@ -509,51 +547,59 @@ QVector<NvComputer*> ComputerManager::getComputers()
 class DeferredHostDeletionTask : public QRunnable
 {
 public:
-    DeferredHostDeletionTask(ComputerManager* cm, NvComputer* computer)
-        : m_Computer(computer),
-          m_ComputerManager(cm) {}
+    DeferredHostDeletionTask(ComputerPollingEntry* pollingEntry)
+        : m_PollingEntry(pollingEntry) {}
 
     void run()
     {
-        ComputerPollingEntry* pollingEntry;
-
-        // Only do the minimum amount of work while holding the writer lock.
-        // We must release it before calling saveHosts().
-        {
-            QWriteLocker lock(&m_ComputerManager->m_Lock);
-
-            pollingEntry = m_ComputerManager->m_PollEntries.take(m_Computer->uuid);
-
-            m_ComputerManager->m_KnownHosts.remove(m_Computer->uuid);
-        }
-
-        // Persist the new host list with this computer deleted
-        m_ComputerManager->saveHosts();
-
-        // Delete the polling entry first. This will stop all polling threads too.
-        delete pollingEntry;
-
-        // Delete cached box art
-        BoxArtManager::deleteBoxArt(m_Computer);
-
-        // Finally, delete the computer itself. This must be done
-        // last because the polling thread might be using it.
-        delete m_Computer;
+        // Wait for all polling threads to stop and clean up the polling entry.
+        delete m_PollingEntry;
     }
 
 private:
-    NvComputer* m_Computer;
-    ComputerManager* m_ComputerManager;
+    ComputerPollingEntry* m_PollingEntry;
 };
 
-void ComputerManager::deleteHost(NvComputer* computer)
+void ComputerManager::deleteHost(QSharedPointer<NvComputer> computer)
 {
+    ComputerPollingEntry* pollingEntry;
+
+    // Remove the host from our maps synchronously so models and background
+    // lookups can no longer observe it while deferred cleanup is running.
+    {
+        QWriteLocker lock(&m_Lock);
+        if (m_KnownHosts.value(computer->uuid) != computer) {
+            return;
+        }
+
+        pollingEntry = m_PollEntries.take(computer->uuid);
+        m_KnownHosts.remove(computer->uuid);
+        computer->markDeleted();
+    }
+
+    // Interrupt polling synchronously so the polling thread stops immediately
+    // even if deferred deletion is delayed or aboutToQuit() fires first.
+    if (pollingEntry != nullptr) {
+        pollingEntry->interrupt();
+    }
+
+    m_ActivePairingAttempts.remove(computer->uuid);
+
+    // Delete cached box art synchronously so a rapid re-add of the same host
+    // cannot race with deferred cache removal.
+    BoxArtManager::deleteBoxArt(computer);
+
+    // Persist the new host list with this computer deleted
+    saveHosts();
+
     // Punt to a worker thread to avoid stalling the
     // UI while waiting for the polling thread to die
-    QThreadPool::globalInstance()->start(new DeferredHostDeletionTask(this, computer));
+    if (pollingEntry != nullptr) {
+        QThreadPool::globalInstance()->start(new DeferredHostDeletionTask(pollingEntry));
+    }
 }
 
-void ComputerManager::renameHost(NvComputer* computer, QString name)
+void ComputerManager::renameHost(QSharedPointer<NvComputer> computer, QString name)
 {
     {
         QWriteLocker lock(&computer->lock);
@@ -566,7 +612,7 @@ void ComputerManager::renameHost(NvComputer* computer, QString name)
     handleComputerStateChanged(computer);
 }
 
-void ComputerManager::clientSideAttributeUpdated(NvComputer* computer)
+void ComputerManager::clientSideAttributeUpdated(QSharedPointer<NvComputer> computer)
 {
     // Notify the UI of the state change
     handleComputerStateChanged(computer);
@@ -588,65 +634,65 @@ class PendingPairingTask : public QObject, public QRunnable
     Q_OBJECT
 
 public:
-    PendingPairingTask(ComputerManager* computerManager, NvComputer* computer, QString pin)
-        : m_ComputerManager(computerManager),
-          m_Computer(computer),
-          m_Pin(pin)
+    PendingPairingTask(ComputerManager* computerManager, QSharedPointer<NvComputer> computer, QString pin, quint64 attemptId)
+        : m_Computer(computer),
+          m_Pin(pin),
+          m_AttemptId(attemptId)
     {
         connect(this, &PendingPairingTask::pairingCompleted,
-                computerManager, &ComputerManager::pairingCompleted);
+                computerManager, &ComputerManager::handlePairingCompleted);
     }
 
 signals:
-    void pairingCompleted(NvComputer* computer, QString error);
+    void pairingCompleted(QSharedPointer<NvComputer> computer, QString error, quint64 attemptId);
 
 private:
     void run()
     {
-        NvPairingManager pairingManager(m_Computer);
+        NvPairingManager pairingManager(m_Computer.data());
 
         try {
            NvPairingManager::PairState result = pairingManager.pair(m_Computer->appVersion, m_Pin, m_Computer->serverCert);
            switch (result)
            {
            case NvPairingManager::PairState::PIN_WRONG:
-               emit pairingCompleted(m_Computer, tr("The PIN from the PC didn't match. Please try again."));
+               emit pairingCompleted(m_Computer, tr("The PIN from the PC didn't match. Please try again."), m_AttemptId);
                break;
            case NvPairingManager::PairState::FAILED:
                if (m_Computer->currentGameId != 0) {
-                   emit pairingCompleted(m_Computer, tr("You cannot pair while a previous session is still running on the host PC. Quit any running games or reboot the host PC, then try pairing again."));
+                   emit pairingCompleted(m_Computer, tr("You cannot pair while a previous session is still running on the host PC. Quit any running games or reboot the host PC, then try pairing again."), m_AttemptId);
                }
                else {
-                   emit pairingCompleted(m_Computer, tr("Pairing failed. Please try again."));
+                   emit pairingCompleted(m_Computer, tr("Pairing failed. Please try again."), m_AttemptId);
                }
                break;
            case NvPairingManager::PairState::ALREADY_IN_PROGRESS:
-               emit pairingCompleted(m_Computer, tr("Another pairing attempt is already in progress."));
+               emit pairingCompleted(m_Computer, tr("Another pairing attempt is already in progress."), m_AttemptId);
                break;
            case NvPairingManager::PairState::PAIRED:
-               // Persist the newly pinned server certificate for this host
-               m_ComputerManager->saveHost(m_Computer);
-
-               emit pairingCompleted(m_Computer, nullptr);
+               emit pairingCompleted(m_Computer, nullptr, m_AttemptId);
                break;
            }
         } catch (const GfeHttpResponseException& e) {
-            emit pairingCompleted(m_Computer, tr("GeForce Experience returned error: %1").arg(e.toQString()));
+            emit pairingCompleted(m_Computer, tr("GeForce Experience returned error: %1").arg(e.toQString()), m_AttemptId);
         } catch (const QtNetworkReplyException& e) {
-            emit pairingCompleted(m_Computer, e.toQString());
+            emit pairingCompleted(m_Computer, e.toQString(), m_AttemptId);
         }
     }
 
-    ComputerManager* m_ComputerManager;
-    NvComputer* m_Computer;
+    QSharedPointer<NvComputer> m_Computer;
     QString m_Pin;
+    quint64 m_AttemptId;
 };
 
-void ComputerManager::pairHost(NvComputer* computer, QString pin)
+void ComputerManager::pairHost(QSharedPointer<NvComputer> computer, QString pin)
 {
+    quint64 attemptId = ++m_NextPairingAttemptId;
+    m_ActivePairingAttempts[computer->uuid] = attemptId;
+
     // Punt to a worker thread to avoid stalling the
     // UI while waiting for pairing to complete
-    PendingPairingTask* pairing = new PendingPairingTask(this, computer, pin);
+    PendingPairingTask* pairing = new PendingPairingTask(this, computer, pin, attemptId);
     QThreadPool::globalInstance()->start(pairing);
 }
 
@@ -655,55 +701,55 @@ class PendingQuitTask : public QObject, public QRunnable
     Q_OBJECT
 
 public:
-    PendingQuitTask(ComputerManager* computerManager, NvComputer* computer)
+    PendingQuitTask(ComputerManager* computerManager, QSharedPointer<NvComputer> computer)
         : m_Computer(computer)
     {
-        connect(this, &PendingQuitTask::quitAppFailed,
-                computerManager, &ComputerManager::quitAppCompleted);
+        connect(this, &PendingQuitTask::quitAppCompleted,
+                computerManager, &ComputerManager::handleQuitAppCompleted);
     }
 
 signals:
-    void quitAppFailed(QString error);
+    void quitAppCompleted(QSharedPointer<NvComputer> computer, QString error);
 
 private:
     void run()
     {
-        NvHTTP http(m_Computer);
+        NvHTTP http(m_Computer.data());
 
         try {
-            if (m_Computer->currentGameId != 0) {
-                http.quitApp();
-            }
-        } catch (const GfeHttpResponseException& e) {
+            int currentGameId;
             {
-                QWriteLocker lock(&m_Computer->lock);
-                m_Computer->pendingQuit = false;
+                QReadLocker lock(&m_Computer->lock);
+                currentGameId = m_Computer->currentGameId;
             }
+
+            if (currentGameId != 0) {
+                http.quitApp();
+
+                QWriteLocker lock(&m_Computer->lock);
+                m_Computer->currentGameId = 0;
+            }
+
+            emit quitAppCompleted(m_Computer, QString());
+        } catch (const GfeHttpResponseException& e) {
             if (e.getStatusCode() == 599) {
                 // 599 is a special code we make a custom message for
-                emit quitAppFailed(tr("The running game wasn't started by this PC. "
-                                      "You must quit the game on the host PC manually or use the device that originally started the game."));
+                emit quitAppCompleted(m_Computer, tr("The running game wasn't started by this PC. "
+                                                     "You must quit the game on the host PC manually or use the device that originally started the game."));
             }
             else {
-                emit quitAppFailed(e.toQString());
+                emit quitAppCompleted(m_Computer, e.toQString());
             }
         } catch (const QtNetworkReplyException& e) {
-            {
-                QWriteLocker lock(&m_Computer->lock);
-                m_Computer->pendingQuit = false;
-            }
-            emit quitAppFailed(e.toQString());
+            emit quitAppCompleted(m_Computer, e.toQString());
         }
     }
 
-    NvComputer* m_Computer;
+    QSharedPointer<NvComputer> m_Computer;
 };
 
-void ComputerManager::quitRunningApp(NvComputer* computer)
+void ComputerManager::quitRunningApp(QSharedPointer<NvComputer> computer)
 {
-    QWriteLocker lock(&computer->lock);
-    computer->pendingQuit = true;
-
     PendingQuitTask* quit = new PendingQuitTask(this, computer);
     QThreadPool::globalInstance()->start(quit);
 }
@@ -775,7 +821,7 @@ public:
 signals:
     void computerAddCompleted(QVariant success, QVariant detectedPortBlocking);
 
-    void computerStateChanged(NvComputer* computer);
+    void computerStateChanged(QSharedPointer<NvComputer> computer);
 
 private:
     void handleAboutToQuit()
@@ -862,21 +908,22 @@ private:
         }
 
         // Create initial newComputer using HTTP serverinfo with no pinned cert
-        NvComputer* newComputer = new NvComputer(http, serverInfo);
+        QSharedPointer<NvComputer> newComputer = QSharedPointer<NvComputer>::create(http, serverInfo);
         http.setTrueUid(!newComputer->isNvidiaServerSoftware);
 
         // Check if we have a record of this host UUID to pull the pinned cert
-        NvComputer* existingComputer;
+        bool hasExistingComputer = false;
         {
             QReadLocker lock(&m_ComputerManager->m_Lock);
-            existingComputer = m_ComputerManager->m_KnownHosts.value(newComputer->uuid);
-            if (existingComputer != nullptr) {
+            QSharedPointer<NvComputer> existingComputer = m_ComputerManager->m_KnownHosts.value(newComputer->uuid);
+            if (existingComputer) {
                 http.setServerCert(existingComputer->serverCert);
+                hasExistingComputer = true;
             }
         }
 
         // Fetch serverinfo again over HTTPS with the pinned cert
-        if (existingComputer != nullptr) {
+        if (hasExistingComputer) {
             Q_ASSERT(http.httpsPort() != 0);
             serverInfo = fetchServerInfo(http);
             if (serverInfo.isEmpty()) {
@@ -885,6 +932,13 @@ private:
 
             // Update the polled computer with the HTTPS information
             NvComputer httpsComputer(http, serverInfo);
+            if (httpsComputer.uuid != newComputer->uuid) {
+                qWarning() << "HTTPS serverinfo UUID mismatch:" << httpsComputer.uuid << "!=" << newComputer->uuid;
+                if (!m_Mdns) {
+                    emit computerAddCompleted(false, false);
+                }
+                return;
+            }
             newComputer->update(httpsComputer);
         }
 
@@ -927,14 +981,14 @@ private:
         {
             // Check if this PC already exists using opportunistic read lock
             m_ComputerManager->m_Lock.lockForRead();
-            NvComputer* existingComputer = m_ComputerManager->m_KnownHosts.value(newComputer->uuid);
+            QSharedPointer<NvComputer> existingComputer = m_ComputerManager->m_KnownHosts.value(newComputer->uuid);
 
             // If it doesn't already exist, convert to a write lock in preparation for updating.
             //
             // NB: ComputerManager's lock protects the host map itself, not the elements inside.
             // Those are protected by their individual locks. Since we only mutate the map itself
             // when the PC doesn't exist, we need the lock in write-mode for that case only.
-            if (existingComputer == nullptr) {
+            if (!existingComputer) {
                 m_ComputerManager->m_Lock.unlock();
                 m_ComputerManager->m_Lock.lockForWrite();
 
@@ -943,10 +997,9 @@ private:
                 existingComputer = m_ComputerManager->m_KnownHosts.value(newComputer->uuid);
             }
 
-            if (existingComputer != nullptr) {
+            if (existingComputer) {
                 // Fold it into the existing PC
                 bool changed = existingComputer->update(*newComputer);
-                delete newComputer;
 
                 // Drop the lock before notifying
                 m_ComputerManager->m_Lock.unlock();
