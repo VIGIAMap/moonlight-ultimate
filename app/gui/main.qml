@@ -539,6 +539,10 @@ ApplicationWindow {
             if (currentItem) {
                 currentItem.forceActiveFocus()
             }
+            // Re-apply the launcher search filter on the newly shown page
+            if (currentItem && "searchFilter" in currentItem) {
+                currentItem.searchFilter = ultimateSearch.text
+            }
         }
 
         Keys.onEscapePressed: {
