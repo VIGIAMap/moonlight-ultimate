@@ -112,8 +112,17 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   único com COMPUTERS + GAMES (grelha alimentada pela cache real do primeiro
   PC pareado) e ecrã Add PC redesenhado (passos Address→Pair→PIN, campo
   Ultimate, botão CONNECT)
+- **v7** (`12.2-ultimate.7`, PRs #6/#7): suporte a assinatura estável via
+  GitHub Secrets (`ULTIMATE_*`, PKCS12) com fallback debug; a build `.7`
+  confirmou no log que os secrets ainda não estavam configurados no repo
+  (utilizador tem de os criar como *Repository secrets*)
+- **v8** (`12.2-ultimate.8`): polimento do menu principal Android do mockup
+  `docs/mockups/menu-android-home-v3.png` (opção 1) — header empilhado
+  (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
+  HOME da barra inferior, título GAMES em branco; o utilizador confirmou
+  manter o ecrã combinado em vez do fluxo oficial só-PCs
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1` … `.6`, via workflow
+  `android-12.2-ultimate.1` … `.8`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming/overlay).
