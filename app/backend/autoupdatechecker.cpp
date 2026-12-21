@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QSysInfo>
+#include <QRegularExpression>
 #include <QUrl>
 #include <QDebug>
 
