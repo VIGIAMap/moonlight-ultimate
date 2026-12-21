@@ -11,6 +11,8 @@ import SdlGamepadKeyNavigation 1.0
 
 CenteredGridView {
     property ComputerModel computerModel : createModel()
+    // Set by the launcher search field in main.qml; filters delegates by name
+    property string searchFilter: ""
 
     id: pcGrid
     focus: true

@@ -244,16 +244,39 @@ ApplicationWindow {
                 height: 1
                 color: "#203746"
             }
-            Label {
-                text: "ULTIMATE EDITION"
-                color: "#EAF2F8"
-                font.pixelSize: 11
-                font.bold: true
-            }
-            Label {
-                text: "Balanced experience"
-                color: "#7F98A9"
-                font.pixelSize: 10
+            Row {
+                spacing: 10
+                Rectangle {
+                    width: 36
+                    height: 36
+                    radius: 18
+                    color: "#173746"
+                    border.color: "#35D6E8"
+                    border.width: 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        anchors.centerIn: parent
+                        text: "U"
+                        color: "#35D6E8"
+                        font.pixelSize: 16
+                        font.bold: true
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Label {
+                        text: "ULTIMATE EDITION"
+                        color: "#EAF2F8"
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    Label {
+                        text: "Balanced experience"
+                        color: "#7F98A9"
+                        font.pixelSize: 10
+                    }
+                }
             }
         }
     }
@@ -280,6 +303,28 @@ ApplicationWindow {
             text: "O teu centro de streaming de jogos, com desempenho, controlo e qualidade."
             color: "#9FB2C2"
             font.pixelSize: 12
+        }
+    }
+
+    // Launcher search (mockup): filters PcView/AppView delegates by name via
+    // their `searchFilter` property. No-op on pages without that property
+    // (e.g. Settings). The underlying models are untouched, so item indices
+    // used by pairing/stream actions stay valid.
+    TextField {
+        id: ultimateSearch
+        anchors.top: parent.top
+        anchors.topMargin: 18
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        width: 266
+        height: 40
+        placeholderText: "Pesquisar PCs ou jogos…"
+        visible: window.width > 1100
+        onTextChanged: {
+            var current = stackView.currentItem
+            if (current && "searchFilter" in current) {
+                current.searchFilter = text
+            }
         }
     }
 
@@ -382,6 +427,15 @@ ApplicationWindow {
                 text: "Abrir definições"
                 onClicked: navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
             }
+
+            Button {
+                width: parent.width
+                text: StreamingPreferences.showPerformanceOverlay ? "Ocultar overlay de desempenho" : "Mostrar overlay de desempenho"
+                onClicked: {
+                    StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
+                    StreamingPreferences.save()
+                }
+            }
         }
     }
 
@@ -472,6 +526,13 @@ ApplicationWindow {
         anchors.rightMargin: window.width > 1100 ? 290 : 16
         anchors.bottomMargin: 96
         focus: true
+
+        onCurrentItemChanged: {
+            // Re-apply the launcher search filter on the newly shown page
+            if (currentItem && "searchFilter" in currentItem) {
+                currentItem.searchFilter = ultimateSearch.text
+            }
+        }
 
         Component.onCompleted: {
             // Perform our early initialization before constructing
