@@ -18,7 +18,7 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
 - **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
-- **Version:** `versionName 12.2-ultimate.8` (versionCode 322).
+- **Version:** `versionName 12.2-ultimate.9` (versionCode 323).
 - **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The `StreamTheme` itself is untouched; only the in-stream performance overlay panel was restyled (ultimate.3, below).
 - **Visible branding (ultimate.2):** "MOONLIGHT ULTIMATE" cyan wordmark header on the PC screens (portrait + landscape), cyan discovery text, PC/app grid items become surface cards with a cyan outline on focus/press (`ultimate_grid_item_background`), the app-list title turns bold cyan, and the launcher tile background goes `#565C64` → `#0D1721`. (v1 only changed label/version/backgrounds, which looked near-identical to the official app.)
 - **In-stream overlay (ultimate.3):** the performance overlay gets the same identity as the desktop client's new stats panel — `MOONLIGHT ULTIMATE` header line (prepended in `MediaCodecDecoderRenderer`), cyan text on a dark navy panel with cyan border (`ultimate_perf_overlay_background` in `activity_game.xml`, also used by the notification overlay). Stats content itself is unchanged upstream data.
@@ -27,6 +27,7 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 - **Combined home + Add PC (ultimate.6, approved concepts `docs/mockups/launcher-layout-v2.png` / `add-machine.png`):** portrait `PcView` becomes the mockup's single-screen layout — COMPUTERS label + wide host cards, then a GAMES header with ALL GAMES pill and a 3-column games grid on the same scrolling home screen. The games grid is fed from the first paired PC's AppView cache (`applist` cache file, real boxart via `AppGridAdapter`); tiles/ALL GAMES open the full `AppView`, which polls and refreshes the cache. Landscape keeps the v5 PC-grid layout. `AddComputerManually` is restyled to the concept (cyan title, PC + plus illustration block, Address→Pair→PIN step indicator with step 1 active, Ultimate input field, helper text, full-width CONNECT button); ids and flow unchanged (pairing/PIN still follow in `PcView`).
 
 - **Menu polish (ultimate.8, approved concept `docs/mockups/menu-android-home-v3.png`):** portrait combined home keeps the ultimate.6 single-screen layout (user confirmed keeping it over the official PC-only home, where tapping a PC opens that PC's games with real server boxart). Header becomes stacked and left-aligned (moon mark over two-tone MOONLIGHT/ULTIMATE wordmark + tagline) with the duplicate gear/add header buttons hidden in portrait (bottom nav owns those actions; Help stays top-right); the active HOME bottom-nav item gains a cyan pill background (`ultimate_nav_pill`); the GAMES section label turns white. Landscape layout unchanged.
+- **Bottom-nav insets (ultimate.9):** with targetSdk 36 the app is edge-to-edge, so the ultimate.5/8 bottom navigation rendered underneath the system navigation bar (gesture pill / 3-button bar) and its labels were covered. `PcView` and `AppView` now pad `ultimateBottomNav` by `WindowInsets.getSystemWindowInsets().bottom` via `applyBottomNavInsets()`, lifting the bar above the system buttons. No XML layout change was needed (the bar is already parent-bottom aligned with a 1dp divider).
 Not yet ported from desktop: the GitHub release updater and the bandwidth telemetry QML properties (the Android client already has its own in-stream performance overlay).
 
 ## Building an installable APK (sideload)
@@ -78,7 +79,7 @@ Still untested: installing/running the APK on a real device or emulator (UI, pai
 ## Publishing a test release (APK on GitHub)
 
 Releases are published from GitHub's side: create a prerelease with a
-tag like `android-12.2-ultimate.8` targeting the desired commit. The
+tag like `android-12.2-ultimate.9` targeting the desired commit. The
 `release:published`/`prereleased` trigger in
 `.github/workflows/release-android.yml` (checked out from the tagged
 tree) then builds the APK in CI and attaches it to the release as

@@ -48,6 +48,7 @@ import android.view.ContextMenu;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.View.OnClickListener;
 import android.widget.AbsListView;
@@ -171,6 +172,9 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 HelpLauncher.launchSetupGuide(PcView.this);
             }
         });
+
+        // Lift the bottom nav above the system navigation bar (edge-to-edge).
+        applyBottomNavInsets();
 
         // Moonlight Ultimate bottom navigation: Games opens the app list of
         // the first online paired PC (the mockup's games section); Settings
@@ -815,6 +819,25 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 });
             }
         }).start();
+    }
+
+    // Edge-to-edge (targetSdk 36): pad the bottom nav by the system
+    // navigation-bar inset so it sits above the gesture pill / 3-button bar
+    // instead of underneath it (ultimate.9).
+    private void applyBottomNavInsets() {
+        final View bottomNav = findViewById(R.id.ultimateBottomNav);
+        if (bottomNav == null) {
+            return;
+        }
+        bottomNav.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                        insets.getSystemWindowInsets().bottom);
+                return insets;
+            }
+        });
+        bottomNav.requestApplyInsets();
     }
 
     private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {

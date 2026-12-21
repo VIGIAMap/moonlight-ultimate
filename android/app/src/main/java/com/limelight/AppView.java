@@ -38,6 +38,7 @@ import android.view.ContextMenu;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
@@ -314,6 +315,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        // Lift the bottom nav above the system navigation bar (edge-to-edge).
+        applyBottomNavInsets();
+
         // Moonlight Ultimate bottom navigation: Home returns to the PC list,
         // Settings/Add PC open the same screens as on PcView.
         View navHomeButton = findViewById(R.id.ultimateNavHome);
@@ -399,6 +403,25 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (managerBinder != null) {
             unbindService(serviceConnection);
         }
+    }
+
+    // Edge-to-edge (targetSdk 36): pad the bottom nav by the system
+    // navigation-bar inset so it sits above the gesture pill / 3-button bar
+    // instead of underneath it (ultimate.9).
+    private void applyBottomNavInsets() {
+        final View bottomNav = findViewById(R.id.ultimateBottomNav);
+        if (bottomNav == null) {
+            return;
+        }
+        bottomNav.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                        insets.getSystemWindowInsets().bottom);
+                return insets;
+            }
+        });
+        bottomNav.requestApplyInsets();
     }
 
     @Override
