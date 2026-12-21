@@ -91,24 +91,27 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   idêntico ao oficial (confirmado em teste)
 - **v2** (`12.2-ultimate.2`): branding visível — wordmark ciano nos ecrãs de
   PC, cartões com contorno ciano no foco, título de apps ciano, fundo do
-  ícone `#0D1721`
+  ícone `#0D1721` (promovida à `master` via PR #3, merged)
+- **v3** (`12.2-ultimate.3`): overlay em jogo Ultimate — header
+  "MOONLIGHT ULTIMATE" + estatísticas em ciano sobre painel navy (#0D1721)
+  com contorno ciano, igualando a identidade do overlay desktop da Fase 5
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1` e `android-12.2-ultimate.2`, via workflow
+  `android-12.2-ultimate.1`, `.2` e `.3`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
-**Pendente:** teste em dispositivo real (pareamento/streaming); promover a
-v2 à `master` ([PR #3](https://github.com/VIGIAMap/moonlight-ultimate/pull/3), draft).
+**Pendente:** teste em dispositivo real (pareamento/streaming/overlay).
 
 ## 8. Estado no GitHub (21/12/2026)
 
 | Item | Estado |
 |---|---|
-| `master` | `bfa5994` — **PR #2 merged** (sync upstream + integração do antigo PR #1 + correções) |
+| `master` | `f586543` — **PR #3 merged** (Android ultimate.2 + este relatório) |
 | PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (automático: o código entrou na master via PR #2; a branch remota mantém-se) |
 | PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 08:48 UTC |
-| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | Draft — Android ultimate.2 (branding visível) + este relatório |
-| Builds na master | Disparados pelo merge (Android ✅; desktop em curso à data deste registo) |
-| Releases | `android-12.2-ultimate.1`, `android-12.2-ultimate.2` (prereleases de teste, só APK) |
+| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 09:01 UTC (merge `f586543`) |
+| PR #4 (`arena/09fe2f6e-moonlight-ultimate`) | Overlay Ultimate desktop (Fase 5) + Android ultimate.3 |
+| Builds na master | Android ✅ no merge do PR #3; desktop disparado pelo merge |
+| Releases | `android-12.2-ultimate.1`, `.2`, `.3` (prereleases de teste, só APK) |
 
 ## 9. Funcionalidades — estado atual
 
@@ -120,7 +123,7 @@ v2 à `master` ([PR #3](https://github.com/VIGIAMap/moonlight-ultimate/pull/3), 
 | Builds Windows/macOS/Linux/SteamLink | ✅ Validados no CI |
 | Sistema de atualização (código) | Implementado (merged); publicação Windows + Authenticode + teste E2E pendentes |
 | Android Ultimate (branding v1/v2 + APK em Releases) | Implementado; v2 aguarda promoção à master; teste em dispositivo pendente |
-| Monitorização durante streaming / overlay em jogo | Por concluir (código de telemetria merged; comportamento em runtime por validar) |
+| Monitorização durante streaming / overlay em jogo | Código implementado (desktop: painel Ultimate no OverlayManager + header/hints + bitrate do BandwidthTracker; Android: overlay restyled na v3); runtime por validar |
 | Biblioteca completa de jogos / perfis por jogo / otimização inteligente | Por desenvolver |
 
 ## 10. Próximas etapas
@@ -132,7 +135,9 @@ v2 à `master` ([PR #3](https://github.com/VIGIAMap/moonlight-ultimate/pull/3), 
 - **Fase 3 (monitorização):** validar telemetria durante streaming e
   concorrência decoder/pacer/UI
 - **Fase 4 (biblioteca):** deteção de jogos, capas, favoritos, histórico
-- **Fase 5 (em jogo):** overlay, estatísticas, controlos rápidos
+- **Fase 5 (em jogo):** ✅ código do overlay Ultimate (desktop + Android v3)
+  — falta validar em runtime (Sunshine real / dispositivo) e decidir controlos
+  rápidos adicionais para lá dos atalhos existentes
 - **Fase 6 (otimização/testes):** Sunshine real no hardware acima, prioridade
   Balanced (qualidade/latência/estabilidade/recursos)
 
