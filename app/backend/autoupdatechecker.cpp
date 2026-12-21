@@ -10,6 +10,7 @@
 #include <QUrl>
 #include <QStandardPaths>
 #include <QDir>
+#include <QFileInfo>
 #include <QDebug>
 #include <QFile>
 #include <QProcess>
