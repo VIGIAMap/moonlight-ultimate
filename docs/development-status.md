@@ -52,6 +52,12 @@ computadores ligada ao modelo, cartões com estado real do host
 badge de jogo em execução, painel de perfil (resolução/FPS/codec/bitrate das
 preferências existentes) e foco visível de teclado/gamepad.
 
+**Mockup aprovado** (`docs/mockups/launcher-desktop.png`, escolhido pelo
+utilizador): pesquisa no header a filtrar PCs/jogos por nome, avatar circular
+Ultimate na sidebar e botão real de toggle do overlay no painel de perfil.
+O ecrã único PCs+jogos do conceito fica como follow-up (exige dados por host
+antes da ligação).
+
 **Pendente:** biblioteca completa de jogos, páginas adicionais e revisão
 visual em runtime.
 
@@ -95,8 +101,11 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
 - **v3** (`12.2-ultimate.3`): overlay em jogo Ultimate — header
   "MOONLIGHT ULTIMATE" + estatísticas em ciano sobre painel navy (#0D1721)
   com contorno ciano, igualando a identidade do overlay desktop da Fase 5
+- **v4** (`12.2-ultimate.4`): header do launcher do mockup aprovado — marca
+  de lua crescente ciano + wordmark + tagline "STREAM YOUR PC GAMES
+  ANYWHERE" (retrato/paisagem) e nomes dos PCs em branco bold
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1`, `.2` e `.3`, via workflow
+  `android-12.2-ultimate.1`, `.2`, `.3` e `.4`, via workflow
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming/overlay).
