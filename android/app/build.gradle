@@ -111,6 +111,24 @@ android {
         ndk.debugSymbolLevel = 'FULL'
     }
 
+    // Moonlight Ultimate stable test signing: when the ULTIMATE_KEYSTORE
+    // Gradle property is passed (CI decodes it from GitHub Secrets), debug
+    // builds are signed with the stable Ultimate key so new test APKs can
+    // update in place. Without it, the default per-machine debug signing
+    // applies (local builds / forks). Never commit a keystore to the repo.
+    def ultimateKeystore = project.findProperty("ULTIMATE_KEYSTORE")
+    if (ultimateKeystore) {
+        signingConfigs {
+            ultimate {
+                storeFile file(ultimateKeystore.toString())
+                storeType "PKCS12"
+                storePassword project.findProperty("ULTIMATE_STORE_PASSWORD")?.toString()
+                keyAlias project.findProperty("ULTIMATE_KEY_ALIAS")?.toString()
+                keyPassword project.findProperty("ULTIMATE_KEY_PASSWORD")?.toString()
+            }
+        }
+    }
+
     flavorDimensions.add("root")
 
     buildFeatures {
@@ -176,6 +194,9 @@ android {
 
     buildTypes {
         debug {
+            if (ultimateKeystore) {
+                signingConfig signingConfigs.ultimate
+            }
             applicationIdSuffix ".debug"
             resValue "string", "app_label", "Moonlight Ultimate (Debug)"
             resValue "string", "app_label_root", "Moonlight Ultimate (Root Debug)"

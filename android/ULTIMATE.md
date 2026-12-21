@@ -40,6 +40,32 @@ cd android
 # APK: app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk
 ```
 
+## Signing test builds (stable key, in-place updates)
+
+Android refuses to update an installed app whose signature differs, and
+per-run CI debug keys change every build — that is why pre-v7 test APKs
+could not be updated in place ("couldn't install"). Test builds are
+therefore signed with a **stable Ultimate test key** held only in GitHub
+Actions secrets (never committed):
+
+| Secret | Value |
+|---|---|
+| `ULTIMATE_KEYSTORE_BASE64` | base64 of the PKCS12 keystore |
+| `ULTIMATE_STORE_PASSWORD` | keystore password |
+| `ULTIMATE_KEY_PASSWORD` | key password (may equal store password) |
+| `ULTIMATE_KEY_ALIAS` | key alias (e.g. `ultimate`) |
+
+`app/build.gradle` applies this signing config to debug builds only when
+the `ULTIMATE_KEYSTORE` project property is passed (the workflows decode
+the secret when present and run `apksigner verify`). Without the secrets,
+builds fall back to default per-machine debug signing.
+
+One-time transition: uninstall any pre-v7 build once (pairings are lost and
+must be redone), then every future test build updates in place — as long as
+the secrets/keystore survive. **Back up the keystore file**: losing it means
+another uninstall transition for everyone. This test key only signs sideload
+builds; a Play Store upload key is a separate, better-guarded key.
+
 Release/Play: requires your own upload keystore (see `bundleNonRootRelease`); never reuse the official Moonlight applicationId or signing key.
 
 ## CI validation (2026-12-21)

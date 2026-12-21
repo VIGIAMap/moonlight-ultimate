@@ -63,7 +63,29 @@ jobs:
 
       - name: Build nonRoot debug APK
         working-directory: android
-        run: ./gradlew :app:assembleNonRootDebug
+        env:
+          ULTIMATE_KEYSTORE_B64: ${{ secrets.ULTIMATE_KEYSTORE_BASE64 }}
+          ULTIMATE_STORE_PASSWORD: ${{ secrets.ULTIMATE_STORE_PASSWORD }}
+          ULTIMATE_KEY_ALIAS: ${{ secrets.ULTIMATE_KEY_ALIAS }}
+          ULTIMATE_KEY_PASSWORD: ${{ secrets.ULTIMATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ULTIMATE_KEYSTORE_B64" ]; then
+            echo "$ULTIMATE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore"
+            ./gradlew :app:assembleNonRootDebug \
+              -PULTIMATE_KEYSTORE="$RUNNER_TEMP/ultimate.keystore" \
+              -PULTIMATE_STORE_PASSWORD="$ULTIMATE_STORE_PASSWORD" \
+              -PULTIMATE_KEY_ALIAS="$ULTIMATE_KEY_ALIAS" \
+              -PULTIMATE_KEY_PASSWORD="$ULTIMATE_KEY_PASSWORD"
+          else
+            echo "No stable signing secret configured; using default debug signing."
+            ./gradlew :app:assembleNonRootDebug
+          fi
+
+      - name: Verify APK signature
+        if: ${{ secrets.ULTIMATE_KEYSTORE_BASE64 != '' }}
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk | head -20
 
       - name: Prepare release asset
         run: |
@@ -94,6 +116,10 @@ jobs:
 
           ### Notes
 
+          - This sideload build is signed with the stable Moonlight Ultimate
+          test key, so newer test builds update in place. Builds before
+          12.2-ultimate.7 used per-run CI debug keys: uninstall those once
+          before installing this build (pairings will need to be redone).
           - This is a **debug-signed sideload build** for testing, not a Play Store
             release. Its application id is `com.vigiamap.moonlightultimate.debug`,
             so it installs side-by-side with the official Moonlight app.
