@@ -19,6 +19,7 @@ public:
 signals:
     void onUpdateAvailable(QString newVersion, QString url);
     void onUpdateCheckFinished(bool updateAvailable, QString latestVersion, QString releaseUrl, QString error);
+    void onUpdatePackageAvailable(QString version, QString assetName, QString downloadUrl, QString sha256);
 
 private slots:
     void handleUpdateCheckRequestFinished(QNetworkReply* reply);
