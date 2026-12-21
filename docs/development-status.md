@@ -97,7 +97,7 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   `release-android.yml` (criar a prerelease `android-*` anexa o APK)
 
 **Pendente:** teste em dispositivo real (pareamento/streaming); promover a
-v2 à `master` (PR da branch `arena/09fe2f6e-moonlight-ultimate`).
+v2 à `master` ([PR #3](https://github.com/VIGIAMap/moonlight-ultimate/pull/3), draft).
 
 ## 8. Estado no GitHub (21/12/2026)
 
@@ -106,6 +106,7 @@ v2 à `master` (PR da branch `arena/09fe2f6e-moonlight-ultimate`).
 | `master` | `bfa5994` — **PR #2 merged** (sync upstream + integração do antigo PR #1 + correções) |
 | PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (automático: o código entrou na master via PR #2; a branch remota mantém-se) |
 | PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 08:48 UTC |
+| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | Draft — Android ultimate.2 (branding visível) + este relatório |
 | Builds na master | Disparados pelo merge (Android ✅; desktop em curso à data deste registo) |
 | Releases | `android-12.2-ultimate.1`, `android-12.2-ultimate.2` (prereleases de teste, só APK) |
 
