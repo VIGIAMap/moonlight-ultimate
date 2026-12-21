@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Moonlight Ultimate grid item cards: surface fill by default,
+     cyan accent outline while focused/selected/pressed (remote/D-pad
+     navigation on TV and gamepad focus on handhelds). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:state_selected="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/ultimate_surface" />
+            <stroke android:width="2dp" android:color="@color/ultimate_accent" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/ultimate_surface" />
+            <stroke android:width="2dp" android:color="@color/ultimate_accent" />
+        </shape>
+    </item>
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/ultimate_surface" />
+            <stroke android:width="2dp" android:color="@color/ultimate_accent" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/ultimate_surface" />
+            <stroke android:width="2dp" android:color="@color/ultimate_accent" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/ultimate_surface" />
+            <stroke android:width="1dp" android:color="#1C3443" />
+        </shape>
+    </item>
+</selector>
