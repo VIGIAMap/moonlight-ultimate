@@ -82,8 +82,8 @@
         android:src="@drawable/ic_add"
         style="?android:attr/borderlessButtonStyle"/>
 
-    <!-- Moonlight Ultimate wordmark (see ULTIMATE.md) -->
-    <TextView
+    <!-- Moonlight Ultimate header: moon mark + wordmark + tagline (see ULTIMATE.md) -->
+    <LinearLayout
         android:id="@+id/ultimateHeaderText"
         android:layout_width="wrap_content"
         android:layout_height="65dp"
@@ -93,12 +93,46 @@
         android:gravity="center_vertical"
         android:paddingLeft="8dp"
         android:paddingStart="8dp"
-        android:text="@string/ultimate_header"
-        android:textColor="@color/ultimate_accent"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:letterSpacing="0.15"
-        android:singleLine="true"
-        android:ellipsize="end" />
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="center_vertical"
+            android:src="@drawable/ultimate_moon_logo"
+            android:contentDescription="@string/ultimate_header" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginLeft="10dp"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ultimate_header"
+                android:textColor="@color/ultimate_accent"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.15"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ultimate_tagline"
+                android:textColor="@color/ultimate_muted"
+                android:textSize="9sp"
+                android:letterSpacing="0.1"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+        </LinearLayout>
+
+    </LinearLayout>
 
 </RelativeLayout>

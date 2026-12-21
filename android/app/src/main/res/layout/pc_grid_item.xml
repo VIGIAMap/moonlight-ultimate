@@ -38,6 +38,8 @@
         android:layout_marginTop="10dp"
         android:layout_centerHorizontal="true"
         android:gravity="center"
+        android:textColor="#EAF2F8"
+        android:textStyle="bold"
         android:textSize="18sp" >
     </TextView>
 </RelativeLayout>
