@@ -219,38 +219,40 @@ public class AnalogStick extends VirtualControllerElement {
 
     @Override
     protected void onElementDraw(Canvas canvas) {
-        // set transparent background
         canvas.drawColor(Color.TRANSPARENT);
+        paint.setAntiAlias(true);
+        float cx = getWidth() / 2f;
+        float cy = getHeight() / 2f;
+        float stroke = Math.max(1, getDefaultStrokeWidth());
+        int opacity = Color.alpha(getDefaultColor());
+
+        // Translucent navy base and fine concentric rings keep controls legible
+        // without obscuring gameplay.
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(Math.round(66f * opacity / 168f), 13, 23, 33));
+        canvas.drawCircle(cx, cy, radius_complete, paint);
 
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(getDefaultStrokeWidth());
+        paint.setStrokeWidth(stroke);
+        paint.setColor(isPressed() ? pressedColor : getDefaultColor());
+        canvas.drawCircle(cx, cy, radius_complete, paint);
+        paint.setStrokeWidth(Math.max(1, stroke * 0.7f));
+        paint.setColor(Color.argb(Math.round(105f * opacity / 168f), 145, 168, 184));
+        canvas.drawCircle(cx, cy, radius_dead_zone, paint);
 
-        // draw outer circle
-        if (!isPressed() || click_state == CLICK_STATE.SINGLE) {
-            paint.setColor(getDefaultColor());
-        } else {
-            paint.setColor(pressedColor);
-        }
-        canvas.drawCircle(getWidth() / 2, getHeight() / 2, radius_complete, paint);
-
-        paint.setColor(getDefaultColor());
-        // draw dead zone
-        canvas.drawCircle(getWidth() / 2, getHeight() / 2, radius_dead_zone, paint);
-
-        // draw stick depending on state
-        switch (stick_state) {
-            case NO_MOVEMENT: {
-                paint.setColor(getDefaultColor());
-                canvas.drawCircle(getWidth() / 2, getHeight() / 2, radius_analog_stick, paint);
-                break;
-            }
-            case MOVED_IN_DEAD_ZONE:
-            case MOVED_ACTIVE: {
-                paint.setColor(pressedColor);
-                canvas.drawCircle(position_stick_x, position_stick_y, radius_analog_stick, paint);
-                break;
-            }
-        }
+        float knobX = stick_state == STICK_STATE.NO_MOVEMENT ? cx : position_stick_x;
+        float knobY = stick_state == STICK_STATE.NO_MOVEMENT ? cy : position_stick_y;
+        float knobRadius = radius_analog_stick;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(stick_state == STICK_STATE.NO_MOVEMENT
+                ? Color.argb(Math.round(112f * opacity / 168f), 18, 32, 46)
+                : Color.argb(Math.round(150f * opacity / 168f), 20, 93, 110));
+        canvas.drawCircle(knobX, knobY, knobRadius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(stroke);
+        paint.setColor(stick_state == STICK_STATE.NO_MOVEMENT
+                ? Color.argb(205, 145, 168, 184) : pressedColor);
+        canvas.drawCircle(knobX, knobY, knobRadius, paint);
     }
 
     private void updatePosition(long eventTime) {

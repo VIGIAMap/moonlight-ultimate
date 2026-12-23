@@ -42,8 +42,9 @@ public abstract class VirtualControllerElement extends View {
 
     private final Paint paint = new Paint();
 
-    private int normalColor = 0xF0888888;
-    protected int pressedColor = 0xF00000FF;
+    // Ultimate touch controls: translucent navy, crisp cyan outline, cyan active state.
+    private int normalColor = 0xA855D6E8;
+    protected int pressedColor = 0xE035D6E8;
     private int configMoveColor = 0xF0FF0000;
     private int configResizeColor = 0xF0FF00FF;
     private int configSelectedColor = 0xF000FF00;
@@ -168,7 +169,7 @@ public abstract class VirtualControllerElement extends View {
 
     protected int getDefaultStrokeWidth() {
         DisplayMetrics screen = getResources().getDisplayMetrics();
-        return (int)(screen.heightPixels*0.004f);
+        return Math.max((int) (screen.density * 1.5f), (int) (screen.heightPixels * 0.0025f));
     }
 
     protected void showConfigurationDialog() {

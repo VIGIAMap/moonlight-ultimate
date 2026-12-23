@@ -36,8 +36,13 @@ public class DigitalPad extends VirtualControllerElement {
 
     @Override
     protected void onElementDraw(Canvas canvas) {
-        // set transparent background
+        // Transparent canvas with a subtle dark-glass backing for the D-pad.
         canvas.drawColor(Color.TRANSPARENT);
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(Math.round(58f * Color.alpha(getDefaultColor()) / 168f), 13, 23, 33));
+        canvas.drawRoundRect(0, 0, getWidth(), getHeight(),
+                getCorrectWidth() * 0.16f, getCorrectWidth() * 0.16f, paint);
 
         paint.setTextSize(getPercent(getCorrectWidth(), 20));
         paint.setTextAlign(Paint.Align.CENTER);
