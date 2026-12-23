@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.11'
+        default: 'android-12.2-ultimate.12'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -71,14 +71,14 @@ jobs:
         run: |
           if [ -n "$ULTIMATE_KEYSTORE_B64" ]; then
             echo "$ULTIMATE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore"
-            ./gradlew :app:assembleNonRootDebug \
+            ./gradlew :app:testNonRootDebugUnitTest :app:assembleNonRootDebug \
               -PULTIMATE_KEYSTORE="$RUNNER_TEMP/ultimate.keystore" \
               -PULTIMATE_STORE_PASSWORD="$ULTIMATE_STORE_PASSWORD" \
               -PULTIMATE_KEY_ALIAS="$ULTIMATE_KEY_ALIAS" \
               -PULTIMATE_KEY_PASSWORD="$ULTIMATE_KEY_PASSWORD"
           else
             echo "No stable signing secret configured; using default debug signing."
-            ./gradlew :app:assembleNonRootDebug
+            ./gradlew :app:testNonRootDebugUnitTest :app:assembleNonRootDebug
           fi
 
       - name: Verify APK signature
@@ -116,8 +116,10 @@ jobs:
           GPLv3 license, and notices in the source tree are retained. `Luar Play`
           is only the download filename/branding; the app's in-app identity and
           upstream legal notices remain intact.
-          - New in ultimate.11: network status check (Android-reported transport
-            and internet validation, not a PC ping) and local gamepad input test.
+          - New in ultimate.11: network status check and local gamepad input test.
+          New in ultimate.12: maximum-quality presets now select a real display
+            resolution/FPS pair; forced H.264 clears and explains stale HDR;
+            controller detection refreshes when devices are attached or removed.
 
           ### Install (sideload)
 
@@ -143,7 +145,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.11"
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.12"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

@@ -121,6 +121,10 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v12** (`12.2-ultimate.12`): follow-up às settings — preset Máxima usa
+  uma combinação real de resolução/FPS, H.264 limpa HDR incompatível e o teste
+  de comandos atualiza a lista em ligações/desligações enquanto está aberto;
+  testes unitários puros para seleção de modos.
 - **v11** (`12.2-ultimate.11`): ferramentas práticas nas Settings — estado
   da rede reportado pelo Android e teste local de comandos (botões/sticks);
   sem declarar latência/alcance ao PC que não foi medido.

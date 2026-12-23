@@ -66,14 +66,14 @@ jobs:
         run: |
           if [ -n "$ULTIMATE_KEYSTORE_B64" ]; then
             echo "$ULTIMATE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore"
-            ./gradlew :app:assembleNonRootDebug \
+            ./gradlew :app:testNonRootDebugUnitTest :app:assembleNonRootDebug \
               -PULTIMATE_KEYSTORE="$RUNNER_TEMP/ultimate.keystore" \
               -PULTIMATE_STORE_PASSWORD="$ULTIMATE_STORE_PASSWORD" \
               -PULTIMATE_KEY_ALIAS="$ULTIMATE_KEY_ALIAS" \
               -PULTIMATE_KEY_PASSWORD="$ULTIMATE_KEY_PASSWORD"
           else
             echo "No stable signing secret configured; using default debug signing."
-            ./gradlew :app:assembleNonRootDebug
+            ./gradlew :app:testNonRootDebugUnitTest :app:assembleNonRootDebug
           fi
 
       - name: Upload APK

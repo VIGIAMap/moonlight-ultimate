@@ -35,7 +35,9 @@ import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 public class StreamSettings extends Activity {
     private PreferenceConfiguration previousPrefs;
@@ -270,75 +272,48 @@ public class StreamSettings extends Activity {
                     .apply();
         }
 
-        private static boolean isDefaultResolution(String res) {
-            return res.equals("640x360") || res.equals("854x480") || res.equals("1280x720")
-                    || res.equals("1920x1080") || res.equals("2560x1440") || res.equals("3840x2160");
-        }
-
-        private static long resolutionPixels(String res) {
-            int x = res.indexOf('x');
-            if (x < 0) {
-                return 0;
-            }
-            try {
-                return (long) Integer.parseInt(res.substring(0, x)) * Integer.parseInt(res.substring(x + 1));
-            }
-            catch (NumberFormatException e) {
-                return 0;
-            }
-        }
-
         private boolean listContainsValue(String preferenceKey, String value) {
             ListPreference pref = (ListPreference) findPreference(preferenceKey);
-            if (pref == null) {
+            if (pref == null || pref.getEntryValues() == null) {
                 return false;
             }
             for (CharSequence entryValue : pref.getEntryValues()) {
-                if (value.equals(entryValue.toString())) {
+                if (entryValue != null && value.equals(entryValue.toString())) {
                     return true;
                 }
             }
             return false;
         }
 
-        // Highest resolution offered on this device: prefer the native entry
-        // (appended at runtime), otherwise the largest fixed resolution.
-        private String getMaxResolutionValue() {
-            ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
-            String nativeValue = null;
-            String bestValue = PreferenceConfiguration.DEFAULT_RESOLUTION;
-            long bestPixels = -1;
-            for (CharSequence entryValue : pref.getEntryValues()) {
-                String value = entryValue.toString();
-                if (!isDefaultResolution(value)) {
-                    nativeValue = value;
-                }
-                long pixels = resolutionPixels(value);
-                if (pixels > bestPixels) {
-                    bestPixels = pixels;
-                    bestValue = value;
-                }
-            }
-            return nativeValue != null ? nativeValue : bestValue;
-        }
-
-        // Highest frame rate offered on this device.
-        private String getMaxFpsValue() {
-            ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
-            int best = 0;
-            String bestValue = PreferenceConfiguration.DEFAULT_FPS;
-            for (CharSequence entryValue : pref.getEntryValues()) {
-                try {
-                    int fps = Integer.parseInt(entryValue.toString());
-                    if (fps > best) {
-                        best = fps;
-                        bestValue = entryValue.toString();
+        // Select a real resolution/refresh-rate pair reported by Android. Never
+        // combine the largest resolution from one display mode with the highest
+        // FPS from another mode. The 720p60 fallback preserves the known-safe
+        // baseline on older devices or if Android reports no usable modes.
+        private QualityPresetSelector.Mode getMaxQualityMode() {
+            List<QualityPresetSelector.Mode> candidates = new ArrayList<>();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Display display = UiHelper.getDisplay(getActivity());
+                for (Display.Mode displayMode : display.getSupportedModes()) {
+                    int width = Math.max(displayMode.getPhysicalWidth(), displayMode.getPhysicalHeight());
+                    int height = Math.min(displayMode.getPhysicalWidth(), displayMode.getPhysicalHeight());
+                    int fps = Math.round(displayMode.getRefreshRate());
+                    String resolutionValue = width + "x" + height;
+                    String fpsValue = Integer.toString(fps);
+                    if (listContainsValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, resolutionValue)
+                            && listContainsValue(PreferenceConfiguration.FPS_PREF_STRING, fpsValue)) {
+                        candidates.add(new QualityPresetSelector.Mode(width, height, fps));
                     }
                 }
-                catch (NumberFormatException ignored) {
-                }
             }
-            return bestValue;
+
+            QualityPresetSelector.Mode best = QualityPresetSelector.chooseMaximum(candidates);
+            if (best != null) {
+                return best;
+            }
+
+            // Conservative fallback for API < 23 and displays with incomplete
+            // mode metadata. This pair is present in Moonlight's base settings.
+            return new QualityPresetSelector.Mode(1280, 720, 60);
         }
 
         private String getCurrentPreset(SharedPreferences prefs) {
@@ -356,7 +331,8 @@ public class StreamSettings extends Activity {
                     && bitrate == PreferenceConfiguration.getDefaultBitrate("1280x720", "30")) {
                 return PRESET_FAST;
             }
-            if (res.equals(getMaxResolutionValue()) && fps.equals(getMaxFpsValue())
+            QualityPresetSelector.Mode maxMode = getMaxQualityMode();
+            if (res.equals(maxMode.resolutionValue()) && fps.equals(maxMode.fpsValue())
                     && bitrate == PreferenceConfiguration.getDefaultBitrate(res, fps)) {
                 return PRESET_MAX;
             }
@@ -374,8 +350,9 @@ public class StreamSettings extends Activity {
             String res;
             String fps;
             if (preset.equals(PRESET_MAX)) {
-                res = getMaxResolutionValue();
-                fps = getMaxFpsValue();
+                QualityPresetSelector.Mode maxMode = getMaxQualityMode();
+                res = maxMode.resolutionValue();
+                fps = maxMode.fpsValue();
             }
             else if (preset.equals(PRESET_BALANCED)) {
                 res = "1280x720";
@@ -780,8 +757,17 @@ public class StreamSettings extends Activity {
             Preference hdrToggle = findPreference("checkbox_enable_hdr");
             if (hdrToggle != null) {
                 SharedPreferences formatPrefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
-                if ("neverh265".equals(formatPrefs.getString("video_format", "auto"))) {
+                if (QualityPresetSelector.isHdrIncompatibleVideoFormat(
+                        formatPrefs.getString("video_format", "auto"))) {
                     hdrToggle.setEnabled(false);
+                    CheckBoxPreference hdrCheckBox = (CheckBoxPreference) hdrToggle;
+                    if (hdrCheckBox.isChecked()) {
+                        // H.264 cannot carry the HDR stream requested by this
+                        // setting. Clear the stale value instead of leaving a
+                        // checked-but-disabled preference that affects startup.
+                        hdrCheckBox.setChecked(false);
+                    }
+                    hdrToggle.setSummary(R.string.summary_hdr_disabled_h264);
                 }
             }
 
