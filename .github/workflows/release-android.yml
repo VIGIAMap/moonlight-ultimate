@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.13'
+        default: 'android-12.2-ultimate.14'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -123,6 +123,9 @@ jobs:
           New in ultimate.13: touch gamepad visuals use translucent navy glass,
             cyan rings and active feedback, with distinct ABXY colors; existing
             layout editing, touch hit targets, and opacity preference are retained.
+          New in ultimate.14: ABXY accents remain visible while idle and the D-pad
+            is redrawn as a compact cross with direction chevrons after user
+            screenshot feedback showed the earlier treatment was insufficient.
 
           ### Install (sideload)
 
@@ -148,7 +151,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.13"
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.14"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

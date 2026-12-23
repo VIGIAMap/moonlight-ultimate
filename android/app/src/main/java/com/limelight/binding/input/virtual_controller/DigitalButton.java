@@ -157,9 +157,10 @@ public class DigitalButton extends VirtualControllerElement {
         int accent = getButtonAccentColor();
         // Dark glass-like button face keeps the game visible beneath the control.
         paint.setStyle(Paint.Style.FILL);
+        int opacity = Color.alpha(getDefaultColor());
         paint.setColor(isPressed()
-                ? withAlpha(accent, Math.round(78f * Color.alpha(getDefaultColor()) / 168f))
-                : Color.argb(Math.round(76f * Color.alpha(getDefaultColor()) / 168f), 13, 23, 33));
+                ? withAlpha(accent, Math.round(118f * opacity / 168f))
+                : withAlpha(accent, Math.round(52f * opacity / 168f)));
         canvas.drawOval(rect, paint);
 
         // Cyan/accent ring; brighten and thicken on touch for an obvious response.
@@ -175,7 +176,8 @@ public class DigitalButton extends VirtualControllerElement {
         }
         else {
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
+            // Keep ABXY identifiers in their familiar colors even at rest.
+            paint.setColor(accent);
             paint.setTextSize(getPercent(getWidth(), 31));
             canvas.drawText(text, getWidth() / 2f, getPercent(getHeight(), 63), paint);
         }

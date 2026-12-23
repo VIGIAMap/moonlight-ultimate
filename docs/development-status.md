@@ -121,6 +121,9 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v14** (`12.2-ultimate.14`): correção visual após feedback do screenshot —
+  ABXY mostram as cores mesmo em repouso e o D-pad passa a cruz compacta com
+  setas; input/hitboxes mantidos.
 - **v13** (`12.2-ultimate.13`): refresh visual do gamepad virtual aprovado
   no mockup — navy translúcido, contornos ciano, feedback ativo e ABXY coloridos;
   mantém hitboxes, lógica de input, editor e opacidade. Requer teste visual em jogo.
