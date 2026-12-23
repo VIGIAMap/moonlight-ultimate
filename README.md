@@ -31,6 +31,16 @@ You can follow development on our [Discord server](https://moonlight-stream.org/
 - [Experimental RISC-V Debian packages](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-RISC%E2%80%90V-Single-Board-Computers)
 - [NVIDIA Jetson and Nintendo Switch (Ubuntu L4T)](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-Linux4Tegra-(L4T)-Ubuntu)
 
+### Moonlight Ultimate para Android / for Android / para Android
+
+**Português:** APK Android para instalação por sideload: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Instruções de compilação e assinatura estável: [android/ULTIMATE.md](android/ULTIMATE.md).
+
+**English:** Android APK for sideload installation: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Build and stable-signing instructions: [android/ULTIMATE.md](android/ULTIMATE.md).
+
+**Español:** APK de Android para instalar mediante sideload: [versiones de Luar-Play.apk](https://github.com/VIGIAMap/moonlight-ultimate/releases). Instrucciones de compilación y firma estable: [android/ULTIMATE.md](android/ULTIMATE.md).
+
+Moonlight is an upstream project; see the original authors and license below. “Luar-Play.apk” is the download filename used by this fork.
+
 ### Nightly Builds
 - [Downloads](https://nightly.link/moonlight-stream/moonlight-qt/workflows/build/master)
 
