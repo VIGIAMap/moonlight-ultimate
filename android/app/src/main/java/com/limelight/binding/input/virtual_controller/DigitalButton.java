@@ -133,33 +133,58 @@ public class DigitalButton extends VirtualControllerElement {
         invalidate();
     }
 
+    private int getButtonAccentColor() {
+        switch (elementId) {
+            case EID_A: return Color.rgb(75, 224, 137);   // A — green
+            case EID_B: return Color.rgb(255, 101, 119); // B — coral red
+            case EID_X: return Color.rgb(81, 170, 255);  // X — blue
+            case EID_Y: return Color.rgb(255, 207, 77); // Y — amber
+            default: return Color.rgb(53, 214, 232);    // Ultimate cyan
+        }
+    }
+
     @Override
     protected void onElementDraw(Canvas canvas) {
-        // set transparent background
         canvas.drawColor(Color.TRANSPARENT);
-
+        paint.setAntiAlias(true);
         paint.setTextSize(getPercent(getWidth(), 25));
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setStrokeWidth(getDefaultStrokeWidth());
+        paint.setStrokeWidth(Math.max(1, getDefaultStrokeWidth()));
 
-        paint.setColor(isPressed() ? pressedColor : getDefaultColor());
+        rect.set(paint.getStrokeWidth(), paint.getStrokeWidth(),
+                getWidth() - paint.getStrokeWidth(), getHeight() - paint.getStrokeWidth());
+
+        int accent = getButtonAccentColor();
+        // Dark glass-like button face keeps the game visible beneath the control.
+        paint.setStyle(Paint.Style.FILL);
+        int opacity = Color.alpha(getDefaultColor());
+        paint.setColor(isPressed()
+                ? withAlpha(accent, Math.round(118f * opacity / 168f))
+                : withAlpha(accent, Math.round(52f * opacity / 168f)));
+        canvas.drawOval(rect, paint);
+
+        // Cyan/accent ring; brighten and thicken on touch for an obvious response.
         paint.setStyle(Paint.Style.STROKE);
-
-        rect.left = rect.top = paint.getStrokeWidth();
-        rect.right = getWidth() - rect.left;
-        rect.bottom = getHeight() - rect.top;
-
+        paint.setStrokeWidth(isPressed() ? getDefaultStrokeWidth() * 1.5f : getDefaultStrokeWidth());
+        paint.setColor(isPressed() ? accent : getDefaultColor());
         canvas.drawOval(rect, paint);
 
         if (icon != -1) {
             Drawable d = getResources().getDrawable(icon);
             d.setBounds(5, 5, getWidth() - 5, getHeight() - 5);
             d.draw(canvas);
-        } else {
-            paint.setStyle(Paint.Style.FILL_AND_STROKE);
-            paint.setStrokeWidth(getDefaultStrokeWidth()/2);
-            canvas.drawText(text, getPercent(getWidth(), 50), getPercent(getHeight(), 63), paint);
         }
+        else {
+            paint.setStyle(Paint.Style.FILL);
+            // Keep ABXY identifiers in their familiar colors even at rest.
+            paint.setColor(accent);
+            paint.setTextSize(getPercent(getWidth(), 31));
+            canvas.drawText(text, getWidth() / 2f, getPercent(getHeight(), 63), paint);
+        }
+    }
+
+    private int withAlpha(int color, int alpha) {
+        return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0x00FFFFFF);
     }
 
     private void onClickCallback() {

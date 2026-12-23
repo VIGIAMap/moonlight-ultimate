@@ -7,6 +7,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.hardware.input.InputManager;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -20,11 +22,14 @@ import java.util.List;
 import java.util.Locale;
 
 /** Practical network and game-controller checks for Moonlight Ultimate. */
-public class UltimateToolsActivity extends Activity {
+public class UltimateToolsActivity extends Activity implements InputManager.InputDeviceListener {
     private LinearLayout content;
     private TextView networkResult;
     private TextView controllerResult;
     private TextView inputResult;
+    private InputManager inputManager;
+
+    private final InputManager.InputDeviceListener inputDeviceListener = this;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +42,9 @@ public class UltimateToolsActivity extends Activity {
         int horizontal = dp(20);
         content.setPadding(horizontal, dp(16), horizontal, dp(28));
         scroll.addView(content);
+        scroll.setFocusableInTouchMode(true);
         setContentView(scroll);
+        scroll.requestFocus();
 
         addHeading(getString(R.string.ultimate_network_check_title));
         addBody(getString(R.string.ultimate_network_check_description));
@@ -56,7 +63,35 @@ public class UltimateToolsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (inputManager != null) {
+            inputManager.registerInputDeviceListener(inputDeviceListener, new Handler());
+        }
         refreshNetworkStatus();
+        refreshControllers();
+    }
+
+    @Override
+    protected void onPause() {
+        if (inputManager != null) {
+            inputManager.unregisterInputDeviceListener(inputDeviceListener);
+            inputManager = null;
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onInputDeviceAdded(int deviceId) {
+        refreshControllers();
+    }
+
+    @Override
+    public void onInputDeviceRemoved(int deviceId) {
+        refreshControllers();
+    }
+
+    @Override
+    public void onInputDeviceChanged(int deviceId) {
         refreshControllers();
     }
 

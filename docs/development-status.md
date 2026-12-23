@@ -121,6 +121,16 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v14** (`12.2-ultimate.14`): correção visual após feedback do screenshot —
+  ABXY mostram as cores mesmo em repouso e o D-pad passa a cruz compacta com
+  setas; input/hitboxes mantidos.
+- **v13** (`12.2-ultimate.13`): refresh visual do gamepad virtual aprovado
+  no mockup — navy translúcido, contornos ciano, feedback ativo e ABXY coloridos;
+  mantém hitboxes, lógica de input, editor e opacidade. Requer teste visual em jogo.
+- **v12** (`12.2-ultimate.12`): follow-up às settings — preset Máxima usa
+  uma combinação real de resolução/FPS, H.264 limpa HDR incompatível e o teste
+  de comandos atualiza a lista em ligações/desligações enquanto está aberto;
+  testes unitários puros para seleção de modos.
 - **v11** (`12.2-ultimate.11`): ferramentas práticas nas Settings — estado
   da rede reportado pelo Android e teste local de comandos (botões/sticks);
   sem declarar latência/alcance ao PC que não foi medido.

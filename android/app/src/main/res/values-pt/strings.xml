@@ -292,4 +292,5 @@ Internet disponível: %2$s
     <string name="ultimate_controller_unknown">Comando</string>
     <string name="ultimate_preflight_link_title">Teste de ligação e comando</string>
     <string name="ultimate_preflight_link_summary">Verifica a rede no Android e testa um comando ligado.</string>
+    <string name="summary_hdr_disabled_h264">O HDR não está disponível enquanto o H.264 estiver forçado. Escolhe Automático, HEVC ou AV1 para ativar o HDR.</string>
 </resources>
