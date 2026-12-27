@@ -70,7 +70,11 @@ jobs:
           ULTIMATE_KEY_PASSWORD: ${{ secrets.ULTIMATE_KEY_PASSWORD }}
         run: |
           if [ -n "$ULTIMATE_KEYSTORE_B64" ]; then
-            echo "$ULTIMATE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore"
+            CLEAN_B64=$(printf '%s' "$ULTIMATE_KEYSTORE_B64" | tr -d '[:space:]')
+            if ! printf '%s' "$CLEAN_B64" | base64 -d > "$RUNNER_TEMP/ultimate.keystore" || [ ! -s "$RUNNER_TEMP/ultimate.keystore" ]; then
+              echo "::error::Failed to decode ULTIMATE_KEYSTORE_BASE64. Re-encode the keystore as single-line base64 (e.g. 'base64 -w 0 ultimate.keystore') and update the repository secret."
+              exit 1
+            fi
             ./gradlew :app:testNonRootDebugUnitTest :app:assembleNonRootDebug \
               -PULTIMATE_KEYSTORE="$RUNNER_TEMP/ultimate.keystore" \
               -PULTIMATE_STORE_PASSWORD="$ULTIMATE_STORE_PASSWORD" \
