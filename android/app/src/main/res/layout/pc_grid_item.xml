@@ -32,12 +32,36 @@
             android:indeterminate="true">
         </ProgressBar>
     </RelativeLayout>
+    <TextView
+        android:id="@+id/grid_wol_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:layout_marginLeft="8dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/ultimate_pill_outline"
+        android:clickable="true"
+        android:focusable="false"
+        android:paddingLeft="10dp"
+        android:paddingRight="10dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="@string/ultimate_wake_pc"
+        android:textColor="@color/ultimate_accent"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
     <LinearLayout
         android:id="@+id/grid_text_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerVertical="true"
         android:layout_toRightOf="@id/grid_image_layout"
+        android:layout_toEndOf="@id/grid_image_layout"
+        android:layout_toLeftOf="@id/grid_wol_button"
+        android:layout_toStartOf="@id/grid_wol_button"
         android:layout_marginLeft="12dp"
         android:layout_marginStart="12dp"
         android:orientation="vertical">

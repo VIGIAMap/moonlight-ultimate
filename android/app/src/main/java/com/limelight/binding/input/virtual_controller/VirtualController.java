@@ -4,18 +4,27 @@
 
 package com.limelight.binding.input.virtual_controller;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.PreferenceManager;
 import android.util.DisplayMetrics;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.binding.input.ControllerHandler;
+import com.limelight.nvstream.input.KeyboardPacket;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +40,14 @@ public class VirtualController {
         public short leftStickY = 0x0000;
     }
 
+    public interface QuickMenuHost {
+        void onToggleKeyboard();
+        boolean isPerfOverlayVisible();
+        void onTogglePerfOverlay();
+        void onSendKeyShortcut(int androidKeyCode, byte modifiers);
+        void onDisconnectStream();
+    }
+
     public enum ControllerMode {
         Active,
         MoveButtons,
@@ -38,10 +55,13 @@ public class VirtualController {
     }
 
     private static final boolean _PRINT_DEBUG_INFORMATION = false;
+    private static final float CONFIG_BUTTON_IDLE_ALPHA = 0.45f;
 
     private final ControllerHandler controllerHandler;
     private final Context context;
     private final Handler handler;
+    private QuickMenuHost quickMenuHost;
+    private boolean controlsVisible = true;
 
     private final Runnable delayedRetransmitRunnable = new Runnable() {
         @Override
@@ -66,36 +86,188 @@ public class VirtualController {
         this.handler = new Handler(Looper.getMainLooper());
 
         buttonConfigure = new Button(context);
-        buttonConfigure.setAlpha(0.25f);
+        buttonConfigure.setAlpha(CONFIG_BUTTON_IDLE_ALPHA);
         buttonConfigure.setFocusable(false);
         buttonConfigure.setBackgroundResource(R.drawable.ic_settings);
         buttonConfigure.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String message;
-
-                if (currentMode == ControllerMode.Active){
-                    currentMode = ControllerMode.MoveButtons;
-                    message = "Entering configuration mode (Move buttons)";
-                } else if (currentMode == ControllerMode.MoveButtons) {
-                    currentMode = ControllerMode.ResizeButtons;
-                    message = "Entering configuration mode (Resize buttons)";
-                } else {
+                if (currentMode == ControllerMode.MoveButtons || currentMode == ControllerMode.ResizeButtons) {
                     currentMode = ControllerMode.Active;
+                    buttonConfigure.setAlpha(CONFIG_BUTTON_IDLE_ALPHA);
                     VirtualControllerConfigurationLoader.saveProfile(VirtualController.this, context);
-                    message = "Exiting configuration mode";
+                    Toast.makeText(context, R.string.ultimate_osc_saved, Toast.LENGTH_SHORT).show();
+                    buttonConfigure.invalidate();
+                    for (VirtualControllerElement element : elements) {
+                        element.invalidate();
+                    }
+                    return;
                 }
 
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
-
-                buttonConfigure.invalidate();
-
-                for (VirtualControllerElement element : elements) {
-                    element.invalidate();
-                }
+                showQuickMenu();
             }
         });
 
+    }
+
+    public void setQuickMenuHost(QuickMenuHost host) {
+        this.quickMenuHost = host;
+    }
+
+    public boolean areControlsVisible() {
+        return controlsVisible;
+    }
+
+    public void setControlsVisible(boolean visible) {
+        this.controlsVisible = visible;
+        int visibility = visible ? View.VISIBLE : View.INVISIBLE;
+        for (VirtualControllerElement element : elements) {
+            element.setVisibility(visibility);
+        }
+        // Keep buttonConfigure visible so the user can always reopen the Quick Menu
+        buttonConfigure.setVisibility(View.VISIBLE);
+    }
+
+    private void showQuickMenu() {
+        final boolean perfVisible = quickMenuHost != null && quickMenuHost.isPerfOverlayVisible();
+        String[] items = new String[] {
+                context.getString(controlsVisible ? R.string.ultimate_hud_hide_controls : R.string.ultimate_hud_show_controls),
+                context.getString(R.string.ultimate_hud_toggle_keyboard),
+                context.getString(R.string.ultimate_hud_key_esc),
+                context.getString(R.string.ultimate_hud_key_alt_tab),
+                context.getString(R.string.ultimate_hud_key_win),
+                context.getString(perfVisible ? R.string.ultimate_hud_hide_perf : R.string.ultimate_hud_show_perf),
+                context.getString(R.string.ultimate_hud_move_buttons),
+                context.getString(R.string.ultimate_hud_resize_buttons),
+                context.getString(R.string.ultimate_hud_opacity),
+                context.getString(R.string.ultimate_hud_reset_layout),
+                context.getString(R.string.ultimate_hud_disconnect)
+        };
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.ultimate_hud_title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        switch (which) {
+                            case 0:
+                                setControlsVisible(!controlsVisible);
+                                break;
+                            case 1:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onToggleKeyboard();
+                                }
+                                break;
+                            case 2:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onSendKeyShortcut(KeyEvent.KEYCODE_ESCAPE, (byte) 0);
+                                }
+                                break;
+                            case 3:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onSendKeyShortcut(KeyEvent.KEYCODE_TAB, KeyboardPacket.MODIFIER_ALT);
+                                }
+                                break;
+                            case 4:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onSendKeyShortcut(KeyEvent.KEYCODE_META_LEFT, (byte) 0);
+                                }
+                                break;
+                            case 5:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onTogglePerfOverlay();
+                                }
+                                break;
+                            case 6:
+                                currentMode = ControllerMode.MoveButtons;
+                                setControlsVisible(true);
+                                buttonConfigure.setAlpha(1.0f);
+                                Toast.makeText(context, R.string.ultimate_osc_mode_move, Toast.LENGTH_SHORT).show();
+                                for (VirtualControllerElement element : elements) {
+                                    element.invalidate();
+                                }
+                                break;
+                            case 7:
+                                currentMode = ControllerMode.ResizeButtons;
+                                setControlsVisible(true);
+                                buttonConfigure.setAlpha(1.0f);
+                                Toast.makeText(context, R.string.ultimate_osc_mode_resize, Toast.LENGTH_SHORT).show();
+                                for (VirtualControllerElement element : elements) {
+                                    element.invalidate();
+                                }
+                                break;
+                            case 8:
+                                showOpacityDialog();
+                                break;
+                            case 9:
+                                SharedPreferences oscPrefs = context.getSharedPreferences(
+                                        VirtualControllerConfigurationLoader.OSC_PREFERENCE, Context.MODE_PRIVATE);
+                                oscPrefs.edit().clear().apply();
+                                refreshLayout();
+                                setControlsVisible(true);
+                                Toast.makeText(context, R.string.ultimate_osc_reset_done, Toast.LENGTH_SHORT).show();
+                                break;
+                            case 10:
+                                if (quickMenuHost != null) {
+                                    quickMenuHost.onDisconnectStream();
+                                }
+                                break;
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showOpacityDialog() {
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        int currentOpacity = prefs.getInt("seekbar_osc_opacity", 90);
+        final int minOpacity = 10;
+
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * context.getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad / 2, pad, pad / 2);
+
+        final TextView label = new TextView(context);
+        label.setText(currentOpacity + "%");
+        label.setTextSize(20);
+        container.addView(label);
+
+        final SeekBar seekBar = new SeekBar(context);
+        seekBar.setMax(100 - minOpacity);
+        seekBar.setProgress(Math.max(0, Math.min(100 - minOpacity, currentOpacity - minOpacity)));
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                int opacity = progress + minOpacity;
+                label.setText(opacity + "%");
+                setOpacity(opacity);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+            }
+        });
+        container.addView(seekBar);
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.ultimate_hud_opacity)
+                .setView(container)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int opacity = seekBar.getProgress() + minOpacity;
+                        prefs.edit().putInt("seekbar_osc_opacity", opacity).apply();
+                        setOpacity(opacity);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     Handler getHandler() {
@@ -111,8 +283,9 @@ public class VirtualController {
     }
 
     public void show() {
+        int elementVisibility = controlsVisible ? View.VISIBLE : View.INVISIBLE;
         for (VirtualControllerElement element : elements) {
-            element.setVisibility(View.VISIBLE);
+            element.setVisibility(elementVisibility);
         }
 
         buttonConfigure.setVisibility(View.VISIBLE);

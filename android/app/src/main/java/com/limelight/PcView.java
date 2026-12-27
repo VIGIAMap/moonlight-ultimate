@@ -4,6 +4,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.limelight.binding.PlatformBinding;
@@ -34,7 +35,9 @@ import com.limelight.utils.UiHelper;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.app.Service;
+import android.content.DialogInterface;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
@@ -74,6 +77,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private AppGridAdapter homeGamesAdapter;
     private ComputerDetails homeGamesComputer;
     private String homeGamesLoadedUuid;
+    private String selectedHomePcUuid;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
@@ -147,6 +151,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Set the correct layout for the PC grid
         pcGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));
+        pcGridAdapter.setWakeOnLanListener(new PcGridAdapter.WakeOnLanListener() {
+            @Override
+            public void onWakeOnLan(ComputerDetails computer) {
+                doWakeOnLan(computer);
+            }
+        });
 
         // Setup the list view
         ImageButton settingsButton = findViewById(R.id.settingsButton);
@@ -433,25 +443,29 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private void refreshHomeGamesSection(final boolean force) {
         GridView gamesGrid = findViewById(R.id.ultimateGamesGrid);
         if (gamesGrid == null) {
-            return; // landscape layout has no combined games section
+            return;
         }
-        ComputerDetails firstPaired = null;
-        ComputerDetails target = null;
+        final List<ComputerDetails> pairedPcs = new ArrayList<>();
+        ComputerDetails firstOnlinePaired = null;
+        ComputerDetails selectedMatch = null;
         for (int i = 0; i < pcGridAdapter.getCount(); i++) {
             ComputerDetails details = ((ComputerObject) pcGridAdapter.getItem(i)).details;
             if (details.pairState == PairState.PAIRED) {
-                if (firstPaired == null) {
-                    firstPaired = details;
+                pairedPcs.add(details);
+                if (selectedHomePcUuid != null && selectedHomePcUuid.equals(details.uuid)) {
+                    selectedMatch = details;
                 }
-                if (details.state == ComputerDetails.State.ONLINE) {
-                    target = details;
-                    break;
+                if (firstOnlinePaired == null && details.state == ComputerDetails.State.ONLINE) {
+                    firstOnlinePaired = details;
                 }
             }
         }
-        if (target == null) {
-            target = firstPaired;
-        }
+        ComputerDetails target = selectedMatch != null
+                ? selectedMatch
+                : (firstOnlinePaired != null ? firstOnlinePaired : (pairedPcs.isEmpty() ? null : pairedPcs.get(0)));
+
+        updateHomePcSelector(pairedPcs, target);
+
         if (target == null) {
             homeGamesLoadedUuid = null;
             showHomeGamesEmpty(getString(R.string.ultimate_games_empty_no_pc));
@@ -513,6 +527,50 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 }
             }
         }).start();
+    }
+
+    private void updateHomePcSelector(final List<ComputerDetails> pairedPcs, final ComputerDetails selected) {
+        TextView selector = findViewById(R.id.ultimateHomePcSelector);
+        if (selector == null) {
+            return;
+        }
+        if (selected == null || pairedPcs.isEmpty()) {
+            selector.setVisibility(View.GONE);
+            selector.setOnClickListener(null);
+            return;
+        }
+        selector.setVisibility(View.VISIBLE);
+        if (pairedPcs.size() > 1) {
+            selector.setText(selected.name + " \u25BE");
+            selector.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    CharSequence[] names = new CharSequence[pairedPcs.size()];
+                    for (int i = 0; i < pairedPcs.size(); i++) {
+                        names[i] = pairedPcs.get(i).name;
+                    }
+                    new AlertDialog.Builder(PcView.this)
+                            .setTitle(R.string.ultimate_select_home_pc)
+                            .setItems(names, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    selectedHomePcUuid = pairedPcs.get(which).uuid;
+                                    refreshHomeGamesSection(true);
+                                }
+                            })
+                            .show();
+                }
+            });
+        }
+        else {
+            selector.setText(selected.name);
+            selector.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    doAppList(selected, false, false);
+                }
+            });
+        }
     }
 
     private void showHomeGamesEmpty(String message) {

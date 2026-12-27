@@ -16,9 +16,18 @@ import java.util.Collections;
 import java.util.Comparator;
 
 public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
+    public interface WakeOnLanListener {
+        void onWakeOnLan(ComputerDetails computer);
+    }
+
+    private WakeOnLanListener wakeOnLanListener;
 
     public PcGridAdapter(Context context, PreferenceConfiguration prefs) {
         super(context, getLayoutIdForPreferences(prefs));
+    }
+
+    public void setWakeOnLanListener(WakeOnLanListener listener) {
+        this.wakeOnLanListener = listener;
     }
 
     private static int getLayoutIdForPreferences(PreferenceConfiguration prefs) {
@@ -119,6 +128,27 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         }
         else {
             overlayView.setVisibility(View.GONE);
+        }
+
+        TextView wolButton = parentView.findViewById(R.id.grid_wol_button);
+        if (wolButton != null) {
+            if (obj.details.state == ComputerDetails.State.OFFLINE
+                    && obj.details.macAddress != null
+                    && !obj.details.macAddress.isEmpty()
+                    && wakeOnLanListener != null) {
+                final ComputerDetails target = obj.details;
+                wolButton.setVisibility(View.VISIBLE);
+                wolButton.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        wakeOnLanListener.onWakeOnLan(target);
+                    }
+                });
+            }
+            else {
+                wolButton.setVisibility(View.GONE);
+                wolButton.setOnClickListener(null);
+            }
         }
     }
 }

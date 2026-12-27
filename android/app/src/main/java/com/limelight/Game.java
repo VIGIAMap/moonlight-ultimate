@@ -56,10 +56,13 @@ import android.graphics.Rect;
 import android.hardware.input.InputManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import android.util.Rational;
 import android.view.Display;
@@ -113,6 +116,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
     private VirtualController virtualController;
+    private InputManager.InputDeviceListener oscAutoHideDeviceListener;
+    private boolean perfOverlayRuntimeVisible;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -370,7 +375,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
 
         // Check if the user has enabled performance stats overlay
-        if (prefConfig.enablePerfOverlay) {
+        perfOverlayRuntimeVisible = prefConfig.enablePerfOverlay;
+        if (perfOverlayRuntimeVisible) {
             performanceOverlayView.setVisibility(View.VISIBLE);
         }
 
@@ -463,12 +469,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
+        int effectiveBitrate = resolveEffectiveBitrate(prefConfig);
         StreamConfiguration config = new StreamConfiguration.Builder()
                 .setResolution(prefConfig.width, prefConfig.height)
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
-                .setBitrate(prefConfig.bitrate)
+                .setBitrate(effectiveBitrate)
                 .setEnableSops(prefConfig.enableSops)
                 .enableLocalAudioPlayback(prefConfig.playHostAudio)
                 .setMaxPacketSize(1392)
@@ -510,7 +517,54 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             virtualController = new VirtualController(controllerHandler,
                     (FrameLayout)streamView.getParent(),
                     this);
+            virtualController.setQuickMenuHost(new VirtualController.QuickMenuHost() {
+                @Override
+                public void onToggleKeyboard() {
+                    toggleKeyboard();
+                }
+
+                @Override
+                public boolean isPerfOverlayVisible() {
+                    return perfOverlayRuntimeVisible;
+                }
+
+                @Override
+                public void onTogglePerfOverlay() {
+                    perfOverlayRuntimeVisible = !perfOverlayRuntimeVisible;
+                    performanceOverlayView.setVisibility(perfOverlayRuntimeVisible ? View.VISIBLE : View.GONE);
+                }
+
+                @Override
+                public void onSendKeyShortcut(int androidKeyCode, byte modifiers) {
+                    sendKeyShortcut(androidKeyCode, modifiers);
+                }
+
+                @Override
+                public void onDisconnectStream() {
+                    finish();
+                }
+            });
             virtualController.refreshLayout();
+            if (prefConfig.autoHideOsc) {
+                virtualController.setControlsVisible(!hasPhysicalGamepad());
+                oscAutoHideDeviceListener = new InputManager.InputDeviceListener() {
+                    @Override
+                    public void onInputDeviceAdded(int deviceId) {
+                        updateOscAutoHideVisibility();
+                    }
+
+                    @Override
+                    public void onInputDeviceRemoved(int deviceId) {
+                        updateOscAutoHideVisibility();
+                    }
+
+                    @Override
+                    public void onInputDeviceChanged(int deviceId) {
+                        updateOscAutoHideVisibility();
+                    }
+                };
+                inputManager.registerInputDeviceListener(oscAutoHideDeviceListener, null);
+            }
             virtualController.show();
         }
 
@@ -718,7 +772,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 virtualController.show();
             }
 
-            if (prefConfig.enablePerfOverlay) {
+            if (perfOverlayRuntimeVisible) {
                 performanceOverlayView.setVisibility(View.VISIBLE);
             }
 
@@ -1067,6 +1121,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (keyboardTranslator != null) {
             InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
             inputManager.unregisterInputDeviceListener(keyboardTranslator);
+        }
+        if (oscAutoHideDeviceListener != null) {
+            InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+            if (inputManager != null) {
+                inputManager.unregisterInputDeviceListener(oscAutoHideDeviceListener);
+            }
+            oscAutoHideDeviceListener = null;
         }
 
         if (lowLatencyWifiLock != null) {
@@ -1528,6 +1589,79 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         else {
             return null;
         }
+    }
+
+    private int resolveEffectiveBitrate(PreferenceConfiguration config) {
+        if (!config.mobileDataSaver || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return config.bitrate;
+        }
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) {
+            return config.bitrate;
+        }
+        Network activeNetwork = cm.getActiveNetwork();
+        NetworkCapabilities caps = activeNetwork == null ? null : cm.getNetworkCapabilities(activeNetwork);
+        if (caps == null) {
+            return config.bitrate;
+        }
+        boolean isCellularOnly = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+        if (isCellularOnly && config.bitrate > 8000) {
+            if (!config.disableWarnings) {
+                Toast.makeText(this, R.string.ultimate_mobile_data_capped, Toast.LENGTH_SHORT).show();
+            }
+            return 8000;
+        }
+        return config.bitrate;
+    }
+
+    private boolean hasPhysicalGamepad() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual()) {
+                continue;
+            }
+            int sources = device.getSources();
+            if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                    || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateOscAutoHideVisibility() {
+        if (virtualController == null || !prefConfig.autoHideOsc) {
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (virtualController != null) {
+                    virtualController.setControlsVisible(!hasPhysicalGamepad());
+                }
+            }
+        });
+    }
+
+    private void sendKeyShortcut(int androidKeyCode, final byte modifiers) {
+        if (conn == null || keyboardTranslator == null) {
+            return;
+        }
+        final short keyMap = keyboardTranslator.translate(androidKeyCode, -1);
+        if (keyMap == 0) {
+            return;
+        }
+        conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_DOWN, modifiers, (byte) 0);
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (conn != null) {
+                    conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+                }
+            }
+        }, 60);
     }
 
     @Override

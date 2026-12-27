@@ -2,24 +2,32 @@ package com.limelight;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.Vibrator;
 import android.hardware.input.InputManager;
+import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.limelight.computers.ComputerDatabaseManager;
+import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.utils.UiHelper;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +36,7 @@ import java.util.Locale;
 public class UltimateToolsActivity extends Activity implements InputManager.InputDeviceListener {
     private LinearLayout content;
     private TextView networkResult;
+    private TextView pcCheckResult;
     private TextView controllerResult;
     private TextView inputResult;
     private InputManager inputManager;
@@ -39,26 +48,69 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         super.onCreate(savedInstanceState);
         setTitle(R.string.ultimate_tools_title);
 
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+
+        LinearLayout headerWrapper = new LinearLayout(this);
+        headerWrapper.setOrientation(LinearLayout.VERTICAL);
+        headerWrapper.setBackgroundColor(getResources().getColor(R.color.ultimate_surface));
+        UiHelper.applyStatusBarPadding(headerWrapper);
+
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(dp(8), 0, dp(16), 0);
+
+        ImageButton backButton = new ImageButton(this);
+        backButton.setImageResource(android.R.drawable.ic_menu_revert);
+        backButton.setColorFilter(getResources().getColor(R.color.ultimate_accent));
+        backButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        backButton.setContentDescription(getString(R.string.ultimate_nav_home));
+        backButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        headerRow.addView(backButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        TextView headerTitle = new TextView(this);
+        headerTitle.setText(R.string.ultimate_tools_title);
+        headerTitle.setTextColor(android.graphics.Color.WHITE);
+        headerTitle.setTextSize(16);
+        headerTitle.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleParams.leftMargin = dp(8);
+        headerRow.addView(headerTitle, titleParams);
+
+        headerWrapper.addView(headerRow, new LinearLayout.LayoutParams(-1, dp(56)));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF1C3443);
+        headerWrapper.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        root.addView(headerWrapper, new LinearLayout.LayoutParams(-1, -2));
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
-        UiHelper.applyStatusBarPadding(scroll);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int horizontal = dp(20);
-        content.setPadding(horizontal, dp(16), horizontal, dp(28));
+        content.setPadding(horizontal, dp(12), horizontal, dp(28));
         scroll.addView(content);
         scroll.setFocusableInTouchMode(true);
-        setContentView(scroll);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(root);
         UiHelper.notifyNewRootView(this);
         scroll.requestFocus();
-
-        addHeading(getString(R.string.ultimate_tools_title));
 
         addHeading(getString(R.string.ultimate_network_check_title));
         addBody(getString(R.string.ultimate_network_check_description));
         networkResult = addBody("");
         addAction(getString(R.string.ultimate_network_refresh), new Runnable() {
             @Override public void run() { refreshNetworkStatus(); }
+        });
+
+        addHeading(getString(R.string.ultimate_pc_check_title));
+        addBody(getString(R.string.ultimate_pc_check_description));
+        pcCheckResult = addBody(getString(R.string.ultimate_pc_check_idle));
+        addAction(getString(R.string.ultimate_pc_check_run), new Runnable() {
+            @Override public void run() { runPcReachabilityTest(); }
         });
 
         addHeading(getString(R.string.ultimate_controller_check_title));
@@ -77,6 +129,69 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
             }
         });
         refreshControllers();
+    }
+
+    private void runPcReachabilityTest() {
+        pcCheckResult.setText(R.string.ultimate_pc_check_running);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<ComputerDetails> pcs = new ArrayList<>();
+                ComputerDatabaseManager db = null;
+                try {
+                    db = new ComputerDatabaseManager(UltimateToolsActivity.this);
+                    pcs.addAll(db.getAllComputers());
+                } catch (Exception ignored) {
+                } finally {
+                    if (db != null) {
+                        db.close();
+                    }
+                }
+
+                if (pcs.isEmpty()) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            pcCheckResult.setText(R.string.ultimate_pc_check_none);
+                        }
+                    });
+                    return;
+                }
+
+                final StringBuilder sb = new StringBuilder();
+                for (ComputerDetails pc : pcs) {
+                    ComputerDetails.AddressTuple target = pc.localAddress != null ? pc.localAddress
+                            : (pc.manualAddress != null ? pc.manualAddress
+                            : (pc.remoteAddress != null ? pc.remoteAddress : pc.ipv6Address));
+                    if (sb.length() > 0) {
+                        sb.append('\n');
+                    }
+                    if (target == null || target.address == null || target.address.trim().isEmpty()) {
+                        sb.append("• ").append(pc.name).append(": ")
+                                .append(getString(R.string.ultimate_pc_check_no_address));
+                        continue;
+                    }
+                    int port = target.port > 0 ? target.port : 47989;
+                    long start = SystemClock.elapsedRealtime();
+                    try (Socket socket = new Socket()) {
+                        socket.connect(new InetSocketAddress(target.address, port), 1500);
+                        long elapsed = SystemClock.elapsedRealtime() - start;
+                        sb.append("• ").append(pc.name).append(" (").append(target.address)
+                                .append(':').append(port).append("): ")
+                                .append(getString(R.string.ultimate_pc_check_ok, elapsed));
+                    } catch (Exception e) {
+                        sb.append("• ").append(pc.name).append(" (").append(target.address)
+                                .append(':').append(port).append("): ")
+                                .append(getString(R.string.ultimate_pc_check_fail));
+                    }
+                }
+                final String report = sb.toString();
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        pcCheckResult.setText(report);
+                    }
+                });
+            }
+        }).start();
     }
 
     @Override

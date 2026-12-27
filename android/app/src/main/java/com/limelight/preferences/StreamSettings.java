@@ -9,8 +9,14 @@ import android.media.MediaCodecInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Vibrator;
+import android.widget.ListView;
+import android.widget.Toast;
 import android.preference.CheckBoxPreference;
 import android.preference.ListPreference;
 import android.preference.Preference;
@@ -27,12 +33,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 
+import com.limelight.BuildConfig;
 import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.UiHelper;
+import com.limelight.utils.UltimateUpdateChecker;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -526,6 +535,21 @@ public class StreamSettings extends Activity {
         }
 
         @Override
+        public void onActivityCreated(Bundle savedInstanceState) {
+            super.onActivityCreated(savedInstanceState);
+            View root = getView();
+            if (root != null) {
+                root.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+                ListView listView = root.findViewById(android.R.id.list);
+                if (listView != null) {
+                    listView.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+                    listView.setDivider(new ColorDrawable(0xFF1C3443));
+                    listView.setDividerHeight((int) (getResources().getDisplayMetrics().density));
+                }
+            }
+        }
+
+        @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
 
@@ -541,6 +565,86 @@ public class StreamSettings extends Activity {
                         return true;
                     }
                 });
+            }
+
+            Preference updatePreference = findPreference("ultimate_check_updates");
+            if (updatePreference != null) {
+                updatePreference.setSummary(getString(R.string.ultimate_check_updates_summary, BuildConfig.VERSION_NAME));
+                updatePreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        final Activity activity = getActivity();
+                        if (activity == null) {
+                            return true;
+                        }
+                        Toast.makeText(activity, R.string.ultimate_update_checking, Toast.LENGTH_SHORT).show();
+                        UltimateUpdateChecker.checkLatestAndroidRelease(BuildConfig.VERSION_NAME,
+                                new UltimateUpdateChecker.Callback() {
+                                    @Override
+                                    public void onResult(final UltimateUpdateChecker.UpdateInfo info) {
+                                        activity.runOnUiThread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (activity.isFinishing()) {
+                                                    return;
+                                                }
+                                                if (info.updateAvailable) {
+                                                    new AlertDialog.Builder(activity)
+                                                            .setTitle(R.string.ultimate_update_available_title)
+                                                            .setMessage(getString(R.string.ultimate_update_available_message, info.tagName))
+                                                            .setPositiveButton(R.string.ultimate_update_download, new DialogInterface.OnClickListener() {
+                                                                @Override
+                                                                public void onClick(DialogInterface dialog, int which) {
+                                                                    try {
+                                                                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)));
+                                                                    } catch (Exception ignored) {
+                                                                    }
+                                                                }
+                                                            })
+                                                            .setNegativeButton(android.R.string.cancel, null)
+                                                            .show();
+                                                } else {
+                                                    Toast.makeText(activity, R.string.ultimate_update_up_to_date, Toast.LENGTH_SHORT).show();
+                                                }
+                                            }
+                                        });
+                                    }
+
+                                    @Override
+                                    public void onError(final String message) {
+                                        activity.runOnUiThread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (!activity.isFinishing()) {
+                                                    Toast.makeText(activity,
+                                                            getString(R.string.ultimate_update_error, message),
+                                                            Toast.LENGTH_SHORT).show();
+                                                }
+                                            }
+                                        });
+                                    }
+                                });
+                        return true;
+                    }
+                });
+            }
+
+            Preference helpPreference = findPreference("ultimate_open_help");
+            if (helpPreference != null) {
+                if (getActivity().getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
+                    PreferenceCategory aboutCat = (PreferenceCategory) findPreference("category_about_settings");
+                    if (aboutCat != null) {
+                        aboutCat.removePreference(helpPreference);
+                    }
+                } else {
+                    helpPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                        @Override
+                        public boolean onPreferenceClick(Preference preference) {
+                            HelpLauncher.launchSetupGuide(getActivity());
+                            return true;
+                        }
+                    });
+                }
             }
 
             // hide on-screen controls category on non touch screen devices
