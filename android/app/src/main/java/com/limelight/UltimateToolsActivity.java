@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Vibrator;
 import android.hardware.input.InputManager;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -16,6 +17,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.limelight.utils.UiHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +40,8 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         setTitle(R.string.ultimate_tools_title);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+        UiHelper.applyStatusBarPadding(scroll);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int horizontal = dp(20);
@@ -44,7 +49,10 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         scroll.addView(content);
         scroll.setFocusableInTouchMode(true);
         setContentView(scroll);
+        UiHelper.notifyNewRootView(this);
         scroll.requestFocus();
+
+        addHeading(getString(R.string.ultimate_tools_title));
 
         addHeading(getString(R.string.ultimate_network_check_title));
         addBody(getString(R.string.ultimate_network_check_description));
@@ -57,6 +65,17 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         addBody(getString(R.string.ultimate_controller_check_description));
         controllerResult = addBody("");
         inputResult = addBody(getString(R.string.ultimate_controller_waiting));
+        addAction(getString(R.string.ultimate_controller_test_vibration), new Runnable() {
+            @Override public void run() {
+                Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (vibrator != null && vibrator.hasVibrator()) {
+                    vibrator.vibrate(180);
+                    inputResult.setText(R.string.ultimate_controller_vibration_ok);
+                } else {
+                    inputResult.setText(R.string.ultimate_controller_vibration_none);
+                }
+            }
+        });
         refreshControllers();
     }
 

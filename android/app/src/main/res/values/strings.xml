@@ -366,5 +366,8 @@ Internet available: %2$s
     <string name="ultimate_controller_unknown">Controller</string>
     <string name="ultimate_preflight_link_title">Connection &amp; controller test</string>
     <string name="ultimate_preflight_link_summary">Check Android network status and test a connected gamepad.</string>
+    <string name="ultimate_controller_test_vibration">Test vibration</string>
+    <string name="ultimate_controller_vibration_ok">Vibration triggered on device.</string>
+    <string name="ultimate_controller_vibration_none">No vibrator available on this device.</string>
     <string name="summary_hdr_disabled_h264">HDR is unavailable while H.264 is forced. Choose Auto, HEVC, or AV1 to enable HDR.</string>
 </resources>

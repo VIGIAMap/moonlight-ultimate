@@ -179,6 +179,19 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         // Moonlight Ultimate bottom navigation: Games opens the app list of
         // the first online paired PC (the mockup's games section); Settings
         // and Add PC duplicate the top-bar actions for thumb reach.
+        View navHomeButton = findViewById(R.id.ultimateNavHome);
+        if (navHomeButton != null) {
+            navHomeButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    View scroll = findViewById(R.id.ultimateHomeScroll);
+                    if (scroll instanceof android.widget.ScrollView) {
+                        ((android.widget.ScrollView) scroll).smoothScrollTo(0, 0);
+                    }
+                    refreshHomeGamesSection(true);
+                }
+            });
+        }
         View navGamesButton = findViewById(R.id.ultimateNavGames);
         if (navGamesButton != null) {
             navGamesButton.setOnClickListener(new OnClickListener() {
@@ -207,17 +220,37 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             });
         }
 
-        // Moonlight Ultimate combined home (portrait): GAMES section under the
-        // PCs, fed from the first paired PC's cached app list. Tiles and
-        // ALL GAMES open the full AppView for that PC.
+        // Moonlight Ultimate combined home (portrait & landscape): GAMES section under the
+        // PCs, fed from the first paired PC's cached or live app list. Tap launches the
+        // game directly when online; long-press or ALL GAMES opens the full AppView.
         final GridView homeGamesGrid = findViewById(R.id.ultimateGamesGrid);
         if (homeGamesGrid != null) {
             homeGamesGrid.setOnItemClickListener(new OnItemClickListener() {
                 @Override
                 public void onItemClick(AdapterView<?> parent, View view, int pos, long id) {
+                    if (homeGamesComputer == null) {
+                        return;
+                    }
+                    if (homeGamesAdapter != null
+                            && homeGamesComputer.state == ComputerDetails.State.ONLINE
+                            && managerBinder != null) {
+                        AppView.AppObject app = (AppView.AppObject) homeGamesAdapter.getItem(pos);
+                        if (app != null && app.app != null) {
+                            ServerHelper.doStart(PcView.this, app.app, homeGamesComputer, managerBinder);
+                            return;
+                        }
+                    }
+                    doAppList(homeGamesComputer, false, false);
+                }
+            });
+            homeGamesGrid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+                @Override
+                public boolean onItemLongClick(AdapterView<?> parent, View view, int pos, long id) {
                     if (homeGamesComputer != null) {
                         doAppList(homeGamesComputer, false, false);
+                        return true;
                     }
+                    return false;
                 }
             });
             View allGamesButton = findViewById(R.id.ultimateAllGamesButton);
@@ -443,6 +476,32 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                         }
                     });
                 } catch (Exception e) {
+                    // If no cache exists yet and the PC is online & paired, fetch live applist
+                    if (computer.state == ComputerDetails.State.ONLINE && managerBinder != null) {
+                        try {
+                            NvHTTP http = new NvHTTP(
+                                    ServerHelper.getCurrentAddressFromComputer(computer),
+                                    computer.httpsPort,
+                                    managerBinder.getUniqueId(),
+                                    computer.serverCert,
+                                    PlatformBinding.getCryptoProvider(PcView.this));
+                            String raw = http.getAppListRaw();
+                            if (raw != null && !raw.isEmpty()) {
+                                try (java.io.OutputStream out = CacheHelper.openCacheFileForOutput(getCacheDir(), "applist", computer.uuid)) {
+                                    CacheHelper.writeStringToOutputStream(out, raw);
+                                }
+                                final List<NvApp> applist = NvHTTP.getAppListByReader(new StringReader(raw));
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        showHomeGames(computer, applist);
+                                    }
+                                });
+                                return;
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
@@ -528,7 +587,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             container.setLayoutParams(lp);
         }
         int gcount = homeGamesAdapter != null ? homeGamesAdapter.getCount() : 0;
-        int grows = (gcount + 2) / 3;
+        int gcols = Math.max(1, gamesGrid.getNumColumns());
+        int grows = (gcount + gcols - 1) / gcols;
         ViewGroup.LayoutParams glp = gamesGrid.getLayoutParams();
         if (glp != null) {
             glp.height = gcount == 0 ? 0 : grows * dpToPx(158) + (grows - 1) * dpToPx(8);

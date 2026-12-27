@@ -2,47 +2,128 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingLeft="@dimen/activity_horizontal_margin"
-    android:paddingRight="@dimen/activity_horizontal_margin"
-    android:paddingTop="@dimen/activity_vertical_margin"
     tools:context=".PcView" >
 
-    <RelativeLayout
-        android:id="@+id/pcFragmentContainer"
-        android:layout_width="fill_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:layout_above="@id/ultimateBottomNav"
+    <ScrollView
+        android:id="@+id/ultimateHomeScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:layout_below="@id/ultimateHeaderText"
-        android:layout_toRightOf="@+id/settingsButton"
-        android:layout_toEndOf="@+id/settingsButton">
+        android:layout_above="@id/ultimateBottomNav"
+        android:fillViewport="true">
 
-        <RelativeLayout
-            android:id="@+id/no_pc_found_layout"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerVertical="true"
-            android:layout_centerHorizontal="true">
-            <ProgressBar
-                android:id="@+id/pcs_loading"
-                android:layout_width="75dp"
-                android:layout_height="75dp"
-                android:indeterminate="true"/>
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="16dp">
+
             <TextView
+                android:id="@+id/ultimateComputersLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_toRightOf="@+id/pcs_loading"
-                android:layout_toEndOf="@+id/pcs_loading"
-                android:layout_marginLeft="10dp"
-                android:layout_marginStart="10dp"
-                android:layout_centerVertical="true"
-                android:textAppearance="?android:attr/textAppearanceLarge"
-                android:gravity="center"
-                android:textColor="@color/ultimate_accent"
-                android:text="@string/searching_pc"/>
-        </RelativeLayout>
+                android:text="@string/ultimate_section_computers"
+                android:textColor="@color/ultimate_muted"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.15" />
 
-    </RelativeLayout>
+            <RelativeLayout
+                android:id="@+id/pcFragmentContainer"
+                android:layout_width="match_parent"
+                android:layout_height="106dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center">
+
+                <RelativeLayout
+                    android:id="@+id/no_pc_found_layout"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_centerVertical="true"
+                    android:layout_centerHorizontal="true">
+                    <ProgressBar
+                        android:id="@+id/pcs_loading"
+                        android:layout_width="75dp"
+                        android:layout_height="75dp"
+                        android:indeterminate="true"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_toRightOf="@+id/pcs_loading"
+                        android:layout_toEndOf="@+id/pcs_loading"
+                        android:layout_marginLeft="10dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_centerVertical="true"
+                        android:textAppearance="?android:attr/textAppearanceLarge"
+                        android:gravity="center"
+                        android:textColor="@color/ultimate_accent"
+                        android:text="@string/searching_pc"/>
+                </RelativeLayout>
+
+            </RelativeLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/ultimate_section_games"
+                    android:textColor="@android:color/white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/ultimateAllGamesButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/ultimate_pill_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:paddingTop="7dp"
+                    android:paddingBottom="7dp"
+                    android:text="@string/ultimate_all_games"
+                    android:textColor="@color/ultimate_muted"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
+            <GridView
+                android:id="@+id/ultimateGamesGrid"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="10dp"
+                android:numColumns="5"
+                android:horizontalSpacing="8dp"
+                android:verticalSpacing="8dp"
+                android:clipToPadding="false"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/ultimateGamesEmpty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/ultimate_games_empty_no_pc"
+                android:textColor="@color/ultimate_muted"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+    </ScrollView>
 
     <ImageButton
         android:id="@+id/settingsButton"
@@ -50,10 +131,10 @@
         android:layout_height="65dp"
         android:cropToPadding="false"
         android:scaleType="fitXY"
-        android:nextFocusForward="@id/helpButton"
         android:layout_alignParentStart="true"
         android:layout_alignParentLeft="true"
         android:layout_alignParentTop="true"
+        android:visibility="gone"
         android:src="@drawable/ic_settings"
         style="?android:attr/borderlessButtonStyle"/>
 
@@ -63,10 +144,9 @@
         android:layout_height="65dp"
         android:cropToPadding="false"
         android:scaleType="fitXY"
-        android:nextFocusForward="@id/manuallyAddPc"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentLeft="true"
-        android:layout_below="@id/settingsButton"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
         android:src="@drawable/ic_help"
         style="?android:attr/borderlessButtonStyle"/>
 
@@ -76,9 +156,10 @@
         android:layout_height="65dp"
         android:cropToPadding="false"
         android:scaleType="fitXY"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentLeft="true"
-        android:layout_below="@id/helpButton"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
+        android:visibility="gone"
         android:src="@drawable/ic_add"
         style="?android:attr/borderlessButtonStyle"/>
 
@@ -88,11 +169,11 @@
         android:layout_width="wrap_content"
         android:layout_height="65dp"
         android:layout_alignParentTop="true"
-        android:layout_toRightOf="@id/settingsButton"
-        android:layout_toEndOf="@id/settingsButton"
+        android:layout_alignParentLeft="true"
+        android:layout_alignParentStart="true"
         android:gravity="center_vertical"
-        android:paddingLeft="8dp"
-        android:paddingStart="8dp"
+        android:paddingLeft="16dp"
+        android:paddingStart="16dp"
         android:orientation="horizontal">
 
         <ImageView
