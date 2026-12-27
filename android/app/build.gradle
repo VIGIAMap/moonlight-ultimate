@@ -198,15 +198,15 @@ android {
                 signingConfig signingConfigs.ultimate
             }
             applicationIdSuffix ".debug"
-            resValue "string", "app_label", "Moonlight Ultimate (Debug)"
-            resValue "string", "app_label_root", "Moonlight Ultimate (Root Debug)"
+            resValue "string", "app_label", "Luar Play (Debug)"
+            resValue "string", "app_label_root", "Luar Play (Root Debug)"
         }
         release {
             // Moonlight Ultimate ships with its own applicationId
             // (com.vigiamap.moonlightultimate), so no ".unofficial" suffix
             // is needed here. See android/ULTIMATE.md.
-            resValue "string", "app_label", "Moonlight Ultimate"
-            resValue "string", "app_label_root", "Moonlight Ultimate (Root)"
+            resValue "string", "app_label", "Luar Play"
+            resValue "string", "app_label_root", "Luar Play (Root)"
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
