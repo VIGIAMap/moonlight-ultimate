@@ -32,6 +32,7 @@ import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
+import com.limelight.utils.UltimateUpdateHelper;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -371,6 +372,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
 
         initializeViews();
+
+        UltimateUpdateHelper.checkForUpdatesOnStartup(this);
     }
 
     private void startComputerUpdates() {
@@ -660,6 +663,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
+        UltimateUpdateHelper.resumePendingInstallIfAllowed(this);
 
         inForeground = true;
         startComputerUpdates();
