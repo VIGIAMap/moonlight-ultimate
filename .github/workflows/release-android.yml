@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.16'
+        default: 'android-12.2-ultimate.17'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -161,6 +161,20 @@ jobs:
               automatic mobile data saver (8 Mbps cap on cellular-only links).
             - Translations: added missing PT-BR strings and new EN/PT/PT-BR
               strings across all new controls.
+          New in ultimate.17 (PRs #18–#19):
+            - In-app GitHub updater (`UltimateUpdateChecker`,
+              `UltimateUpdateHelper`, `UpdateApkProvider`): checks for newer
+              `android-*` releases on startup (1x per session) and manually in
+              Settings, downloads `Luar-Play.apk` over validated HTTPS
+              (including redirect checks, 150 MB cap, ZIP/APK magic check and
+              streaming SHA-256 verification) with progress/cancel dialog, and
+              launches the system installer with `REQUEST_INSTALL_PACKAGES`
+              guidance and automatic resume.
+            - Settings insets & tabs (`StreamSettings`, `UltimateToolsActivity`):
+              applied bottom `WindowInsets` (`systemBars().bottom` / legacy
+              fallback) plus `clipToPadding=false` so items never sit behind the
+              Android navigation bar, and organized Settings into 5 pill tabs
+              (**Streaming**, **Audio**, **Controls**, **Advanced**, **About**).
 
           ### Install (sideload)
 
@@ -188,7 +202,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.16)"
+          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.17)"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
