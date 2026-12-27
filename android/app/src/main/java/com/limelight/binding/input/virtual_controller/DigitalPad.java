@@ -47,43 +47,56 @@ public class DigitalPad extends VirtualControllerElement {
         float armHeight = h * 0.36f;
         float radius = Math.min(w, h) * 0.07f;
         float stroke = Math.max(1, getDefaultStrokeWidth());
+        float pad = stroke * 1.6f;
         int opacity = Color.alpha(getDefaultColor());
+        boolean editing = virtualController.getControllerMode() != VirtualController.ControllerMode.Active;
 
         // Compact cross-shaped glass D-pad. Split into hit-independent visual
         // segments so the pressed direction is legible, while touch mapping
         // below remains unchanged.
-        drawSegment(canvas, new RectF(cx - armWidth / 2f, stroke, cx + armWidth / 2f,
+        drawSegment(canvas, new RectF(cx - armWidth / 2f, pad, cx + armWidth / 2f,
                 cy + armHeight * 0.18f),
-                (direction & DIGITAL_PAD_DIRECTION_UP) != 0, radius, stroke, opacity);
+                (direction & DIGITAL_PAD_DIRECTION_UP) != 0, radius, stroke, opacity, editing);
         drawSegment(canvas, new RectF(cx - armWidth / 2f, cy - armHeight * 0.18f,
-                cx + armWidth / 2f, h - stroke),
-                (direction & DIGITAL_PAD_DIRECTION_DOWN) != 0, radius, stroke, opacity);
-        drawSegment(canvas, new RectF(stroke, cy - armHeight / 2f,
+                cx + armWidth / 2f, h - pad),
+                (direction & DIGITAL_PAD_DIRECTION_DOWN) != 0, radius, stroke, opacity, editing);
+        drawSegment(canvas, new RectF(pad, cy - armHeight / 2f,
                 cx + armWidth * 0.18f, cy + armHeight / 2f),
-                (direction & DIGITAL_PAD_DIRECTION_LEFT) != 0, radius, stroke, opacity);
+                (direction & DIGITAL_PAD_DIRECTION_LEFT) != 0, radius, stroke, opacity, editing);
         drawSegment(canvas, new RectF(cx - armWidth * 0.18f, cy - armHeight / 2f,
-                w - stroke, cy + armHeight / 2f),
-                (direction & DIGITAL_PAD_DIRECTION_RIGHT) != 0, radius, stroke, opacity);
+                w - pad, cy + armHeight / 2f),
+                (direction & DIGITAL_PAD_DIRECTION_RIGHT) != 0, radius, stroke, opacity, editing);
 
         // Center hub completes the familiar cross silhouette.
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(Math.round(92f * opacity / 168f), 13, 23, 33));
+        paint.setColor(Color.argb(Math.round(98f * opacity / 168f), 13, 23, 33));
         canvas.drawCircle(cx, cy, Math.min(armWidth, armHeight) * 0.22f, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(stroke);
         paint.setColor(getDefaultColor());
         canvas.drawCircle(cx, cy, Math.min(armWidth, armHeight) * 0.22f, paint);
 
-        // Simple directional chevrons, consistent with the approved mockup.
-        float arrow = Math.min(w, h) * 0.045f;
-        drawChevron(canvas, cx, cy - h * 0.31f, 0, -1, arrow);
-        drawChevron(canvas, cx, cy + h * 0.31f, 0, 1, arrow);
-        drawChevron(canvas, cx - w * 0.31f, cy, -1, 0, arrow);
-        drawChevron(canvas, cx + w * 0.31f, cy, 1, 0, arrow);
+        // Simple directional chevrons, scaled with opacity slider.
+        float arrow = Math.min(w, h) * 0.05f;
+        drawChevron(canvas, cx, cy - h * 0.31f, 0, -1, arrow,
+                (direction & DIGITAL_PAD_DIRECTION_UP) != 0, opacity);
+        drawChevron(canvas, cx, cy + h * 0.31f, 0, 1, arrow,
+                (direction & DIGITAL_PAD_DIRECTION_DOWN) != 0, opacity);
+        drawChevron(canvas, cx - w * 0.31f, cy, -1, 0, arrow,
+                (direction & DIGITAL_PAD_DIRECTION_LEFT) != 0, opacity);
+        drawChevron(canvas, cx + w * 0.31f, cy, 1, 0, arrow,
+                (direction & DIGITAL_PAD_DIRECTION_RIGHT) != 0, opacity);
     }
 
     private void drawSegment(Canvas canvas, RectF bounds, boolean active, float radius,
-                             float stroke, int opacity) {
+                             float stroke, int opacity, boolean editing) {
+        if (!editing) {
+            // Soft outer neon halo without real-time blur overhead.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke * (active ? 2.8f : 1.9f));
+            paint.setColor(Color.argb(Math.round((active ? 82f : 32f) * opacity / 168f), 53, 214, 232));
+            canvas.drawRoundRect(bounds, radius, radius, paint);
+        }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(active
                 ? Color.argb(Math.round(126f * opacity / 168f), 53, 214, 232)
@@ -96,13 +109,16 @@ public class DigitalPad extends VirtualControllerElement {
     }
 
     private void drawChevron(Canvas canvas, float cx, float cy, int directionX,
-                             int directionY, float size) {
+                             int directionY, float size, boolean active, int opacity) {
         float half = size / 2f;
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1, getDefaultStrokeWidth() * 0.7f));
+        paint.setStrokeWidth(Math.max(1, getDefaultStrokeWidth() * 0.78f));
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setColor(Color.WHITE);
+        int alpha = Math.max(0, Math.min(255, Math.round((active ? 255f : 225f) * opacity / 168f)));
+        paint.setColor(active
+                ? Color.argb(alpha, 234, 242, 248)
+                : Color.argb(alpha, 226, 238, 248));
         if (directionY != 0) {
             float tipY = cy + directionY * half;
             float baseY = cy - directionY * half;

@@ -133,13 +133,23 @@ public class DigitalButton extends VirtualControllerElement {
         invalidate();
     }
 
+    private boolean isShoulderOrTrigger() {
+        return elementId == EID_LB || elementId == EID_RB ||
+                elementId == EID_LT || elementId == EID_RT;
+    }
+
+    private boolean isFaceButton() {
+        return elementId == EID_A || elementId == EID_B ||
+                elementId == EID_X || elementId == EID_Y;
+    }
+
     private int getButtonAccentColor() {
         switch (elementId) {
             case EID_A: return Color.rgb(75, 224, 137);   // A — green
-            case EID_B: return Color.rgb(255, 101, 119); // B — coral red
-            case EID_X: return Color.rgb(81, 170, 255);  // X — blue
-            case EID_Y: return Color.rgb(255, 207, 77); // Y — amber
-            default: return Color.rgb(53, 214, 232);    // Ultimate cyan
+            case EID_B: return Color.rgb(255, 101, 119);  // B — coral red
+            case EID_X: return Color.rgb(81, 170, 255);   // X — blue
+            case EID_Y: return Color.rgb(255, 207, 77);   // Y — amber
+            default: return Color.rgb(53, 214, 232);      // Ultimate cyan
         }
     }
 
@@ -147,27 +157,75 @@ public class DigitalButton extends VirtualControllerElement {
     protected void onElementDraw(Canvas canvas) {
         canvas.drawColor(Color.TRANSPARENT);
         paint.setAntiAlias(true);
-        paint.setTextSize(getPercent(getWidth(), 25));
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setStrokeWidth(Math.max(1, getDefaultStrokeWidth()));
 
-        rect.set(paint.getStrokeWidth(), paint.getStrokeWidth(),
-                getWidth() - paint.getStrokeWidth(), getHeight() - paint.getStrokeWidth());
-
-        int accent = getButtonAccentColor();
-        // Dark glass-like button face keeps the game visible beneath the control.
-        paint.setStyle(Paint.Style.FILL);
+        float stroke = Math.max(1, getDefaultStrokeWidth());
+        float glowPad = stroke * 1.1f;
         int opacity = Color.alpha(getDefaultColor());
-        paint.setColor(isPressed()
-                ? withAlpha(accent, Math.round(118f * opacity / 168f))
-                : withAlpha(accent, Math.round(52f * opacity / 168f)));
-        canvas.drawOval(rect, paint);
+        float opacityScale = opacity / 168f;
+        boolean editing = virtualController.getControllerMode() != VirtualController.ControllerMode.Active;
+        int accent = getButtonAccentColor();
+        int rimColor = editing
+                ? getDefaultColor()
+                : (isFaceButton()
+                    ? withAlpha(accent, Math.round((isPressed() ? 240f : 210f) * opacityScale))
+                    : (isPressed() ? pressedColor : getDefaultColor()));
 
-        // Cyan/accent ring; brighten and thicken on touch for an obvious response.
+        rect.set(stroke + glowPad, stroke + glowPad,
+                getWidth() - stroke - glowPad, getHeight() - stroke - glowPad);
+
+        boolean pill = isShoulderOrTrigger();
+        float corner = Math.min(rect.width(), rect.height()) * 0.42f;
+
+        // Soft outer neon halo (no blur/RenderEffect — fast single Canvas stroke).
+        if (!editing) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke * (isPressed() ? 3.2f : 2.2f));
+            paint.setColor(withAlpha(accent, Math.round((isPressed() ? 86f : 38f) * opacityScale)));
+            if (pill) {
+                canvas.drawRoundRect(rect, corner, corner, paint);
+            } else {
+                canvas.drawOval(rect, paint);
+            }
+        }
+
+        // Translucent dark navy glass base with subtle accent tint.
+        paint.setStyle(Paint.Style.FILL);
+        if (pill) {
+            paint.setColor(isPressed()
+                    ? withAlpha(accent, Math.round(115f * opacityScale))
+                    : Color.argb(clampAlpha(92f * opacityScale), 13, 23, 33));
+            canvas.drawRoundRect(rect, corner, corner, paint);
+        } else {
+            paint.setColor(isPressed()
+                    ? withAlpha(accent, Math.round(122f * opacityScale))
+                    : withAlpha(accent, Math.round(48f * opacityScale)));
+            canvas.drawOval(rect, paint);
+            // Dark navy inner veil keeps labels crisp over bright scenes.
+            paint.setColor(Color.argb(clampAlpha((isPressed() ? 42f : 78f) * opacityScale), 11, 18, 30));
+            canvas.drawOval(rect, paint);
+        }
+
+        // Bottom neon reflection line on shoulder/trigger pills.
+        if (pill && !editing) {
+            float inset = Math.min(rect.width(), rect.height()) * 0.28f;
+            float lineY = rect.bottom - stroke * 0.8f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(stroke * 0.9f);
+            paint.setColor(withAlpha(accent, Math.round((isPressed() ? 220f : 120f) * opacityScale)));
+            canvas.drawLine(rect.left + inset, lineY, rect.right - inset, lineY, paint);
+        }
+
+        // Crisp colored border ring (ABXY now keep their own color at rest).
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(isPressed() ? getDefaultStrokeWidth() * 1.5f : getDefaultStrokeWidth());
-        paint.setColor(isPressed() ? accent : getDefaultColor());
-        canvas.drawOval(rect, paint);
+        paint.setStrokeWidth(isPressed() ? stroke * 1.45f : stroke);
+        paint.setColor(rimColor);
+        if (pill) {
+            canvas.drawRoundRect(rect, corner, corner, paint);
+        } else {
+            canvas.drawOval(rect, paint);
+        }
 
         if (icon != -1) {
             Drawable d = getResources().getDrawable(icon);
@@ -176,11 +234,22 @@ public class DigitalButton extends VirtualControllerElement {
         }
         else {
             paint.setStyle(Paint.Style.FILL);
-            // Keep ABXY identifiers in their familiar colors even at rest.
-            paint.setColor(accent);
-            paint.setTextSize(getPercent(getWidth(), 31));
-            canvas.drawText(text, getWidth() / 2f, getPercent(getHeight(), 63), paint);
+            // Keep ABXY colors even at rest; respect opacity slider.
+            paint.setColor(isFaceButton()
+                    ? withAlpha(accent, Math.round(240f * opacityScale))
+                    : Color.argb(clampAlpha(235f * opacityScale), 234, 242, 248));
+            float textSize = pill
+                    ? Math.min(getPercent(getWidth(), 28), getPercent(getHeight(), 42))
+                    : getPercent(Math.min(getWidth(), getHeight()), 36);
+            paint.setTextSize(textSize);
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            float textY = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(text, rect.centerX(), textY, paint);
         }
+    }
+
+    private int clampAlpha(float alpha) {
+        return Math.max(0, Math.min(255, Math.round(alpha)));
     }
 
     private int withAlpha(int color, int alpha) {

@@ -8,6 +8,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.view.MotionEvent;
 
 import java.util.ArrayList;
@@ -122,6 +124,9 @@ public class AnalogStick extends VirtualControllerElement {
     private float position_stick_y = 0;
 
     private final Paint paint = new Paint();
+    private RadialGradient baseGlowShader = null;
+    private int cachedGlowOpacity = -1;
+    private float cachedGlowRadius = -1f;
 
     private STICK_STATE stick_state = STICK_STATE.NO_MOVEMENT;
     private CLICK_STATE click_state = CLICK_STATE.SINGLE;
@@ -213,6 +218,7 @@ public class AnalogStick extends VirtualControllerElement {
         radius_complete = getPercent(getCorrectWidth() / 2, 100) - 2 * getDefaultStrokeWidth();
         radius_dead_zone = getPercent(getCorrectWidth() / 2, 30);
         radius_analog_stick = getPercent(getCorrectWidth() / 2, 20);
+        baseGlowShader = null;
 
         super.onSizeChanged(w, h, oldw, oldh);
     }
@@ -225,34 +231,115 @@ public class AnalogStick extends VirtualControllerElement {
         float cy = getHeight() / 2f;
         float stroke = Math.max(1, getDefaultStrokeWidth());
         int opacity = Color.alpha(getDefaultColor());
+        float opacityScale = opacity / 168f;
+        boolean editing = virtualController.getControllerMode() != VirtualController.ControllerMode.Active;
 
-        // Translucent navy base and fine concentric rings keep controls legible
-        // without obscuring gameplay.
+        // Cached radial glow gives the translucent neon well without per-frame allocation.
+        if (radius_complete > 0 && (baseGlowShader == null ||
+                cachedGlowOpacity != opacity || Math.abs(cachedGlowRadius - radius_complete) > 0.5f)) {
+            cachedGlowOpacity = opacity;
+            cachedGlowRadius = radius_complete;
+            baseGlowShader = new RadialGradient(
+                    cx, cy, radius_complete,
+                    new int[] {
+                            Color.argb(Math.max(0, Math.min(255, Math.round(78f * opacityScale))), 24, 118, 152),
+                            Color.argb(Math.max(0, Math.min(255, Math.round(62f * opacityScale))), 13, 23, 33),
+                            Color.argb(Math.max(0, Math.min(255, Math.round(32f * opacityScale))), 53, 214, 232)
+                    },
+                    new float[] { 0f, 0.72f, 1f },
+                    Shader.TileMode.CLAMP);
+        }
+
+        // Outer neon halo stroke (no blur overhead).
+        if (!editing) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke * (isPressed() ? 3.2f : 2.1f));
+            paint.setColor(Color.argb(Math.max(0, Math.min(255,
+                    Math.round((isPressed() ? 86f : 38f) * opacityScale))), 53, 214, 232));
+            canvas.drawCircle(cx, cy, radius_complete, paint);
+        }
+
+        // Translucent navy base with cached cyan glow.
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(Math.round(66f * opacity / 168f), 13, 23, 33));
-        canvas.drawCircle(cx, cy, radius_complete, paint);
+        if (baseGlowShader != null && !editing) {
+            paint.setShader(baseGlowShader);
+            canvas.drawCircle(cx, cy, radius_complete, paint);
+            paint.setShader(null);
+        } else {
+            paint.setColor(Color.argb(Math.round(66f * opacityScale), 13, 23, 33));
+            canvas.drawCircle(cx, cy, radius_complete, paint);
+        }
 
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(stroke);
+        paint.setStrokeWidth(isPressed() ? stroke * 1.35f : stroke);
         paint.setColor(isPressed() ? pressedColor : getDefaultColor());
         canvas.drawCircle(cx, cy, radius_complete, paint);
-        paint.setStrokeWidth(Math.max(1, stroke * 0.7f));
-        paint.setColor(Color.argb(Math.round(105f * opacity / 168f), 145, 168, 184));
+
+        // Directional micro-chevrons and diagonal ticks on the left stick ring.
+        if (elementId == EID_LS && !editing) {
+            drawLeftStickGuides(canvas, cx, cy, stroke, opacityScale);
+        }
+
+        paint.setStrokeWidth(Math.max(1, stroke * 0.75f));
+        paint.setColor(Color.argb(Math.max(0, Math.min(255, Math.round(115f * opacityScale))), 145, 168, 184));
         canvas.drawCircle(cx, cy, radius_dead_zone, paint);
 
         float knobX = stick_state == STICK_STATE.NO_MOVEMENT ? cx : position_stick_x;
         float knobY = stick_state == STICK_STATE.NO_MOVEMENT ? cy : position_stick_y;
         float knobRadius = radius_analog_stick;
+        if (!editing) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke * (stick_state == STICK_STATE.NO_MOVEMENT ? 1.8f : 2.8f));
+            paint.setColor(Color.argb(Math.max(0, Math.min(255,
+                    Math.round((stick_state == STICK_STATE.NO_MOVEMENT ? 42f : 96f) * opacityScale))),
+                    53, 214, 232));
+            canvas.drawCircle(knobX, knobY, knobRadius, paint);
+        }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(stick_state == STICK_STATE.NO_MOVEMENT
-                ? Color.argb(Math.round(112f * opacity / 168f), 18, 32, 46)
-                : Color.argb(Math.round(150f * opacity / 168f), 20, 93, 110));
+                ? Color.argb(Math.round(122f * opacityScale), 18, 36, 54)
+                : Color.argb(Math.round(160f * opacityScale), 20, 108, 134));
         canvas.drawCircle(knobX, knobY, knobRadius, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(stroke);
         paint.setColor(stick_state == STICK_STATE.NO_MOVEMENT
-                ? Color.argb(205, 145, 168, 184) : pressedColor);
+                ? Color.argb(Math.max(0, Math.min(255, Math.round(195f * opacityScale))), 145, 168, 184)
+                : pressedColor);
         canvas.drawCircle(knobX, knobY, knobRadius, paint);
+    }
+
+    private void drawLeftStickGuides(Canvas canvas, float cx, float cy, float stroke, float opacityScale) {
+        int guideAlpha = Math.max(0, Math.min(255, Math.round(150f * opacityScale)));
+        float guideRadius = radius_complete * 0.80f;
+        float chevronHalf = Math.max(3f, radius_complete * 0.055f);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, stroke * 0.65f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setColor(Color.argb(guideAlpha, 210, 232, 245));
+
+        // Up, Down, Left, Right micro-chevrons.
+        canvas.drawLine(cx - chevronHalf, cy - guideRadius + chevronHalf * 0.7f, cx, cy - guideRadius - chevronHalf * 0.4f, paint);
+        canvas.drawLine(cx, cy - guideRadius - chevronHalf * 0.4f, cx + chevronHalf, cy - guideRadius + chevronHalf * 0.7f, paint);
+
+        canvas.drawLine(cx - chevronHalf, cy + guideRadius - chevronHalf * 0.7f, cx, cy + guideRadius + chevronHalf * 0.4f, paint);
+        canvas.drawLine(cx, cy + guideRadius + chevronHalf * 0.4f, cx + chevronHalf, cy + guideRadius - chevronHalf * 0.7f, paint);
+
+        canvas.drawLine(cx - guideRadius + chevronHalf * 0.7f, cy - chevronHalf, cx - guideRadius - chevronHalf * 0.4f, cy, paint);
+        canvas.drawLine(cx - guideRadius - chevronHalf * 0.4f, cy, cx - guideRadius + chevronHalf * 0.7f, cy + chevronHalf, paint);
+
+        canvas.drawLine(cx + guideRadius - chevronHalf * 0.7f, cy - chevronHalf, cx + guideRadius + chevronHalf * 0.4f, cy, paint);
+        canvas.drawLine(cx + guideRadius + chevronHalf * 0.4f, cy, cx + guideRadius - chevronHalf * 0.7f, cy + chevronHalf, paint);
+
+        // Diagonal tick marks at 45° intervals.
+        float tickInner = radius_complete * 0.76f;
+        float tickOuter = radius_complete * 0.85f;
+        float diag = 0.70710678f;
+        paint.setColor(Color.argb(Math.max(0, Math.min(255, Math.round(110f * opacityScale))), 145, 168, 184));
+        canvas.drawLine(cx + diag * tickInner, cy - diag * tickInner, cx + diag * tickOuter, cy - diag * tickOuter, paint);
+        canvas.drawLine(cx - diag * tickInner, cy - diag * tickInner, cx - diag * tickOuter, cy - diag * tickOuter, paint);
+        canvas.drawLine(cx + diag * tickInner, cy + diag * tickInner, cx + diag * tickOuter, cy + diag * tickOuter, paint);
+        canvas.drawLine(cx - diag * tickInner, cy + diag * tickInner, cx - diag * tickOuter, cy + diag * tickOuter, paint);
     }
 
     private void updatePosition(long eventTime) {
