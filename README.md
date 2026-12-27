@@ -31,15 +31,15 @@ You can follow development on our [Discord server](https://moonlight-stream.org/
 - [Experimental RISC-V Debian packages](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-RISC%E2%80%90V-Single-Board-Computers)
 - [NVIDIA Jetson and Nintendo Switch (Ubuntu L4T)](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-Linux4Tegra-(L4T)-Ubuntu)
 
-### Moonlight Ultimate para Android / for Android / para Android
+### Luar Play (Moonlight Ultimate) para Android / for Android / para Android
 
-**Português:** APK Android para instalação por sideload: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Instruções de compilação e assinatura estável: [android/ULTIMATE.md](android/ULTIMATE.md).
+**Português:** App Android **Luar Play** para instalação por sideload: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Inclui Menu Rápido nos controlos virtuais, pesquisa de jogos, botão direto Wake-on-LAN, diagnóstico de alcance TCP, poupança de dados móveis e verificador de atualizações. Instruções de compilação e assinatura estável: [android/ULTIMATE.md](android/ULTIMATE.md).
 
-**English:** Android APK for sideload installation: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Build and stable-signing instructions: [android/ULTIMATE.md](android/ULTIMATE.md).
+**English:** **Luar Play** Android app for sideload installation: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Includes a Quick HUD menu on virtual controls, game search, direct Wake-on-LAN button, TCP reachability check, mobile data saver, and GitHub update checker. Build and stable-signing instructions: [android/ULTIMATE.md](android/ULTIMATE.md).
 
-**Español:** APK de Android para instalar mediante sideload: [versiones de Luar-Play.apk](https://github.com/VIGIAMap/moonlight-ultimate/releases). Instrucciones de compilación y firma estable: [android/ULTIMATE.md](android/ULTIMATE.md).
+**Español:** App de Android **Luar Play** para instalar mediante sideload: [versiones de Luar-Play.apk](https://github.com/VIGIAMap/moonlight-ultimate/releases). Incluye Menú Rápido en los controles virtuales, búsqueda de juegos, botón directo Wake-on-LAN, diagnóstico TCP, ahorro de datos móviles y comprobador de actualizaciones. Instrucciones de compilación y firma estable: [android/ULTIMATE.md](android/ULTIMATE.md).
 
-Moonlight is an upstream project; see the original authors and license below. “Luar-Play.apk” is the download filename used by this fork.
+Moonlight is an upstream project; see the original authors and license below (GPLv3). **Luar Play** (`Luar-Play.apk`) is the Android app name and download filename used by this fork.
 
 ### Nightly Builds
 - [Downloads](https://nightly.link/moonlight-stream/moonlight-qt/workflows/build/master)

@@ -14,13 +14,13 @@ branded as **Moonlight Ultimate** to match the desktop client in this repository
 | Submodule pins | `moonlight-common-c @ 97dd7dd` (+ `enet dc2b340`, `nanors 5438d0e`) — note the desktop tree uses the same `moonlight-common-c` pin |
 | License | GPLv3 (`LICENSE.txt` preserved) |
 
-The public sideload APK uses the memorable download name **Luar Play** (`Luar-Play.apk`). This is only the download filename/branding: the in-app Moonlight identity, upstream Moonlight Android authorship/copyright notices, and GPLv3 license remain intact. The name does not claim original authorship or change the license.
+The Android app and public sideload APK use the name **Luar Play** (`Luar-Play.apk`, `app_label`, in-app wordmark, and performance overlay header). Upstream Moonlight Android authorship/copyright notices and the GPLv3 license remain intact, and the `applicationId` stays `com.vigiamap.moonlightultimate` for in-place updates.
 
 ## Ultimate changes (single follow-up commit — reappliable on upstream bumps)
 
 - **Own `applicationId`** (`com.vigiamap.moonlightultimate`, root flavor `…​.root`), as upstream asks of forks in `app/build.gradle`. This lets Ultimate install side-by-side with the official app and is a prerequisite for ever publishing it. The Java `namespace`/packages (`com.limelight`) are intentionally unchanged.
-- **Labels:** `app_label` → "Moonlight Ultimate" ("… (Debug)" / "… (Root)" variants).
-- **Version:** `versionName 12.2-ultimate.14` (versionCode 328).
+- **Labels:** `app_label` → "Luar Play" ("Luar Play (Debug)" / "Luar Play (Root)" / "Luar Play (Root Debug)" variants).
+- **Version:** `versionName 12.2-ultimate.16` (versionCode 330).
 - **Theme:** new `res/values/colors.xml` palette (`ultimate_background #0D1721`, surface `#12202E`, accent `#35D6E8` — same identity as the desktop dark theme); `AppTheme.windowBackground` and the API-21+ status/navigation bar colors use it. The `StreamTheme` itself is untouched; only the in-stream performance overlay panel was restyled (ultimate.3, below).
 - **Visible branding (ultimate.2):** "MOONLIGHT ULTIMATE" cyan wordmark header on the PC screens (portrait + landscape), cyan discovery text, PC/app grid items become surface cards with a cyan outline on focus/press (`ultimate_grid_item_background`), the app-list title turns bold cyan, and the launcher tile background goes `#565C64` → `#0D1721`. (v1 only changed label/version/backgrounds, which looked near-identical to the official app.)
 - **In-stream overlay (ultimate.3):** the performance overlay gets the same identity as the desktop client's new stats panel — `MOONLIGHT ULTIMATE` header line (prepended in `MediaCodecDecoderRenderer`), cyan text on a dark navy panel with cyan border (`ultimate_perf_overlay_background` in `activity_game.xml`, also used by the notification overlay). Stats content itself is unchanged upstream data.
@@ -40,7 +40,17 @@ The public sideload APK uses the memorable download name **Luar Play** (`Luar-Pl
 
 - **Gamepad visual correction (ultimate.14):** after the user's device screenshot showed ABXY idle rings all cyan and the legacy polygonal D-pad still present, ABXY rings/fills now use their individual green/red/blue/amber accents at rest as well as pressed; D-pad rendering is a compact cross with four directional chevrons. Touch mapping and hit areas are untouched; opacity continues to scale visual alpha.
 
-Not yet ported from desktop: the GitHub release updater and the bandwidth telemetry QML properties (the Android client already has its own in-stream performance overlay).
+- **Virtual gamepad neon pass (ultimate.15, PRs #12–#13):** virtual gamepad visual refresh closer to the neon mockup — ABXY keep colored borders at rest with a dark inner veil, shoulder/trigger buttons render as rounded pills with bottom glow, D-pad chevrons scale with opacity, analog sticks use a cached radial glow with left-stick directional guides, and the idle stick knob border respects the opacity setting.
+
+- **Luar Play UX suite & branding (ultimate.16, PRs #14–#16):**
+  - Renamed Android `app_label`, in-app header/wordmark (`LUAR PLAY`), and in-stream overlay header to **Luar Play** while keeping `applicationId` (`com.vigiamap.moonlightultimate`) and GPLv3/upstream attribution intact.
+  - Settings (`StreamSettings`): dark Ultimate header with back button, styled dark list, dynamic summaries for `ListPreference`/`SeekBarPreference`, in-place preset/video-format updates without scroll jumps, and a new *Updates & Help* section with a GitHub Releases update checker (`UltimateUpdateChecker` + `UltimateUpdateCheckerTest`).
+  - Launcher (`PcView`, `AppView`): unified portrait and landscape home (PCs + Games grid without duplicated side buttons), direct game launch on tap, automatic app-list fetch when online without cache, PC selector for 2+ paired PCs, real-time game search in `AppView` (`stateHidden` for TV/D-pad), and direct **WAKE PC** button on offline PC cards with a saved MAC address.
+  - Virtual gamepad Quick HUD (`VirtualController`, `Game`): gear button opens a Quick Menu (hide/show controls, keyboard toggle, `ESC`/`ALT+TAB`/`Windows` shortcuts, FPS/latency overlay toggle, move/resize, live opacity slider, reset layout, disconnect) plus auto-hide when a physical Bluetooth/USB gamepad is connected (`checkbox_auto_hide_osc`).
+  - Diagnostics & network (`UltimateToolsActivity`, `Game`): dark header with back button, vibration test, real TCP reachability/ms check for saved PCs (port `47989`), and automatic mobile data saver (8 Mbps cap on cellular-only links via `checkbox_mobile_data_saver`).
+  - Translations: added missing PT-BR strings and new EN/PT/PT-BR strings across all new controls.
+
+Not yet ported from desktop: the bandwidth telemetry QML properties (the Android client already has its own in-stream performance overlay and now includes `UltimateUpdateChecker` for Android GitHub Releases).
 
 ## Building an installable APK (sideload)
 
