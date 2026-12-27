@@ -37,7 +37,10 @@ import com.limelight.utils.UiHelper;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class StreamSettings extends Activity {
     private PreferenceConfiguration previousPrefs;
@@ -65,6 +68,20 @@ public class StreamSettings extends Activity {
         UiHelper.setLocale(this);
 
         setContentView(R.layout.activity_stream_settings);
+
+        View header = findViewById(R.id.settingsHeader);
+        if (header != null) {
+            UiHelper.applyStatusBarPadding(header);
+        }
+        View backButton = findViewById(R.id.settingsBackButton);
+        if (backButton != null) {
+            backButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    onBackPressed();
+                }
+            });
+        }
 
         UiHelper.notifyNewRootView(this);
     }
@@ -123,9 +140,11 @@ public class StreamSettings extends Activity {
         }
     }
 
-    public static class SettingsFragment extends PreferenceFragment {
+    public static class SettingsFragment extends PreferenceFragment
+            implements SharedPreferences.OnSharedPreferenceChangeListener {
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
+        private final Map<String, CharSequence> originalSummaries = new HashMap<>();
 
         // Moonlight Ultimate quality presets (ultimate.10)
         private static final String PRESET_PREF_STRING = "list_preset";
@@ -378,25 +397,132 @@ public class StreamSettings extends Activity {
             setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, res);
             setValue(PreferenceConfiguration.FPS_PREF_STRING, fps);
             resetBitrateToDefault(prefs, res, fps);
+            updateAllDynamicSummaries();
+        }
 
-            // Refresh the screen so the lists/summaries reflect the new values
-            final Handler h = new Handler();
-            h.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    StreamSettings settingsActivity = (StreamSettings) SettingsFragment.this.getActivity();
-                    if (settingsActivity != null) {
-                        settingsActivity.reloadSettings();
+        private void captureOriginalSummaries(PreferenceScreen screen) {
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                Preference p = screen.getPreference(i);
+                if (p instanceof PreferenceCategory) {
+                    PreferenceCategory cat = (PreferenceCategory) p;
+                    for (int j = 0; j < cat.getPreferenceCount(); j++) {
+                        Preference child = cat.getPreference(j);
+                        if (child.getKey() != null && !originalSummaries.containsKey(child.getKey())) {
+                            originalSummaries.put(child.getKey(), child.getSummary());
+                        }
                     }
+                } else if (p.getKey() != null && !originalSummaries.containsKey(p.getKey())) {
+                    originalSummaries.put(p.getKey(), p.getSummary());
                 }
-            }, 300);
+            }
+        }
+
+        private void updateAllDynamicSummaries() {
+            if (getActivity() == null) {
+                return;
+            }
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+            updateListSummary(PRESET_PREF_STRING);
+            updateListSummary(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+            updateListSummary(PreferenceConfiguration.FPS_PREF_STRING);
+            updateListSummary("frame_pacing");
+            updateListSummary("list_audio_config");
+            updateListSummary("analog_scrolling");
+            updateListSummary("list_languages");
+            updateListSummary("video_format");
+
+            updateSeekBarSummary(PreferenceConfiguration.BITRATE_PREF_STRING, prefs, true);
+            updateSeekBarSummary("seekbar_deadzone", prefs, false);
+            updateSeekBarSummary("seekbar_vibrate_fallback_strength", prefs, false);
+            updateSeekBarSummary("seekbar_osc_opacity", prefs, false);
+        }
+
+        private void updateListSummary(String key) {
+            Preference pref = findPreference(key);
+            if (!(pref instanceof ListPreference)) {
+                return;
+            }
+            ListPreference listPref = (ListPreference) pref;
+            CharSequence entry = listPref.getEntry();
+            CharSequence base = originalSummaries.get(key);
+            if (entry != null && base != null) {
+                listPref.setSummary(entry + "\n" + base);
+            } else if (entry != null) {
+                listPref.setSummary(entry);
+            }
+        }
+
+        private void updateSeekBarSummary(String key, SharedPreferences prefs, boolean isBitrate) {
+            Preference pref = findPreference(key);
+            if (pref == null) {
+                return;
+            }
+            String valueText;
+            if (isBitrate) {
+                int kbps = prefs.getInt(key, PreferenceConfiguration.getDefaultBitrate(getActivity()));
+                float mbps = kbps / 1000.0f;
+                valueText = (kbps % 1000 == 0)
+                        ? String.format(Locale.getDefault(), "%d Mbps", kbps / 1000)
+                        : String.format(Locale.getDefault(), "%.1f Mbps", mbps);
+            } else {
+                int defaultVal = "seekbar_deadzone".equals(key) ? 7
+                        : ("seekbar_osc_opacity".equals(key) ? 90 : 100);
+                valueText = prefs.getInt(key, defaultVal) + "%";
+            }
+            CharSequence base = originalSummaries.get(key);
+            if (base != null) {
+                pref.setSummary(valueText + "\n" + base);
+            } else {
+                pref.setSummary(valueText);
+            }
+        }
+
+        private void updateHdrPreferenceState(String videoFormat) {
+            Preference hdrToggle = findPreference("checkbox_enable_hdr");
+            if (hdrToggle == null) {
+                return;
+            }
+            CheckBoxPreference hdrCheckBox = (CheckBoxPreference) hdrToggle;
+            if (QualityPresetSelector.isHdrIncompatibleVideoFormat(videoFormat)) {
+                hdrToggle.setEnabled(false);
+                if (hdrCheckBox.isChecked()) {
+                    hdrCheckBox.setChecked(false);
+                }
+                hdrToggle.setSummary(R.string.summary_hdr_disabled_h264);
+            } else if (!PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) {
+                hdrToggle.setEnabled(true);
+                CharSequence base = originalSummaries.get("checkbox_enable_hdr");
+                if (base != null) {
+                    hdrToggle.setSummary(base);
+                } else {
+                    hdrToggle.setSummary(R.string.summary_enable_hdr);
+                }
+            }
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+            prefs.registerOnSharedPreferenceChangeListener(this);
+            updateAllDynamicSummaries();
+        }
+
+        @Override
+        public void onPause() {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getActivity());
+            prefs.unregisterOnSharedPreferenceChangeListener(this);
+            super.onPause();
+        }
+
+        @Override
+        public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+            updateAllDynamicSummaries();
         }
 
         @Override
         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-            View view = super.onCreateView(inflater, container, savedInstanceState);
-            UiHelper.applyStatusBarPadding(view);
-            return view;
+            return super.onCreateView(inflater, container, savedInstanceState);
         }
 
         @Override
@@ -771,22 +897,11 @@ public class StreamSettings extends Activity {
                 }
             }
 
-            // Re-evaluate the HDR toggle when the video format changes
+            // Re-evaluate the HDR toggle when the video format changes without a full reload
             findPreference("video_format").setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
-                    final Handler h = new Handler();
-                    h.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            StreamSettings settingsActivity = (StreamSettings) SettingsFragment.this.getActivity();
-                            if (settingsActivity != null) {
-                                settingsActivity.reloadSettings();
-                            }
-                        }
-                    }, 500);
-
-                    // Allow the original preference change to take place
+                    updateHdrPreferenceState((String) newValue);
                     return true;
                 }
             });
@@ -880,6 +995,9 @@ public class StreamSettings extends Activity {
                     }
                 });
             }
+
+            captureOriginalSummaries(screen);
+            updateAllDynamicSummaries();
         }
     }
 }
