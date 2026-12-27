@@ -413,5 +413,15 @@ Internet available: %2$s
     <string name="ultimate_update_available_message">Release %1$s is available on GitHub.</string>
     <string name="ultimate_update_download">Open Releases</string>
     <string name="ultimate_update_error">Could not check updates: %1$s</string>
+    <string name="ultimate_update_install_now">Download &amp; install</string>
+    <string name="ultimate_update_later">Later</string>
+    <string name="ultimate_update_available_message_size">Release %1$s (%2$s) is available on GitHub. Download and install now?</string>
+    <string name="ultimate_update_downloading_title">Downloading update…</string>
+    <string name="ultimate_update_downloading_progress">%1$d%% (%2$.1f / %3$.1f MB)</string>
+    <string name="ultimate_update_downloading_indeterminate">Downloaded %1$.1f MB…</string>
+    <string name="ultimate_update_download_error">Update download failed: %1$s</string>
+    <string name="ultimate_update_permission_title">Allow app installs</string>
+    <string name="ultimate_update_permission_message">Enable \"Install unknown apps\" for Luar Play so it can install updates downloaded from GitHub.</string>
+    <string name="ultimate_update_open_settings">Open Settings</string>
     <string name="summary_hdr_disabled_h264">HDR is unavailable while H.264 is forced. Choose Auto, HEVC, or AV1 to enable HDR.</string>
 </resources>

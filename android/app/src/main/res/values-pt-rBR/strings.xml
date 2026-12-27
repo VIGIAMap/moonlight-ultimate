@@ -346,5 +346,15 @@ Internet disponível: %2$s
     <string name="ultimate_update_available_message">A versão %1$s está disponível no GitHub.</string>
     <string name="ultimate_update_download">Abrir Releases</string>
     <string name="ultimate_update_error">Não foi possível verificar atualizações: %1$s</string>
+    <string name="ultimate_update_install_now">Baixar e instalar</string>
+    <string name="ultimate_update_later">Mais tarde</string>
+    <string name="ultimate_update_available_message_size">A versão %1$s (%2$s) está disponível no GitHub. Deseja baixar e instalar agora?</string>
+    <string name="ultimate_update_downloading_title">Baixando atualização…</string>
+    <string name="ultimate_update_downloading_progress">%1$d%% (%2$.1f / %3$.1f MB)</string>
+    <string name="ultimate_update_downloading_indeterminate">Baixado %1$.1f MB…</string>
+    <string name="ultimate_update_download_error">Falha ao baixar atualização: %1$s</string>
+    <string name="ultimate_update_permission_title">Permitir instalação de apps</string>
+    <string name="ultimate_update_permission_message">Ative \"Instalar apps desconhecidos\" para o Luar Play poder instalar atualizações baixadas do GitHub.</string>
+    <string name="ultimate_update_open_settings">Abrir Definições</string>
     <string name="summary_hdr_disabled_h264">HDR indisponível enquanto H.264 estiver forçado. Escolha Automático, HEVC ou AV1 para ativar o HDR.</string>
 </resources>

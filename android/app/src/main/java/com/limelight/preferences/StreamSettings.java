@@ -42,6 +42,7 @@ import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.UiHelper;
 import com.limelight.utils.UltimateUpdateChecker;
+import com.limelight.utils.UltimateUpdateHelper;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -93,6 +94,12 @@ public class StreamSettings extends Activity {
         }
 
         UiHelper.notifyNewRootView(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        UltimateUpdateHelper.resumePendingInstallIfAllowed(this);
     }
 
     @Override
@@ -589,20 +596,7 @@ public class StreamSettings extends Activity {
                                                     return;
                                                 }
                                                 if (info.updateAvailable) {
-                                                    new AlertDialog.Builder(activity)
-                                                            .setTitle(R.string.ultimate_update_available_title)
-                                                            .setMessage(getString(R.string.ultimate_update_available_message, info.tagName))
-                                                            .setPositiveButton(R.string.ultimate_update_download, new DialogInterface.OnClickListener() {
-                                                                @Override
-                                                                public void onClick(DialogInterface dialog, int which) {
-                                                                    try {
-                                                                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)));
-                                                                    } catch (Exception ignored) {
-                                                                    }
-                                                                }
-                                                            })
-                                                            .setNegativeButton(android.R.string.cancel, null)
-                                                            .show();
+                                                    UltimateUpdateHelper.showUpdateDialog(activity, info);
                                                 } else {
                                                     Toast.makeText(activity, R.string.ultimate_update_up_to_date, Toast.LENGTH_SHORT).show();
                                                 }
