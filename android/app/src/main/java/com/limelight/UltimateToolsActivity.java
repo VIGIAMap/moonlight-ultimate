@@ -17,6 +17,7 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -88,6 +89,20 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         root.addView(headerWrapper, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int bottom;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    bottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
+                } else {
+                    bottom = insets.getSystemWindowInsetBottom();
+                }
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottom + dp(16));
+                return insets;
+            }
+        });
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int horizontal = dp(20);
@@ -96,6 +111,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         scroll.setFocusableInTouchMode(true);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
+        scroll.requestApplyInsets();
         UiHelper.notifyNewRootView(this);
         scroll.requestFocus();
 

@@ -11,11 +11,14 @@ import android.os.Bundle;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Vibrator;
 import android.widget.ListView;
+import android.widget.TextView;
 import android.widget.Toast;
 import android.preference.CheckBoxPreference;
 import android.preference.ListPreference;
@@ -53,8 +56,19 @@ import java.util.Locale;
 import java.util.Map;
 
 public class StreamSettings extends Activity {
+    private static final String ARG_TAB_INDEX = "tab_index";
+    private static final int[] TAB_IDS = new int[] {
+            R.id.settingsTabStreaming,
+            R.id.settingsTabAudio,
+            R.id.settingsTabControls,
+            R.id.settingsTabAdvanced,
+            R.id.settingsTabAbout
+    };
+
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
+    private int currentTabIndex = 0;
+    private SettingsFragment currentFragment;
 
     // HACK for Android 9
     static DisplayCutout displayCutoutP;
@@ -64,9 +78,53 @@ public class StreamSettings extends Activity {
             Display.Mode mode = UiHelper.getDisplay(this).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
         }
+        SettingsFragment fragment = new SettingsFragment();
+        Bundle args = new Bundle();
+        args.putInt(ARG_TAB_INDEX, currentTabIndex);
+        fragment.setArguments(args);
+        currentFragment = fragment;
         getFragmentManager().beginTransaction().replace(
-                R.id.stream_settings, new SettingsFragment()
+                R.id.stream_settings, fragment
         ).commitAllowingStateLoss();
+    }
+
+    private void updateTabStyles() {
+        int mutedColor = getResources().getColor(R.color.ultimate_muted);
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            TextView tab = findViewById(TAB_IDS[i]);
+            if (tab == null) {
+                continue;
+            }
+            if (i == currentTabIndex) {
+                tab.setBackgroundResource(R.drawable.ultimate_nav_pill);
+                tab.setTextColor(Color.WHITE);
+                tab.setTypeface(null, Typeface.BOLD);
+            } else {
+                tab.setBackgroundResource(R.drawable.ultimate_pill_outline);
+                tab.setTextColor(mutedColor);
+                tab.setTypeface(null, Typeface.NORMAL);
+            }
+        }
+    }
+
+    private void applyBottomSystemInsets(View target) {
+        if (target == null) {
+            return;
+        }
+        target.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int bottom;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    bottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
+                } else {
+                    bottom = insets.getSystemWindowInsetBottom();
+                }
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottom);
+                return insets;
+            }
+        });
+        target.requestApplyInsets();
     }
 
     @Override
@@ -92,6 +150,29 @@ public class StreamSettings extends Activity {
                 }
             });
         }
+
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            final int tabIndex = i;
+            View tab = findViewById(TAB_IDS[i]);
+            if (tab != null) {
+                tab.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (currentTabIndex == tabIndex) {
+                            return;
+                        }
+                        currentTabIndex = tabIndex;
+                        updateTabStyles();
+                        if (currentFragment != null) {
+                            currentFragment.showTab(tabIndex);
+                        }
+                    }
+                });
+            }
+        }
+        updateTabStyles();
+
+        applyBottomSystemInsets(findViewById(R.id.stream_settings));
 
         UiHelper.notifyNewRootView(this);
     }
@@ -161,6 +242,15 @@ public class StreamSettings extends Activity {
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
         private final Map<String, CharSequence> originalSummaries = new HashMap<>();
+        private final Map<String, PreferenceCategory> categoriesByKey = new HashMap<>();
+
+        private static final String[][] TAB_CATEGORIES = new String[][] {
+                { "category_basic_settings", "category_host_settings" },
+                { "category_audio_settings" },
+                { "category_onscreen_controls", "category_gamepad_settings", "category_input_settings" },
+                { "category_ui_settings", "category_advanced_settings" },
+                { "category_about_settings" }
+        };
 
         // Moonlight Ultimate quality presets (ultimate.10)
         private static final String PRESET_PREF_STRING = "list_preset";
@@ -549,9 +639,16 @@ public class StreamSettings extends Activity {
                 root.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
                 ListView listView = root.findViewById(android.R.id.list);
                 if (listView != null) {
+                    float density = getResources().getDisplayMetrics().density;
                     listView.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
                     listView.setDivider(new ColorDrawable(0xFF1C3443));
-                    listView.setDividerHeight((int) (getResources().getDisplayMetrics().density));
+                    listView.setDividerHeight((int) Math.max(1, density));
+                    listView.setClipToPadding(false);
+                    listView.setPadding(
+                            listView.getPaddingLeft(),
+                            listView.getPaddingTop(),
+                            listView.getPaddingRight(),
+                            (int) (16 * density));
                 }
             }
         }
@@ -1096,6 +1193,44 @@ public class StreamSettings extends Activity {
 
             captureOriginalSummaries(screen);
             updateAllDynamicSummaries();
+
+            categoriesByKey.clear();
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                Preference p = screen.getPreference(i);
+                if (p instanceof PreferenceCategory && p.getKey() != null) {
+                    categoriesByKey.put(p.getKey(), (PreferenceCategory) p);
+                }
+            }
+
+            Bundle args = getArguments();
+            int initialTab = args != null ? args.getInt(ARG_TAB_INDEX, 0) : 0;
+            showTab(initialTab);
+        }
+
+        void showTab(int tabIndex) {
+            PreferenceScreen screen = getPreferenceScreen();
+            if (screen == null || categoriesByKey.isEmpty()) {
+                return;
+            }
+            if (tabIndex < 0 || tabIndex >= TAB_CATEGORIES.length) {
+                tabIndex = 0;
+            }
+            screen.removeAll();
+            for (String key : TAB_CATEGORIES[tabIndex]) {
+                PreferenceCategory cat = categoriesByKey.get(key);
+                if (cat != null) {
+                    screen.addPreference(cat);
+                }
+            }
+            updateAllDynamicSummaries();
+
+            View root = getView();
+            if (root != null) {
+                ListView listView = root.findViewById(android.R.id.list);
+                if (listView != null) {
+                    listView.setSelection(0);
+                }
+            }
         }
     }
 }

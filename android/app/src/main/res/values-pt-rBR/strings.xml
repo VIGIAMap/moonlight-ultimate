@@ -356,5 +356,10 @@ Internet disponível: %2$s
     <string name="ultimate_update_permission_title">Permitir instalação de apps</string>
     <string name="ultimate_update_permission_message">Ative \"Instalar apps desconhecidos\" para o Luar Play poder instalar atualizações baixadas do GitHub.</string>
     <string name="ultimate_update_open_settings">Abrir Definições</string>
+    <string name="ultimate_settings_tab_streaming">Streaming</string>
+    <string name="ultimate_settings_tab_audio">Áudio</string>
+    <string name="ultimate_settings_tab_controls">Controles</string>
+    <string name="ultimate_settings_tab_advanced">Avançadas</string>
+    <string name="ultimate_settings_tab_about">Sobre</string>
     <string name="summary_hdr_disabled_h264">HDR indisponível enquanto H.264 estiver forçado. Escolha Automático, HEVC ou AV1 para ativar o HDR.</string>
 </resources>
