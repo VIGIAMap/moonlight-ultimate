@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @SuppressWarnings("unchecked")
@@ -37,6 +38,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     private CachedAppAssetLoader loader;
     private Set<Integer> hiddenAppIds = new HashSet<>();
     private ArrayList<AppView.AppObject> allApps = new ArrayList<>();
+    private String searchFilter = "";
 
     public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
         super(context, getLayoutIdForPreferences(prefs));
@@ -48,20 +50,48 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         updateLayoutWithPreferences(context, prefs);
     }
 
+    public void setSearchFilter(String query) {
+        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (normalized.equals(searchFilter)) {
+            return;
+        }
+        searchFilter = normalized;
+        rebuildVisibleItems();
+    }
+
+    private boolean matchesFilter(AppView.AppObject app) {
+        if (app.isHidden && !showHiddenApps) {
+            return false;
+        }
+        if (searchFilter.isEmpty()) {
+            return true;
+        }
+        String name = app.app.getAppName();
+        return name != null && name.toLowerCase(Locale.ROOT).contains(searchFilter);
+    }
+
+    private void rebuildVisibleItems() {
+        itemList.clear();
+        for (AppView.AppObject app : allApps) {
+            if (matchesFilter(app)) {
+                itemList.add(app);
+            }
+        }
+        sortList(itemList);
+        notifyDataSetChanged();
+    }
+
     public void updateHiddenApps(Set<Integer> newHiddenAppIds, boolean hideImmediately) {
         this.hiddenAppIds.clear();
         this.hiddenAppIds.addAll(newHiddenAppIds);
 
         if (hideImmediately) {
-            // Reconstruct the itemList with the new hidden app set
-            itemList.clear();
+            // Reconstruct the itemList with the new hidden app set and active search filter
             for (AppView.AppObject app : allApps) {
                 app.isHidden = hiddenAppIds.contains(app.app.getAppId());
-
-                if (!app.isHidden || showHiddenApps) {
-                    itemList.add(app);
-                }
             }
+            rebuildVisibleItems();
+            return;
         }
         else {
             // Just update the isHidden state to show the correct UI indication
@@ -138,8 +168,8 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         allApps.add(app);
         sortList(allApps);
 
-        // Add the app to the adapter data if it's not hidden
-        if (showHiddenApps || !app.isHidden) {
+        // Add the app to the adapter data if it matches hidden and search filters
+        if (matchesFilter(app)) {
             // Queue a request to fetch this bitmap into cache
             loader.queueCacheLoad(app.app);
 

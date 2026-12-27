@@ -57,6 +57,11 @@
             android:title="@string/title_enable_perf_overlay"
             android:summary="@string/summary_enable_perf_overlay"
             android:defaultValue="false"/>
+        <CheckBoxPreference
+            android:key="checkbox_mobile_data_saver"
+            android:title="@string/title_checkbox_mobile_data_saver"
+            android:summary="@string/summary_checkbox_mobile_data_saver"
+            android:defaultValue="true"/>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_audio_settings">
         <ListPreference
@@ -170,6 +175,12 @@
             android:summary="@string/summary_checkbox_show_onscreen_controls"
             android:title="@string/title_checkbox_show_onscreen_controls" />
         <CheckBoxPreference
+            android:defaultValue="true"
+            android:dependency="checkbox_show_onscreen_controls"
+            android:key="checkbox_auto_hide_osc"
+            android:summary="@string/summary_checkbox_auto_hide_osc"
+            android:title="@string/title_checkbox_auto_hide_osc" />
+        <CheckBoxPreference
             android:key="checkbox_vibrate_osc"
             android:dependency="checkbox_show_onscreen_controls"
             android:title="@string/title_checkbox_vibrate_osc"
@@ -282,19 +293,15 @@
             android:summary="@string/summary_enable_post_stream_toast"
             android:defaultValue="false"/>
     </PreferenceCategory>
-    <!--PreferenceCategory android:title="@string/category_help"
-        android:key="category_help">
-        <com.limelight.preferences.WebLauncherPreference
+    <PreferenceCategory android:title="@string/category_about_settings"
+        android:key="category_about_settings">
+        <Preference
+            android:key="ultimate_check_updates"
+            android:title="@string/ultimate_check_updates_title"
+            android:summary="@string/ultimate_check_updates_summary" />
+        <Preference
+            android:key="ultimate_open_help"
             android:title="@string/title_setup_guide"
-            android:summary="@string/summary_setup_guide"
-            url="https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide"/>
-        <com.limelight.preferences.WebLauncherPreference
-            android:title="@string/title_troubleshooting"
-            android:summary="@string/summary_troubleshooting"
-            url="https://github.com/moonlight-stream/moonlight-docs/wiki/Troubleshooting"/>
-        <com.limelight.preferences.WebLauncherPreference
-            android:title="@string/title_privacy_policy"
-            android:summary="@string/summary_privacy_policy"
-            url="https://moonlight-stream.org/privacy.html"/>
-    </PreferenceCategory-->
+            android:summary="@string/summary_setup_guide" />
+    </PreferenceCategory>
 </PreferenceScreen>

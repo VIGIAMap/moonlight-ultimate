@@ -14,7 +14,7 @@
         android:layout_alignParentRight="true"
         android:layout_alignParentEnd="true"
         android:layout_above="@id/ultimateBottomNav"
-        android:layout_below="@+id/appListText"/>
+        android:layout_below="@id/appSearchInput"/>
     
     <TextView
         android:id="@+id/appListText"
@@ -29,6 +29,28 @@
         android:textColor="@color/ultimate_accent"
         android:textStyle="bold"
         android:textSize="28sp"/>
+
+    <EditText
+        android:id="@+id/appSearchInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/appListText"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/ultimate_grid_item_background"
+        android:hint="@string/ultimate_search_games_hint"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:singleLine="true"
+        android:textColor="#EAF2F8"
+        android:textColorHint="@color/ultimate_muted"
+        android:textSize="14sp" />
 
 
     <!-- Moonlight Ultimate bottom navigation (see ULTIMATE.md) -->
