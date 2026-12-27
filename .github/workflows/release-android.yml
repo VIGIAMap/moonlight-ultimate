@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.14'
+        default: 'android-12.2-ultimate.15'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -130,6 +130,13 @@ jobs:
           New in ultimate.14: ABXY accents remain visible while idle and the D-pad
             is redrawn as a compact cross with direction chevrons after user
             screenshot feedback showed the earlier treatment was insufficient.
+          New in ultimate.15: virtual gamepad visual refresh closer to the neon
+            mockup — ABXY keep colored borders at rest with a dark inner veil,
+            shoulder/trigger buttons render as rounded pills with bottom glow,
+            D-pad chevrons scale with opacity, analog sticks use a cached radial
+            glow with left-stick directional guides, and the idle stick knob
+            border now respects the opacity setting. No blur/RenderEffect added;
+            touch hitboxes and editor modes remain unchanged.
 
           ### Install (sideload)
 
@@ -141,10 +148,12 @@ jobs:
 
           - Signing: test builds use the stable Moonlight Ultimate test key
           when the signing secrets are configured (SHA-256
-          B0:6B:AA:02:89:1F:C2:75:E9:A6:B3:1A:8E:1C:FF:B2:62:48:49:0D:78:47:0A:88:C2:81:04:5C:0A:5B:32:FA,
+          79:97:D0:D9:2E:A4:72:2F:04:9F:39:00:88:84:72:78:E5:88:98:5A:71:74:D8:F5:5A:8B:B6:AA:8C:3A:E8:CA,
           verified in the CI apksigner step); otherwise they fall back to a
-          per-run CI debug key. If this build cannot update in place,
-          uninstall the previous test build once (pairings will need to be redone).
+          per-run CI debug key. Note: the signing key was rotated in
+          ultimate.15, so uninstall any pre-v15 test build once before
+          installing this APK (pairings will need to be redone). Future builds
+          signed with this key will update in place.
           - This is a **debug-signed sideload build** for testing, not a Play Store
             release. Its application id is `com.vigiamap.moonlightultimate.debug`,
             so it installs side-by-side with the official Moonlight app.
@@ -155,7 +164,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.14"
+          TITLE="Moonlight Ultimate Android 12.2-ultimate.15"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
