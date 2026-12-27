@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.15'
+        default: 'android-12.2-ultimate.16'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -111,15 +111,15 @@ jobs:
           ASSET: dist/Luar-Play.apk
         run: |
           cat > release-notes.md <<'EOF'
-          ## Moonlight Ultimate — Android test release
+          ## Luar Play (Moonlight Ultimate — Android test release)
 
-          Test build of **Moonlight Ultimate for Android** (based on the official
-          Moonlight Android app v12.2, upstream commit `10ce79f`), branded to match
-          the Moonlight Ultimate desktop client. This is a fork of the
-          upstream Moonlight Android project; upstream authorship, copyright,
-          GPLv3 license, and notices in the source tree are retained. `Luar Play`
-          is only the download filename/branding; the app's in-app identity and
-          upstream legal notices remain intact.
+          Test build of **Luar Play** (**Moonlight Ultimate for Android**, based
+          on the official Moonlight Android app v12.2, upstream commit `10ce79f`),
+          branded to match the Moonlight Ultimate desktop client. This is a fork
+          of the upstream Moonlight Android project; upstream authorship,
+          copyright, GPLv3 license, and notices in the source tree are retained.
+          `Luar Play` is the Android app name (`app_label`, in-app header, and
+          overlay) and download filename (`Luar-Play.apk`).
           - New in ultimate.11: network status check and local gamepad input test.
           New in ultimate.12: maximum-quality presets now select a real display
             resolution/FPS pair; forced H.264 clears and explains stale HDR;
@@ -137,6 +137,30 @@ jobs:
             glow with left-stick directional guides, and the idle stick knob
             border now respects the opacity setting. No blur/RenderEffect added;
             touch hitboxes and editor modes remain unchanged.
+          New in ultimate.16 (PRs #14–#16):
+            - Branding: renamed Android `app_label`, in-app header/wordmark, and
+              overlay title to **Luar Play** (GPLv3 and upstream attribution
+              retained; `applicationId` unchanged for in-place updates).
+            - Settings (`StreamSettings`): dark Ultimate header with back button,
+              styled dark list, dynamic summaries for lists/sliders, in-place
+              preset/video-format updates without scroll jumps, and a new
+              *Updates & Help* section with a GitHub Releases update checker.
+            - Launcher (`PcView`, `AppView`): unified portrait and landscape
+              home (PCs + Games grid without duplicated side buttons), direct
+              game launch on tap, automatic app-list fetch when online without
+              cache, PC selector when 2+ paired PCs exist, real-time game search
+              in `AppView` (`stateHidden` for TV/D-pad), and direct **WAKE PC**
+              button on offline PC cards with a saved MAC address.
+            - Virtual gamepad Quick HUD (`VirtualController`, `Game`): gear
+              button opens a Quick Menu (hide/show controls, keyboard toggle,
+              `ESC`/`ALT+TAB`/`Windows` shortcuts, FPS/latency overlay toggle,
+              move/resize, live opacity slider, reset layout, disconnect) plus
+              auto-hide when a physical Bluetooth/USB gamepad is connected.
+            - Diagnostics & network: dark header and real TCP reachability/ms
+              check for saved PCs (port 47989), vibration test button, and
+              automatic mobile data saver (8 Mbps cap on cellular-only links).
+            - Translations: added missing PT-BR strings and new EN/PT/PT-BR
+              strings across all new controls.
 
           ### Install (sideload)
 
@@ -164,7 +188,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Moonlight Ultimate Android 12.2-ultimate.15"
+          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.16)"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

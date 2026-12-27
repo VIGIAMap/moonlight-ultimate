@@ -1,6 +1,6 @@
 # Moonlight Ultimate — Estado de Desenvolvimento
 
-> **Atualizado:** 21 de dezembro de 2026 (sessão de integração/validação)
+> **Atualizado:** 27 de dezembro de 2026 (Luar Play / Android `12.2-ultimate.16`)
 > **Repositório:** https://github.com/VIGIAMap/moonlight-ultimate
 > Este documento atualiza o relatório de desenvolvimento original da branch
 > `ultimate/audit-and-baseline` (21/12/2026) ao estado real após a integração
@@ -90,9 +90,9 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
 - Fonte oficial `moonlight-stream/moonlight-android@10ce79f` vendorizada em
   `android/` (submodules incluídos; mesmo pin `moonlight-common-c@97dd7dd`
   do desktop), GPLv3 preservada — detalhes em `android/ULTIMATE.md`
-- Branding Ultimate: `applicationId` próprio
-  (`com.vigiamap.moonlightultimate`), label "Moonlight Ultimate",
-  tema escuro/ciano
+- Branding Android: `applicationId` próprio
+  (`com.vigiamap.moonlightultimate`), label e identidade na app **"Luar Play"**
+  (desde `12.2-ultimate.16`, PR #15), tema escuro/ciano, GPLv3 e autoria upstream preservados
 - **v1** (`12.2-ultimate.1`): só label/versão/fundo — visualmente quase
   idêntico ao oficial (confirmado em teste)
 - **v2** (`12.2-ultimate.2`): branding visível — wordmark ciano nos ecrãs de
@@ -121,6 +121,14 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (lua + wordmark bicolor + tagline) sem botões duplicados, pill ciano no
   HOME da barra inferior, título GAMES em branco; o utilizador confirmou
   manter o ecrã combinado em vez do fluxo oficial só-PCs
+- **v16** (`12.2-ultimate.16`, PRs #14, #15 e #16):
+  - **PR #14:** cabeçalho escuro com botão de voltar e resumos dinâmicos nas Definições (`StreamSettings`) sem recarregamento brusco; modo paisagem do Launcher unificado com secção de Jogos sem duplicar botões laterais; abertura direta de jogos na Home e carregamento automático da cache quando online; teste de vibração e tema escuro em `UltimateToolsActivity`; traduções PT-BR.
+  - **PR #15:** nome da app (`app_label`), cabeçalho/wordmark e overlay in-stream atualizados para **Luar Play** (mantendo `applicationId` e licença GPLv3).
+  - **PR #16:** Menu Rápido (Quick HUD) nos controlos digitais com teclado, atalhos `ESC`/`ALT+TAB`/`Win`, overlay FPS, mover/redimensionar/opacidade/reset, desconectar e auto-ocultar com comando físico; barra de pesquisa em `AppView`; botão direto **LIGAR PC / WAKE PC** nos cards offline; seletor de PC na Home; teste real de alcance TCP (ms) aos PCs guardados; poupança automática de dados móveis (8 Mbps); verificador de atualizações Android no GitHub Releases (`UltimateUpdateChecker` + testes unitários); secção *Atualizações e Ajuda* e lista escura em `StreamSettings`.
+- **v15** (`12.2-ultimate.15`, PRs #12 e #13): refresh visual neon do gamepad
+  virtual (bordas coloridas ABXY em repouso, botões L/R em pílula, brilho
+  radial nos analógicos e respeito à opacidade) + rotação da chave de
+  assinatura de teste (`SHA-256` atualizado no workflow de release).
 - **v14** (`12.2-ultimate.14`): correção visual após feedback do screenshot —
   ABXY mostram as cores mesmo em repouso e o D-pad passa a cruz compacta com
   setas; input/hitboxes mantidos.
@@ -143,34 +151,42 @@ literais `QLatin1Char('v')` e guard Qt ≥ 5.15 em `setTransferTimeout`
   (edge-to-edge do targetSdk 36); `PcView`/`AppView` passam padding
   inferior igual ao inset da barra do sistema
 - Releases de teste publicadas no GitHub com APK debug-assinado (sideload):
-  `android-12.2-ultimate.1` … `.8`, via workflow
-  `release-android.yml` (criar a prerelease `android-*` anexa o APK)
+  `android-12.2-ultimate.1` … `.15`, via workflow
+  `release-android.yml` (criar a prerelease `android-*` anexa o `Luar-Play.apk`).
+  Próxima release pronta: `android-12.2-ultimate.16`.
 
-**Pendente:** teste em dispositivo real (pareamento/streaming/overlay).
+**Pendente:** teste em dispositivo real das novidades `v16` (pareamento/streaming/Quick HUD/WOL/alcance TCP).
 
-## 8. Estado no GitHub (21/12/2026)
+## 8. Estado no GitHub (27/12/2026)
 
 | Item | Estado |
 |---|---|
-| `master` | `f586543` — **PR #3 merged** (Android ultimate.2 + este relatório) |
-| PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (automático: o código entrou na master via PR #2; a branch remota mantém-se) |
-| PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 08:48 UTC |
-| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 09:01 UTC (merge `f586543`) |
-| PR #4 (`arena/09fe2f6e-moonlight-ultimate`) | Overlay Ultimate (Fase 5) + launcher do mockup aprovado (desktop) + Android ultimate.4 |
-| Builds na master | Android ✅ no merge do PR #3; desktop disparado pelo merge |
-| Releases | `android-12.2-ultimate.1`, `.2`, `.3` (prereleases de teste, só APK) |
+| `master` | `763ee0d5` (pré-bump `.16`) — PRs #12–#16 mergeados |
+| PR #1 (`ultimate/audit-and-baseline`) | **MERGED** (via PR #2) |
+| PR #2 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 21/12/2026 |
+| PR #3 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** 21/12/2026 |
+| PR #4 (`arena/09fe2f6e-moonlight-ultimate`) | **MERGED** (Overlay Ultimate + launcher mockup + Android ultimate.4) |
+| PR #12 (`feat/android-virtual-gamepad-neon`) | **MERGED** (Android gamepad neon `ultimate.15`) |
+| PR #13 (`release/android-12.2-ultimate.15`) | **MERGED** 27/12/2026 (bump `.15` + SHA-256) |
+| PR #14 (`feat/android-settings-launcher-polish`) | **MERGED** 27/12/2026 (Definições + Launcher unificado + PT-BR) |
+| PR #15 (`feat/android-luar-play-branding`) | **MERGED** 27/12/2026 (branding **Luar Play**) |
+| PR #16 (`feat/android-ultimate-ux-suite`) | **MERGED** 27/12/2026 (Quick HUD + pesquisa + WOL + TCP + dados móveis + update checker) |
+| Builds na master | Android ✅ verde em todos os PRs #12–#16 |
+| Releases | `android-12.2-ultimate.1` … `.15` (`.16` pronta para publicar) |
 
 ## 9. Funcionalidades — estado atual
 
 | Funcionalidade | Estado |
 |---|---|
 | Identidade visual Ultimate (desktop) | Implementada (merged) |
-| Estrutura do launcher / cartões / perfil | Implementada (merged), revisão runtime pendente |
+| Estrutura do launcher / cartões / perfil (desktop) | Implementada (merged), revisão runtime pendente |
 | Correções de estatísticas/bitrate | Implementadas (merged) + smoke-test isolado do `BandwidthTracker` ✅ |
 | Builds Windows/macOS/Linux/SteamLink | ✅ Validados no CI |
-| Sistema de atualização (código) | Implementado (merged); publicação Windows + Authenticode + teste E2E pendentes |
-| Android Ultimate (branding v1/v2 + APK em Releases) | Implementado; v2 aguarda promoção à master; teste em dispositivo pendente |
-| Monitorização durante streaming / overlay em jogo | Código implementado (desktop: painel Ultimate no OverlayManager + header/hints + bitrate do BandwidthTracker; Android: overlay restyled na v3); runtime por validar |
+| Sistema de atualização (desktop) | Implementado (merged); publicação Windows + Authenticode + teste E2E pendentes |
+| Android **Luar Play** (`12.2-ultimate.16`) | ✅ Branding, Definições escuras com resumos dinâmicos, Launcher retrato/paisagem unificado, pesquisa de jogos, botão Wake-on-LAN direto e seletor de PC mergeados; teste em dispositivo pendente |
+| Quick HUD / controlos digitais (Android) | ✅ Menu Rápido (teclado, atalhos PC, overlay FPS, mover/redimensionar/opacidade/reset, desconectar) e auto-ocultar com comando físico mergeados |
+| Diagnóstico, dados móveis e updates (Android) | ✅ Teste TCP/ms aos PCs guardados, vibração, limite 8 Mbps em dados móveis e `UltimateUpdateChecker` (+ testes unitários) mergeados |
+| Monitorização durante streaming / overlay em jogo | Código implementado (desktop + Android **Luar Play**); runtime por validar |
 | Biblioteca completa de jogos / perfis por jogo / otimização inteligente | Por desenvolver |
 
 ## 10. Próximas etapas
