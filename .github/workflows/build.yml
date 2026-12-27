@@ -10,9 +10,22 @@ on:
       - '!renovate/**'
     tags:
       - '**'
+      - '!android-*'
+    paths-ignore:
+      - 'android/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/build-android.yml'
+      - '.github/workflows/release-android.yml'
   pull_request:
     branches:
       - master
+    paths-ignore:
+      - 'android/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/build-android.yml'
+      - '.github/workflows/release-android.yml'
   workflow_dispatch:
 
 concurrency:
