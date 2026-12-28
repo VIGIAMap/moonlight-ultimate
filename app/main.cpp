@@ -62,6 +62,8 @@
 #include "gui/computermodel.h"
 #include "gui/appmodel.h"
 #include "backend/autoupdatechecker.h"
+#include "backend/localgamelibrary.h"
+#include "backend/localgameoverlay.h"
 #include "backend/sunshinehostmanager.h"
 #include "backend/computermanager.h"
 #include "backend/systemproperties.h"
@@ -997,6 +999,16 @@ int main(int argc, char *argv[])
                                                 [](QQmlEngine*, QJSEngine*) -> QObject* {
                                                     return new AutoUpdateChecker();
                                                 });
+    qmlRegisterSingletonType<LocalGameLibrary>("LocalGameLibrary", 1, 0,
+                                               "LocalGameLibrary",
+                                               [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                                   return new LocalGameLibrary();
+                                               });
+    qmlRegisterSingletonType<LocalGameOverlay>("LocalGameOverlay", 1, 0,
+                                               "LocalGameOverlay",
+                                               [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                                   return new LocalGameOverlay();
+                                               });
     qmlRegisterSingletonType<SunshineHostManager>("SunshineHostManager", 1, 0,
                                                   "SunshineHostManager",
                                                   [](QQmlEngine*, QJSEngine*) -> QObject* {

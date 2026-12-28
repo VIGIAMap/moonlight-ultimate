@@ -4,6 +4,8 @@
         <file alias="scripts/update-windows.ps1">../scripts/update-windows.ps1</file>
         <file>gui/PcView.qml</file>
         <file>gui/HostView.qml</file>
+        <file>gui/LocalGamesView.qml</file>
+        <file>gui/LocalOverlayWindow.qml</file>
         <file>gui/AppView.qml</file>
         <file>gui/SettingsView.qml</file>
         <file>gui/StreamSegue.qml</file>

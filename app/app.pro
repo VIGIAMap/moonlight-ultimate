@@ -201,6 +201,8 @@ SOURCES += \
     streaming/bandwidth.cpp \
     streaming/streamutils.cpp \
     backend/autoupdatechecker.cpp \
+    backend/localgamelibrary.cpp \
+    backend/localgameoverlay.cpp \
     backend/sunshinehostmanager.cpp \
     path.cpp \
     settings/mappingmanager.cpp \
@@ -240,6 +242,8 @@ HEADERS += \
     streaming/bandwidth.h \
     streaming/streamutils.h \
     backend/autoupdatechecker.h \
+    backend/localgamelibrary.h \
+    backend/localgameoverlay.h \
     backend/sunshinehostmanager.h \
     path.h \
     settings/mappingmanager.h \
@@ -583,4 +587,4 @@ macx {
 }
 
 VERSION = "$$cat(version.txt)"
-DEFINES += VERSION_STR=\\\"$$cat(version.txt)\\\"
+DEFINES += VERSION_STR=\\\"$$cat(ultimate_version.txt)\\\"

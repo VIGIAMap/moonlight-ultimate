@@ -36,6 +36,8 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QVariantList hostApps READ hostApps NOTIFY hostAppsChanged)
     Q_PROPERTY(QString appsFeedback READ appsFeedback NOTIFY appsFeedbackChanged)
     Q_PROPERTY(bool appsBusy READ isAppsBusy NOTIFY appsBusyChanged)
+    Q_PROPERTY(QString syncFeedback READ syncFeedback NOTIFY syncFeedbackChanged)
+    Q_PROPERTY(bool syncBusy READ isSyncBusy NOTIFY syncBusyChanged)
 
     // Secure local credentials (Windows DPAPI persistent, RAM-only elsewhere)
     Q_PROPERTY(bool hasSavedCredentials READ hasSavedCredentials NOTIFY savedCredentialsChanged)
@@ -82,6 +84,8 @@ public:
     QVariantList hostApps() const { return m_hostApps; }
     QString appsFeedback() const { return m_appsFeedback; }
     bool isAppsBusy() const { return m_appsBusy; }
+    QString syncFeedback() const { return m_syncFeedback; }
+    bool isSyncBusy() const { return m_syncBusy; }
 
     bool hasSavedCredentials() const { return !m_savedUsername.isEmpty() && !m_savedPassword.isEmpty(); }
     bool savedCredentialsPersistent() const;
@@ -117,6 +121,8 @@ public:
     Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
                                const QString& username, const QString& password);
     Q_INVOKABLE void fetchSunshineApps(const QString& username, const QString& password);
+    Q_INVOKABLE void addSunshineApp(const QString& name, const QString& launchTarget);
+    Q_INVOKABLE void syncGamesToSunshine(const QVariantList& games);
     Q_INVOKABLE void createInvite();
     Q_INVOKABLE void cancelInvite();
     Q_INVOKABLE void approvePendingPair(const QString& username = QString(),
@@ -147,6 +153,8 @@ signals:
     void hostAppsChanged();
     void appsFeedbackChanged();
     void appsBusyChanged();
+    void syncFeedbackChanged();
+    void syncBusyChanged();
 
     void savedCredentialsChanged();
     void inviteChanged();
@@ -168,6 +176,10 @@ private:
     void setPinBusy(bool busy);
     void setAppsFeedback(const QString& text);
     void setAppsBusy(bool busy);
+    void setSyncFeedback(const QString& text);
+    void setSyncBusy(bool busy);
+    void postNextSunshineApp(const QVariantList& queue, int addedCount, int skippedCount,
+                             const QString& username, const QString& password);
     void setInviteFeedback(const QString& text);
     void setJoinState(bool busy, bool succeeded, const QString& statusText);
 
@@ -206,6 +218,8 @@ private:
     QVariantList m_hostApps;
     QString m_appsFeedback;
     bool m_appsBusy = false;
+    QString m_syncFeedback;
+    bool m_syncBusy = false;
 
     QString m_savedUsername;
     QString m_savedPassword;
