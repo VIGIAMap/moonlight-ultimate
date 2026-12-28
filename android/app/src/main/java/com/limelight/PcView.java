@@ -29,6 +29,8 @@ import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
+import com.limelight.utils.LuarInviteHelper;
+import com.limelight.utils.LuarInviteParser;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
@@ -73,12 +75,15 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public class PcView extends Activity implements AdapterFragmentCallbacks {
+    public static final String EXTRA_LUAR_INVITE_URI = "luar_invite_uri";
+
     private RelativeLayout noPcFoundLayout;
     private PcGridAdapter pcGridAdapter;
     private AppGridAdapter homeGamesAdapter;
     private ComputerDetails homeGamesComputer;
     private String homeGamesLoadedUuid;
     private String selectedHomePcUuid;
+    private String pendingInviteUri;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
@@ -102,6 +107,13 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
                     // Force a keypair to be generated early to avoid discovery delays
                     new AndroidCryptoProvider(PcView.this).getClientCertificate();
+
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            maybeProcessPendingInvite();
+                        }
+                    });
                 }
             }.start();
         }
@@ -183,6 +195,22 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 HelpLauncher.launchSetupGuide(PcView.this);
             }
         });
+
+        View joinInviteButton = findViewById(R.id.ultimateJoinInviteButton);
+        if (joinInviteButton != null) {
+            joinInviteButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    LuarInviteHelper.showJoinInviteDialog(PcView.this, "",
+                            new LuarInviteHelper.InviteSubmitCallback() {
+                                @Override
+                                public void onSubmit(String inviteCode) {
+                                    startInviteJoin(inviteCode);
+                                }
+                            });
+                }
+            });
+        }
 
         // Lift the bottom nav above the system navigation bar (edge-to-edge).
         applyBottomNavInsets();
@@ -373,7 +401,66 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         initializeViews();
 
+        extractInviteFromIntent(getIntent());
         UltimateUpdateHelper.checkForUpdatesOnStartup(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        extractInviteFromIntent(intent);
+        maybeProcessPendingInvite();
+    }
+
+    private void extractInviteFromIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String extra = intent.getStringExtra(EXTRA_LUAR_INVITE_URI);
+        if (extra != null && LuarInviteParser.isInviteUri(extra)) {
+            pendingInviteUri = extra.trim();
+            intent.removeExtra(EXTRA_LUAR_INVITE_URI);
+            return;
+        }
+        String data = intent.getDataString();
+        if (data != null && LuarInviteParser.isInviteUri(data)) {
+            pendingInviteUri = data.trim();
+            intent.setData(null);
+        }
+    }
+
+    private void maybeProcessPendingInvite() {
+        if (pendingInviteUri == null || managerBinder == null || isFinishing()) {
+            return;
+        }
+        String invite = pendingInviteUri;
+        pendingInviteUri = null;
+        startInviteJoin(invite);
+    }
+
+    private void startInviteJoin(String rawInvite) {
+        if (managerBinder == null) {
+            pendingInviteUri = rawInvite;
+            Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+            return;
+        }
+        LuarInviteHelper.joinInvite(PcView.this, managerBinder, rawInvite, new LuarInviteHelper.Listener() {
+            @Override
+            public void onBeforeNetworkWork() {
+                stopComputerUpdates(true);
+            }
+
+            @Override
+            public void onPairedSuccess(ComputerDetails computer, boolean newlyPaired) {
+                doAppList(computer, newlyPaired, false);
+            }
+
+            @Override
+            public void onFinishedOrFailed() {
+                startComputerUpdates();
+            }
+        });
     }
 
     private void startComputerUpdates() {
