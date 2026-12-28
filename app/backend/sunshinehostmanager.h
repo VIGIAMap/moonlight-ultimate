@@ -121,7 +121,9 @@ public:
     Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
                                const QString& username, const QString& password);
     Q_INVOKABLE void fetchSunshineApps(const QString& username, const QString& password);
-    Q_INVOKABLE void addSunshineApp(const QString& name, const QString& launchTarget);
+    Q_INVOKABLE void addSunshineApp(const QString& name, const QString& launchTarget,
+                                    const QString& coverPath = QString(),
+                                    const QString& source = QString());
     Q_INVOKABLE void syncGamesToSunshine(const QVariantList& games);
     Q_INVOKABLE void createInvite();
     Q_INVOKABLE void cancelInvite();

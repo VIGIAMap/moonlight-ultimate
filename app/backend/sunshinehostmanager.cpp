@@ -3,16 +3,22 @@
 
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QFont>
 #include <QGuiApplication>
 #include <QHostAddress>
 #include <QHostInfo>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QPen>
 #include <QNetworkAccessManager>
 #include <QNetworkAddressEntry>
 #include <QNetworkInterface>
@@ -674,12 +680,115 @@ void SunshineHostManager::setSyncBusy(bool busy)
     }
 }
 
-void SunshineHostManager::addSunshineApp(const QString& name, const QString& launchTarget)
+namespace {
+
+QString prepareSunshineCoverPng(const QString& name, const QString& source, const QString& coverPath)
+{
+    const QString coversDirPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/covers");
+    QDir coversDir(coversDirPath);
+    if (!coversDir.exists() && !coversDir.mkpath(QStringLiteral("."))) {
+        return QString();
+    }
+
+    const QByteArray key = QCryptographicHash::hash(
+        (source + QLatin1Char('|') + name + QLatin1Char('|') + coverPath).toUtf8(),
+        QCryptographicHash::Sha256).toHex().left(16);
+    const QString pngPath = coversDir.filePath(QString::fromLatin1(key) + QStringLiteral(".png"));
+
+    if (!coverPath.isEmpty()) {
+        QImage srcImg(coverPath);
+        if (!srcImg.isNull()) {
+            const QImage scaled = (srcImg.width() > 600 || srcImg.height() > 900)
+                ? srcImg.scaled(600, 900, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                : srcImg;
+            if (scaled.save(pngPath, "PNG")) {
+                return QDir::toNativeSeparators(pngPath);
+            }
+        }
+    }
+
+    // Generate a crisp branded 600x900 PNG poster so Desktop & Android APK always show art.
+    QImage poster(600, 900, QImage::Format_ARGB32);
+    QColor topColor(13, 23, 33);
+    QColor bottomColor(23, 55, 70);
+    QColor accentColor(53, 214, 232);
+    const QString srcLower = source.toLower();
+    if (srcLower == QLatin1String("steam")) {
+        topColor = QColor(23, 42, 64);
+        bottomColor = QColor(27, 40, 56);
+        accentColor = QColor(102, 192, 244);
+    } else if (srcLower == QLatin1String("epic")) {
+        topColor = QColor(24, 24, 30);
+        bottomColor = QColor(12, 12, 16);
+        accentColor = QColor(53, 214, 232);
+    } else if (srcLower == QLatin1String("gog")) {
+        topColor = QColor(58, 28, 94);
+        bottomColor = QColor(28, 14, 48);
+        accentColor = QColor(192, 132, 252);
+    }
+
+    QPainter painter(&poster);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+
+    QLinearGradient grad(0, 0, 600, 900);
+    grad.setColorAt(0.0, topColor);
+    grad.setColorAt(1.0, bottomColor);
+    painter.fillRect(poster.rect(), grad);
+
+    // Subtle accent border & top bar
+    painter.setPen(QPen(accentColor, 6));
+    painter.drawRoundedRect(QRect(18, 18, 564, 864), 28, 28);
+
+    // Store badge pill
+    const QString badgeText = source.trimmed().isEmpty()
+        ? QStringLiteral("LUAR PLAY")
+        : source.trimmed().toUpper();
+    QFont badgeFont;
+    badgeFont.setPixelSize(26);
+    badgeFont.setBold(true);
+    painter.setFont(badgeFont);
+    painter.setBrush(accentColor);
+    painter.setPen(Qt::NoPen);
+    painter.drawRoundedRect(QRect(60, 74, 200, 56), 28, 28);
+    painter.setPen(QColor(11, 17, 24));
+    painter.drawText(QRect(60, 74, 200, 56), Qt::AlignCenter, badgeText);
+
+    // Center title
+    QFont titleFont;
+    titleFont.setPixelSize(52);
+    titleFont.setBold(true);
+    painter.setFont(titleFont);
+    painter.setPen(QColor(234, 242, 248));
+    painter.drawText(QRect(56, 260, 488, 380), Qt::AlignCenter | Qt::TextWordWrap, name);
+
+    // Footer brand mark
+    QFont footFont;
+    footFont.setPixelSize(22);
+    footFont.setBold(true);
+    painter.setFont(footFont);
+    painter.setPen(accentColor);
+    painter.drawText(QRect(56, 790, 488, 48), Qt::AlignCenter, QStringLiteral("LUAR PLAY"));
+    painter.end();
+
+    if (poster.save(pngPath, "PNG")) {
+        return QDir::toNativeSeparators(pngPath);
+    }
+    return QString();
+}
+
+} // namespace
+
+void SunshineHostManager::addSunshineApp(const QString& name, const QString& launchTarget,
+                                         const QString& coverPath, const QString& source)
 {
     QVariantList single;
     QVariantMap item;
     item.insert(QStringLiteral("name"), name);
     item.insert(QStringLiteral("launchTarget"), launchTarget);
+    item.insert(QStringLiteral("coverPath"), coverPath);
+    item.insert(QStringLiteral("source"), source);
     single.append(item);
     syncGamesToSunshine(single);
 }
@@ -778,12 +887,15 @@ void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int add
     const QVariantMap entry = remaining.takeFirst().toMap();
     const QString name = entry.value(QStringLiteral("name")).toString().trimmed();
     const QString target = entry.value(QStringLiteral("launchTarget")).toString().trimmed();
+    const QString coverPath = entry.value(QStringLiteral("coverPath")).toString().trimmed();
+    const QString source = entry.value(QStringLiteral("source")).toString().trimmed();
+    const QString pngCover = prepareSunshineCoverPng(name, source, coverPath);
 
     QJsonObject payload;
     payload.insert(QStringLiteral("index"), -1);
     payload.insert(QStringLiteral("name"), name);
     payload.insert(QStringLiteral("output"), QString());
-    payload.insert(QStringLiteral("image-path"), QString());
+    payload.insert(QStringLiteral("image-path"), pngCover);
 
     const bool isUri = target.startsWith(QLatin1String("steam://"), Qt::CaseInsensitive) ||
                        target.startsWith(QLatin1String("com.epicgames.launcher://"), Qt::CaseInsensitive);
