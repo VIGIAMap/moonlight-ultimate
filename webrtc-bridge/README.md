@@ -1,4 +1,6 @@
-# Luar Play WebRTC Bridge (Fase 3.2)
+# Luar Play WebRTC Bridge (Fase 3.2 — Experimental)
+
+> **Estado: Experimental (MVP).** Recomendamos **Luar Play Desktop** e **Luar Play Android** para jogar no dia a dia com aceleração por hardware e suporte completo a áudio/input.
 
 Serviço *sidecar* leve em **Rust** (GPLv3) que permite ao **Luar Play Web (`web/`)** ligar-se diretamente ao PC Host pelo browser, sem instalar cliente nativo:
 
