@@ -355,4 +355,16 @@ Internet disponível: %2$s
     <string name="ultimate_settings_tab_advanced">Avançadas</string>
     <string name="ultimate_settings_tab_about">Sobre</string>
     <string name="summary_hdr_disabled_h264">O HDR não está disponível enquanto o H.264 estiver forçado. Escolhe Automático, HEVC ou AV1 para ativar o HDR.</string>
+    <string name="ultimate_join_invite">CONVITE</string>
+    <string name="ultimate_invite_title">Entrar por Convite</string>
+    <string name="ultimate_invite_dialog_message">Cole o link de convite luar://pair?… recebido do PC Host. Não é preciso digitar PIN de 4 dígitos.</string>
+    <string name="ultimate_invite_connect_button">Ligar</string>
+    <string name="ultimate_invite_invalid">Link de convite inválido. Deve começar por luar://pair?…</string>
+    <string name="ultimate_invite_connecting">A ligar a %1$s…</string>
+    <string name="ultimate_invite_unreachable">Não foi possível alcançar %1$s. Verifique se estão na mesma rede ou no Tailscale e se o convite não expirou.</string>
+    <string name="ultimate_invite_host_offline">Não foi possível ligar ao Sunshine em %1$s (porta 47989).</string>
+    <string name="ultimate_invite_waiting_accept">Pedido enviado para %1$s! Clique em «Aceitar Ligação» no PC Host…</string>
+    <string name="ultimate_invite_expired">Convite expirado ou inválido. Gere um novo convite no PC Host.</string>
+    <string name="ultimate_invite_send_failed">Não foi possível entregar o pedido de pareamento ao PC Host.</string>
+    <string name="ultimate_invite_success">Pareado com sucesso!</string>
 </resources>

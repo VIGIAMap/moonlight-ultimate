@@ -429,4 +429,16 @@ Internet available: %2$s
     <string name="ultimate_settings_tab_advanced">Advanced</string>
     <string name="ultimate_settings_tab_about">About</string>
     <string name="summary_hdr_disabled_h264">HDR is unavailable while H.264 is forced. Choose Auto, HEVC, or AV1 to enable HDR.</string>
+    <string name="ultimate_join_invite">JOIN INVITE</string>
+    <string name="ultimate_invite_title">Join by Invite</string>
+    <string name="ultimate_invite_dialog_message">Paste the luar://pair?… invite link from your Host PC. No 4-digit PIN is required.</string>
+    <string name="ultimate_invite_connect_button">Connect</string>
+    <string name="ultimate_invite_invalid">Invalid invite link. It must start with luar://pair?…</string>
+    <string name="ultimate_invite_connecting">Connecting to %1$s…</string>
+    <string name="ultimate_invite_unreachable">Could not reach %1$s. Check that you are on the same LAN or Tailscale and that the invite has not expired.</string>
+    <string name="ultimate_invite_host_offline">Could not connect to Sunshine on %1$s (port 47989).</string>
+    <string name="ultimate_invite_waiting_accept">Request sent to %1$s! Tap «Aceitar Ligação» on the Host PC…</string>
+    <string name="ultimate_invite_expired">Invite expired or invalid. Generate a new invite on the Host PC.</string>
+    <string name="ultimate_invite_send_failed">Could not deliver pairing request to the Host PC.</string>
+    <string name="ultimate_invite_success">Paired successfully!</string>
 </resources>

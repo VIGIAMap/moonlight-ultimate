@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.17'
+        default: 'android-12.2-ultimate.18'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -175,6 +175,17 @@ jobs:
               fallback) plus `clipToPadding=false` so items never sit behind the
               Android navigation bar, and organized Settings into 5 pill tabs
               (**Streaming**, **Audio**, **Controls**, **Advanced**, **About**).
+          New in ultimate.18:
+            - Parsec-style 1-click invite pairing (`LuarInviteParser`,
+              `LuarInviteHelper`): connects to temporary `luar://pair?...`
+              invites created by **Luar Play Desktop**, probes LAN/Tailscale
+              automatically, sends `POST /pair-request` with an auto-generated
+              PIN (no manual PIN typing), and waits for the host to click
+              **Aceitar Ligação**.
+            - Android integration: added `CONVITE` / `JOIN INVITE` button on
+              Home (portrait & landscape), clipboard auto-fill dialog, direct
+              `luar://pair` deep-link handler in `PcView`, and auto-detection
+              when pasting an invite link inside **Add Computer Manually**.
 
           ### Install (sideload)
 
@@ -202,7 +213,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.17)"
+          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.18)"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
