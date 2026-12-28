@@ -19,9 +19,14 @@ ApplicationWindow {
     property bool clearOnBack: false
 
     id: window
-    width: 1280
-    height: 600
+    width: 1320
+    height: 740
+    minimumWidth: 960
+    minimumHeight: 600
     color: "#0B1118"
+
+    property bool isDashboardPage: !(stackView.currentItem instanceof SettingsView) &&
+                                   !(stackView.currentItem instanceof HostView)
 
     // Moonlight Ultimate visual foundation. Keep the native Qt Quick Controls
     // stack to preserve startup time, input handling, and streaming performance.
@@ -125,19 +130,19 @@ ApplicationWindow {
         border.width: 1
         z: 2
 
-        Column {
+        ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 8
+            anchors.margins: 12
+            spacing: 4
 
             Row {
-                width: parent.width
-                height: 66
+                Layout.fillWidth: true
+                Layout.preferredHeight: 60
                 spacing: 10
                 Label {
                     text: "M"
                     color: "#35D6E8"
-                    font.pixelSize: 38
+                    font.pixelSize: 36
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -160,53 +165,40 @@ ApplicationWindow {
             }
 
             Rectangle {
-                width: parent.width
-                height: 1
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
                 color: "#203746"
             }
 
             Label {
-                text: "WORKSPACE"
-                color: "#71899A"
-                font.pixelSize: 10
-                font.bold: true
-                font.letterSpacing: 1.5
-                leftPadding: 8
-                topPadding: 12
-                bottomPadding: 4
-            }
-
-            Label {
+                Layout.fillWidth: true
                 text: "MENU PRINCIPAL"
                 color: "#71899A"
                 font.pixelSize: 10
                 font.bold: true
                 font.letterSpacing: 1.5
                 leftPadding: 8
-                topPadding: 12
+                topPadding: 10
                 bottomPadding: 4
             }
 
             Repeater {
                 model: [
                     { title: "Início", glyph: "⌂", page: "home" },
-                    { title: "Computadores", glyph: "▣", page: "pcs" },
-                    { title: "Partilhar PC (Host)", glyph: "◎", page: "host" },
                     { title: "Jogos", glyph: "♧", page: "games" },
-                    { title: "Biblioteca", glyph: "▦", page: "library" },
+                    { title: "Partilhar PC (Host)", glyph: "◎", page: "host" },
                     { title: "Definições", glyph: "⚙", page: "settings" },
-                    { title: "Desempenho", glyph: "⌁", page: "performance" },
-                    { title: "Perfil", glyph: "♙", page: "profile" }
+                    { title: StreamingPreferences.showPerformanceOverlay ? "Overlay FPS (ON)" : "Overlay FPS", glyph: "⌁", page: "performance" },
+                    { title: "Atualizações", glyph: "↓", page: "updates" }
                 ]
 
                 delegate: ItemDelegate {
-                    width: ultimateSidebar.width - 28
-                    height: 46
-                    highlighted: (modelData.page === "settings" && stackView.currentItem instanceof SettingsView) ||
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    highlighted: (modelData.page === "home" && stackView.currentItem instanceof PcView) ||
+                                 (modelData.page === "games" && stackView.currentItem instanceof AppView) ||
                                  (modelData.page === "host" && stackView.currentItem instanceof HostView) ||
-                                 ((modelData.page === "home" || modelData.page === "pcs" || modelData.page === "games" || modelData.page === "library") &&
-                                  !(stackView.currentItem instanceof SettingsView) &&
-                                  !(stackView.currentItem instanceof HostView))
+                                 (modelData.page === "settings" && stackView.currentItem instanceof SettingsView)
                     background: Rectangle {
                         radius: 9
                         color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
@@ -214,18 +206,19 @@ ApplicationWindow {
                         border.color: "#35D6E8"
                     }
                     contentItem: Row {
-                        spacing: 13
+                        spacing: 12
                         Label {
                             text: modelData.glyph
                             color: parent.parent.highlighted ? "#35D6E8" : "#AFC2D0"
-                            font.pixelSize: 20
-                            width: 24
+                            font.pixelSize: 18
+                            width: 22
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Label {
                             text: modelData.title
                             color: "#EAF2F8"
                             font.pixelSize: 13
+                            elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
@@ -234,23 +227,28 @@ ApplicationWindow {
                             navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
                         } else if (modelData.page === "host") {
                             navigateTo("qrc:/gui/HostView.qml", HostView)
+                        } else if (modelData.page === "performance") {
+                            StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
+                            StreamingPreferences.save()
+                        } else if (modelData.page === "updates") {
+                            AutoUpdateChecker.start()
                         } else {
-                            // Host and game navigation stays on the original Moonlight
-                            // models and launch flow. Dedicated pages are added separately.
                             navigateTo(initialView, PcView)
                         }
                     }
                 }
             }
 
-            Item { width: 1; height: 1; Layout.fillHeight: true }
+            Item { Layout.fillHeight: true }
 
             Rectangle {
-                width: parent.width
-                height: 1
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
                 color: "#203746"
             }
             Row {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
                 spacing: 10
                 Rectangle {
                     width: 36
@@ -287,7 +285,7 @@ ApplicationWindow {
         }
     }
 
-    // Dashboard title and context
+    // Dashboard title and context (only shown on dashboard views)
     Column {
         id: ultimateHeader
         anchors.left: ultimateSidebar.right
@@ -297,6 +295,7 @@ ApplicationWindow {
         anchors.right: ultimateRightPanel.left
         anchors.rightMargin: 20
         spacing: 5
+        visible: window.isDashboardPage
         z: 1
 
         Label {
@@ -325,7 +324,7 @@ ApplicationWindow {
         width: 266
         height: 40
         placeholderText: "Pesquisar PCs ou jogos…"
-        visible: window.width > 1100
+        visible: window.isDashboardPage && window.width > 1100
         onTextChanged: {
             var current = stackView.currentItem
             if (current && "searchFilter" in current) {
@@ -349,13 +348,22 @@ ApplicationWindow {
         color: "#0D1A24"
         border.color: "#1E3B4B"
         border.width: 1
-        visible: window.width > 1100
+        clip: true
+        visible: window.isDashboardPage && window.width > 1100
         z: 1
 
-        Column {
+        Flickable {
             anchors.fill: parent
-            anchors.margins: 16
-            spacing: 13
+            anchors.margins: 14
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: rightPanelCol.implicitHeight
+
+            Column {
+                id: rightPanelCol
+                width: parent.width
+                spacing: 8
 
             Label {
                 text: "PERFIL DE STREAMING"
@@ -442,6 +450,7 @@ ApplicationWindow {
                     StreamingPreferences.save()
                 }
             }
+            }
         }
     }
 
@@ -456,6 +465,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
         color: "transparent"
+        visible: window.isDashboardPage
         z: 1
 
         Row {
@@ -528,9 +538,10 @@ ApplicationWindow {
         id: stackView
         anchors.fill: parent
         anchors.leftMargin: ultimateSidebar.width + 16
-        anchors.topMargin: 82
-        anchors.rightMargin: window.width > 1100 ? 290 : 16
-        anchors.bottomMargin: 96
+        anchors.topMargin: window.isDashboardPage ? 82 : 12
+        anchors.rightMargin: (window.isDashboardPage && window.width > 1100) ? 298 : 16
+        anchors.bottomMargin: window.isDashboardPage ? 96 : 12
+        clip: true
         focus: true
 
         Component.onCompleted: {

@@ -130,14 +130,14 @@ CenteredGridView {
                 spacing: 4
 
                 Label {
-                    text: qsTr("Your gaming PCs")
+                    text: qsTr("Os teus PCs de jogo")
                     color: "#EAF2F8"
                     font.pointSize: 22
                     font.bold: true
                 }
 
                 Label {
-                    text: qsTr("Choose a host to browse games and start streaming.")
+                    text: qsTr("Escolhe um PC para ver os jogos e iniciar a transmissão.")
                     color: "#9FB2C2"
                     font.pointSize: 11
                     wrapMode: Text.Wrap
