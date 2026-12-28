@@ -76,7 +76,8 @@ jobs:
           name: Moonlight-${{ runner.os }}-x64-${{ env.CI_VERSION }}
           path: |
             build/deploy-x64-release/*
-            build/installer-x64-release/MoonlightUltimate-win-x64.zip
+            build/installer-x64-release/LuarPlay-win-x64.zip
+            build/installer-release/LuarPlaySetup-*.exe
           if-no-files-found: error
 
       - name: Upload Binaries (Windows arm64)
@@ -85,7 +86,7 @@ jobs:
           name: Moonlight-${{ runner.os }}-arm64-${{ env.CI_VERSION }}
           path: |
             build/deploy-arm64-release/*
-            build/installer-arm64-release/MoonlightUltimate-win-arm64.zip
+            build/installer-arm64-release/LuarPlay-win-arm64.zip
           if-no-files-found: error
 
       - name: Upload Symbols

@@ -1,11 +1,13 @@
 QT += core quick network quickcontrols2 svg
 CONFIG += c++17
 
-unix:!macx {
-    TARGET = moonlight
-} else {
+win32 {
+    TARGET = LuarPlay
+} else:macx {
     # On macOS, this is the name displayed in the global menu bar
     TARGET = Moonlight
+} else {
+    TARGET = moonlight
 }
 
 include(../globaldefs.pri)
@@ -548,9 +550,9 @@ unix:!macx: {
 }
 win32 {
     RC_ICONS = moonlight.ico
-    QMAKE_TARGET_COMPANY = Moonlight Game Streaming Project
-    QMAKE_TARGET_DESCRIPTION = Moonlight Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Moonlight
+    QMAKE_TARGET_COMPANY = Luar Play (Moonlight Game Streaming Project)
+    QMAKE_TARGET_DESCRIPTION = Luar Play Game Streaming Client & Host
+    QMAKE_TARGET_PRODUCT = Luar Play
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Moonlight.exe.manifest

@@ -85,6 +85,7 @@ jobs:
           find artifacts -type f \( \
             -name 'LuarPlay-win-x64.zip' -o \
             -name 'LuarPlay-win-arm64.zip' -o \
+            -name 'LuarPlaySetup-*.exe' -o \
             -name 'MoonlightUltimate-win-x64.zip' -o \
             -name 'MoonlightUltimate-win-arm64.zip' -o \
             -name '*.AppImage' -o \
@@ -107,8 +108,9 @@ jobs:
           Built from \`moonlight-ultimate\` (GPLv3, upstream Moonlight Qt + Sunshine sidecar Host Manager).
 
           ### Packages
-          - **Windows x64:** \`MoonlightUltimate-win-x64.zip\`
-          - **Windows ARM64:** \`MoonlightUltimate-win-arm64.zip\`
+          - **Windows Installer:** \`LuarPlaySetup-*.exe\`
+          - **Windows x64 (portable/update):** \`LuarPlay-win-x64.zip\` (\`LuarPlay.exe\`)
+          - **Windows ARM64 (portable/update):** \`LuarPlay-win-arm64.zip\` (\`LuarPlay.exe\`)
           - **Linux:** AppImage
           - **Checksums:** \`SHA256SUMS.txt\` (SHA-256 verification for automatic updates)
           EOF

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$ExpectedSha256,
     [Parameter(Mandatory = $true)][string]$InstallDirectory,
     [Parameter(Mandatory = $true)][int]$ProcessId,
-    [string]$ExecutableName = "Moonlight.exe"
+    [string]$ExecutableName = "LuarPlay.exe"
 )
 
 $ErrorActionPreference = "Stop"
@@ -60,10 +60,15 @@ try {
         Fail "Package payload is empty."
     }
 
-    # Validate the executable before touching the current installation.
+    # Validate the executable before touching the current installation (supports legacy Moonlight.exe payloads).
     $stagedExecutable = Join-Path $payload $ExecutableName
     if (-not (Test-Path -LiteralPath $stagedExecutable -PathType Leaf)) {
-        Fail "Package payload does not contain the expected application executable."
+        if (Test-Path -LiteralPath (Join-Path $payload "Moonlight.exe") -PathType Leaf) {
+            $ExecutableName = "Moonlight.exe"
+            $stagedExecutable = Join-Path $payload $ExecutableName
+        } else {
+            Fail "Package payload does not contain the expected application executable."
+        }
     }
 
     # Bound expanded payload size to reduce decompression-bomb risk.
