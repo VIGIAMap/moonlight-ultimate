@@ -64,6 +64,7 @@
 #include "backend/autoupdatechecker.h"
 #include "backend/localgamelibrary.h"
 #include "backend/localgameoverlay.h"
+#include "backend/systemoptimizer.h"
 #include "backend/sunshinehostmanager.h"
 #include "backend/computermanager.h"
 #include "backend/systemproperties.h"
@@ -1009,6 +1010,11 @@ int main(int argc, char *argv[])
                                                [](QQmlEngine*, QJSEngine*) -> QObject* {
                                                    return new LocalGameOverlay();
                                                });
+    qmlRegisterSingletonType<SystemOptimizer>("SystemOptimizer", 1, 0,
+                                              "SystemOptimizer",
+                                              [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                                  return new SystemOptimizer();
+                                              });
     qmlRegisterSingletonType<SunshineHostManager>("SunshineHostManager", 1, 0,
                                                   "SunshineHostManager",
                                                   [](QQmlEngine*, QJSEngine*) -> QObject* {
