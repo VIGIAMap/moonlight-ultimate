@@ -6,6 +6,7 @@ import QtQuick.Controls.Material 2.2
 
 import ComputerManager 1.0
 import AutoUpdateChecker 1.0
+import LocalGameOverlay 1.0
 import SunshineHostManager 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
@@ -50,7 +51,8 @@ ApplicationWindow {
     }
 
     property bool isDashboardPage: !(stackView.currentItem instanceof SettingsView) &&
-                                   !(stackView.currentItem instanceof HostView)
+                                   !(stackView.currentItem instanceof HostView) &&
+                                   !(stackView.currentItem instanceof LocalGamesView)
 
     function openJoinInviteDialog(prefillCode) {
         if (prefillCode && prefillCode.length > 0) {
@@ -250,7 +252,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     implicitHeight: 40
                     highlighted: (modelData.page === "home" && stackView.currentItem instanceof PcView) ||
-                                 (modelData.page === "games" && stackView.currentItem instanceof AppView) ||
+                                 (modelData.page === "games" && (stackView.currentItem instanceof AppView || stackView.currentItem instanceof LocalGamesView)) ||
                                  (modelData.page === "host" && stackView.currentItem instanceof HostView) ||
                                  (modelData.page === "settings" && stackView.currentItem instanceof SettingsView)
                     background: Rectangle {
@@ -279,6 +281,8 @@ ApplicationWindow {
                     onClicked: {
                         if (modelData.page === "settings") {
                             navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                        } else if (modelData.page === "games") {
+                            navigateTo("qrc:/gui/LocalGamesView.qml", LocalGamesView)
                         } else if (modelData.page === "host") {
                             navigateTo("qrc:/gui/HostView.qml", HostView)
                         } else if (modelData.page === "performance") {
@@ -338,7 +342,7 @@ ApplicationWindow {
                             font.bold: true
                         }
                         Label {
-                            text: qsTr("Tema • Open-Source GPLv3")
+                            text: "v" + SystemProperties.versionString + " · " + qsTr("Tema")
                             color: luarTheme.fgSubtle
                             font.pixelSize: 10
                         }
@@ -589,11 +593,11 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { title: "Desempenho", subtitle: "Overlay de estatísticas", glyph: "▥", action: "performance" },
+                    { title: "Desempenho", subtitle: "Overlay de stream", glyph: "▥", action: "performance" },
+                    { title: LocalGameOverlay.visible ? "Overlay Local (ON)" : "Overlay Local", subtitle: LocalGameOverlay.hotkeyLabel, glyph: "◩", action: "localOverlay" },
                     { title: "Perfis", subtitle: "Resolução e qualidade", glyph: "▰", action: "settings" },
-                    { title: "Rede", subtitle: "Definições de ligação", glyph: "⌁", action: "settings" },
-                    { title: "Integração Windows", subtitle: "Controlos nativos", glyph: "⊞", action: "windows" },
-                    { title: "Atualizações", subtitle: "Versão do Luar Play", glyph: "↓", action: "updates" }
+                    { title: "Jogos Locais", subtitle: "Steam, Epic e GOG", glyph: "♧", action: "localGames" },
+                    { title: "Partilhar PC", subtitle: "Host & Convite", glyph: "◎", action: "host" }
                 ]
 
                 delegate: Rectangle {
@@ -636,10 +640,14 @@ ApplicationWindow {
                             if (modelData.action === "performance") {
                                 StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
                                 StreamingPreferences.save()
+                            } else if (modelData.action === "localOverlay") {
+                                LocalGameOverlay.toggle()
                             } else if (modelData.action === "settings") {
                                 navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
-                            } else if (modelData.action === "updates") {
-                                updateButton.openUpdateCheck()
+                            } else if (modelData.action === "localGames") {
+                                navigateTo("qrc:/gui/LocalGamesView.qml", LocalGamesView)
+                            } else if (modelData.action === "host") {
+                                navigateTo("qrc:/gui/HostView.qml", HostView)
                             }
                         }
                     }
@@ -1696,5 +1704,10 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Zero-injection click-through local overlay (Ctrl + Shift + O)
+    LocalOverlayWindow {
+        id: localOverlayWindow
     }
 }

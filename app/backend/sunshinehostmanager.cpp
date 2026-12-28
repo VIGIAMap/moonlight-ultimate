@@ -21,6 +21,7 @@
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -655,6 +656,167 @@ void SunshineHostManager::setAppsBusy(bool busy)
         m_appsBusy = busy;
         emit appsBusyChanged();
     }
+}
+
+void SunshineHostManager::setSyncFeedback(const QString& text)
+{
+    if (m_syncFeedback != text) {
+        m_syncFeedback = text;
+        emit syncFeedbackChanged();
+    }
+}
+
+void SunshineHostManager::setSyncBusy(bool busy)
+{
+    if (m_syncBusy != busy) {
+        m_syncBusy = busy;
+        emit syncBusyChanged();
+    }
+}
+
+void SunshineHostManager::addSunshineApp(const QString& name, const QString& launchTarget)
+{
+    QVariantList single;
+    QVariantMap item;
+    item.insert(QStringLiteral("name"), name);
+    item.insert(QStringLiteral("launchTarget"), launchTarget);
+    single.append(item);
+    syncGamesToSunshine(single);
+}
+
+void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
+{
+    if (m_syncBusy) {
+        return;
+    }
+    if (games.isEmpty()) {
+        setSyncFeedback(tr("Nenhum jogo selecionado para sincronizar."));
+        return;
+    }
+
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(QString(), QString(), effectiveUser, effectivePass)) {
+        setSyncFeedback(tr("Guarde primeiro as credenciais do Sunshine em «Partilhar PC (Host)»."));
+        return;
+    }
+
+    setSyncBusy(true);
+    setSyncFeedback(tr("A comparar jogos com o Sunshine local…"));
+
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps"),
+                                                    effectiveUser, effectivePass);
+    QNetworkReply* reply = m_nam->get(request);
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, games, effectiveUser, effectivePass]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = reply->readAll();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+
+        if (httpStatus == 401 || httpStatus == 403) {
+            setSyncBusy(false);
+            setSyncFeedback(tr("Credenciais do Sunshine inválidas (HTTP %1).").arg(httpStatus));
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            setSyncBusy(false);
+            setSyncFeedback(tr("Sunshine local indisponível (porta 47990)."));
+            return;
+        }
+
+        QSet<QString> existingNames;
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (doc.isObject()) {
+            const QJsonArray arr = doc.object().value(QStringLiteral("apps")).toArray();
+            for (const QJsonValue& val : arr) {
+                if (val.isObject()) {
+                    existingNames.insert(val.toObject().value(QStringLiteral("name")).toString().trimmed().toLower());
+                }
+            }
+        }
+
+        QVariantList queue;
+        int skipped = 0;
+        for (const QVariant& v : games) {
+            const QVariantMap map = v.toMap();
+            const QString name = map.value(QStringLiteral("name")).toString().trimmed();
+            const QString target = map.value(QStringLiteral("launchTarget")).toString().trimmed();
+            if (name.isEmpty() || target.isEmpty()) {
+                continue;
+            }
+            if (existingNames.contains(name.toLower())) {
+                ++skipped;
+                continue;
+            }
+            existingNames.insert(name.toLower());
+            queue.append(map);
+        }
+
+        if (queue.isEmpty()) {
+            setSyncBusy(false);
+            setSyncFeedback(tr("Tudo sincronizado! (%1 jogo(s) já existiam no Sunshine).").arg(skipped));
+            return;
+        }
+
+        postNextSunshineApp(queue, 0, skipped, effectiveUser, effectivePass);
+    });
+}
+
+void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int addedCount, int skippedCount,
+                                              const QString& username, const QString& password)
+{
+    if (queue.isEmpty()) {
+        setSyncBusy(false);
+        setSyncFeedback(tr("Sincronizado: %1 adicionado(s), %2 já existente(s).").arg(addedCount).arg(skippedCount));
+        fetchSunshineApps(username, password);
+        return;
+    }
+
+    QVariantList remaining = queue;
+    const QVariantMap entry = remaining.takeFirst().toMap();
+    const QString name = entry.value(QStringLiteral("name")).toString().trimmed();
+    const QString target = entry.value(QStringLiteral("launchTarget")).toString().trimmed();
+
+    QJsonObject payload;
+    payload.insert(QStringLiteral("index"), -1);
+    payload.insert(QStringLiteral("name"), name);
+    payload.insert(QStringLiteral("output"), QString());
+    payload.insert(QStringLiteral("image-path"), QString());
+
+    const bool isUri = target.startsWith(QLatin1String("steam://"), Qt::CaseInsensitive) ||
+                       target.startsWith(QLatin1String("com.epicgames.launcher://"), Qt::CaseInsensitive);
+    if (isUri) {
+        QJsonArray detached;
+#ifdef Q_OS_WIN
+        detached.append(QStringLiteral("cmd /c start \"\" \"") + target + QStringLiteral("\""));
+#else
+        detached.append(QStringLiteral("xdg-open \"") + target + QStringLiteral("\""));
+#endif
+        payload.insert(QStringLiteral("cmd"), QString());
+        payload.insert(QStringLiteral("detached"), detached);
+    } else {
+        payload.insert(QStringLiteral("cmd"), target);
+        payload.insert(QStringLiteral("detached"), QJsonArray());
+    }
+
+    setSyncFeedback(tr("A adicionar «%1» ao Sunshine…").arg(name));
+
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps"), username, password);
+    QNetworkReply* reply = m_nam->post(request, QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, remaining, addedCount, skippedCount, username, password]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+
+        const int nextAdded = (netError == QNetworkReply::NoError && httpStatus >= 200 && httpStatus < 300)
+            ? (addedCount + 1)
+            : addedCount;
+        postNextSunshineApp(remaining, nextAdded, skippedCount, username, password);
+    });
 }
 
 void SunshineHostManager::setInviteFeedback(const QString& text)
