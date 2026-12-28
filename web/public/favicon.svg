@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="luarBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1118"/>
+      <stop offset="100%" stop-color="#132638"/>
+    </linearGradient>
+    <linearGradient id="luarMoon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#86EFFC"/>
+      <stop offset="100%" stop-color="#0EA5C9"/>
+    </linearGradient>
+    <linearGradient id="luarPlay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D6F0F8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#luarBg)" stroke="#35D6E8" stroke-width="6" stroke-opacity="0.78"/>
+  <path d="M 156.78 60.18 A 78 78 0 1 0 186.93 173.23 A 62 62 0 1 1 156.78 60.18 Z" fill="url(#luarMoon)"/>
+  <path d="M 122 96 L 122 160 L 178 128 Z" fill="url(#luarPlay)" stroke="#F4FAFF" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M 177 52 L 181 64 L 193 68 L 181 72 L 177 84 L 173 72 L 161 68 L 173 64 Z" fill="#BEF7FF"/>
+</svg>
