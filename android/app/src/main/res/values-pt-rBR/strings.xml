@@ -374,4 +374,17 @@ Internet disponível: %2$s
     <string name="ultimate_invite_expired">Convite expirado ou inválido. Gere um novo convite no PC Host.</string>
     <string name="ultimate_invite_send_failed">Não foi possível enviar o pedido de pareamento ao PC Host.</string>
     <string name="ultimate_invite_success">Pareado com sucesso!</string>
+    <string name="ultimate_theme_title">Aparência e tema</string>
+    <string name="ultimate_theme_luar">Luar Cyan</string>
+    <string name="ultimate_theme_obsidian">Obsidian</string>
+    <string name="ultimate_theme_ember">Ember</string>
+    <string name="ultimate_theme_paper">Paper (Claro)</string>
+    <string name="ultimate_whats_new_pref_title">Ver novidades</string>
+    <string name="ultimate_whats_new_pref_summary">Ver o que mudou nesta versão.</string>
+    <string name="ultimate_whats_new_title">Novidades do Luar Play %1$s</string>
+    <string name="ultimate_whats_new_body">• Design System de 14 tokens com 4 temas (Luar Cyan, Obsidian, Ember, Paper).\n• Pareamento 1-clique estilo Parsec (links luar://pair, sem digitar PIN).\n• Diagnóstico rápido em 1 clique (sem senhas ou tokens).\n• Atualizador in-app via GitHub com verificação SHA-256.</string>
+    <string name="ultimate_whats_new_ok">Entendi</string>
+    <string name="ultimate_diagnostics_pref_title">Copiar diagnóstico</string>
+    <string name="ultimate_diagnostics_pref_summary">Copiar versão, dispositivo, rede e tema (sem segredos).</string>
+    <string name="ultimate_diagnostics_copied">Diagnóstico copiado!</string>
 </resources>

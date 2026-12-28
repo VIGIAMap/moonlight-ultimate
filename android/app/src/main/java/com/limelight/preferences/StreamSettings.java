@@ -43,6 +43,7 @@ import com.limelight.R;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
+import com.limelight.utils.LuarTheme;
 import com.limelight.utils.UiHelper;
 import com.limelight.utils.UltimateUpdateChecker;
 import com.limelight.utils.UltimateUpdateHelper;
@@ -88,8 +89,18 @@ public class StreamSettings extends Activity {
         ).commitAllowingStateLoss();
     }
 
+    private void applyActiveTheme() {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        LuarTheme.applyWindowChrome(this, p);
+        View header = findViewById(R.id.settingsHeader);
+        if (header != null) {
+            header.setBackgroundColor(p.bgElevated);
+        }
+        updateTabStyles();
+    }
+
     private void updateTabStyles() {
-        int mutedColor = getResources().getColor(R.color.ultimate_muted);
+        LuarTheme.Palette p = LuarTheme.current(this);
         for (int i = 0; i < TAB_IDS.length; i++) {
             TextView tab = findViewById(TAB_IDS[i]);
             if (tab == null) {
@@ -101,7 +112,7 @@ public class StreamSettings extends Activity {
                 tab.setTypeface(null, Typeface.BOLD);
             } else {
                 tab.setBackgroundResource(R.drawable.ultimate_pill_outline);
-                tab.setTextColor(mutedColor);
+                tab.setTextColor(p.fgMuted);
                 tab.setTypeface(null, Typeface.NORMAL);
             }
         }
@@ -170,7 +181,7 @@ public class StreamSettings extends Activity {
                 });
             }
         }
-        updateTabStyles();
+        applyActiveTheme();
 
         applyBottomSystemInsets(findViewById(R.id.stream_settings));
 
@@ -636,12 +647,13 @@ public class StreamSettings extends Activity {
             super.onActivityCreated(savedInstanceState);
             View root = getView();
             if (root != null) {
-                root.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+                LuarTheme.Palette p = LuarTheme.current(getActivity());
+                root.setBackgroundColor(p.bg);
                 ListView listView = root.findViewById(android.R.id.list);
                 if (listView != null) {
                     float density = getResources().getDisplayMetrics().density;
-                    listView.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
-                    listView.setDivider(new ColorDrawable(0xFF1C3443));
+                    listView.setBackgroundColor(p.bg);
+                    listView.setDivider(new ColorDrawable(p.border));
                     listView.setDividerHeight((int) Math.max(1, density));
                     listView.setClipToPadding(false);
                     listView.setPadding(
@@ -666,6 +678,76 @@ public class StreamSettings extends Activity {
                     @Override
                     public boolean onPreferenceClick(Preference preference) {
                         startActivity(new Intent(getActivity(), com.limelight.UltimateToolsActivity.class));
+                        return true;
+                    }
+                });
+            }
+
+            final Preference themePreference = findPreference("ultimate_theme_picker");
+            if (themePreference != null) {
+                themePreference.setSummary(LuarTheme.displayName(getActivity(), LuarTheme.getThemeId(getActivity())));
+                themePreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        final Activity activity = getActivity();
+                        if (activity == null) {
+                            return true;
+                        }
+                        final String[] ids = LuarTheme.themeIds();
+                        final String[] labels = new String[ids.length];
+                        int checked = 0;
+                        String activeId = LuarTheme.getThemeId(activity);
+                        for (int i = 0; i < ids.length; i++) {
+                            labels[i] = LuarTheme.displayName(activity, ids[i]);
+                            if (ids[i].equals(activeId)) {
+                                checked = i;
+                            }
+                        }
+                        new AlertDialog.Builder(activity)
+                                .setTitle(R.string.ultimate_theme_title)
+                                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        String chosen = ids[which];
+                                        LuarTheme.setThemeId(activity, chosen);
+                                        themePreference.setSummary(LuarTheme.displayName(activity, chosen));
+                                        dialog.dismiss();
+                                        if (activity instanceof StreamSettings) {
+                                            ((StreamSettings) activity).applyActiveTheme();
+                                            ((StreamSettings) activity).reloadSettings();
+                                        }
+                                    }
+                                })
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show();
+                        return true;
+                    }
+                });
+            }
+
+            Preference whatsNewPreference = findPreference("ultimate_whats_new");
+            if (whatsNewPreference != null) {
+                whatsNewPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        Activity activity = getActivity();
+                        if (activity != null) {
+                            LuarTheme.showWhatsNewDialog(activity, BuildConfig.VERSION_NAME, true);
+                        }
+                        return true;
+                    }
+                });
+            }
+
+            Preference diagnosticsPreference = findPreference("ultimate_copy_diagnostics");
+            if (diagnosticsPreference != null) {
+                diagnosticsPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        Activity activity = getActivity();
+                        if (activity != null) {
+                            LuarTheme.copyDiagnostics(activity, BuildConfig.VERSION_NAME);
+                        }
                         return true;
                     }
                 });

@@ -1,0 +1,287 @@
+package com.limelight.utils;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.graphics.drawable.ColorDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Build;
+import android.view.Window;
+import android.widget.Toast;
+
+import com.limelight.R;
+import com.limelight.computers.ComputerDatabaseManager;
+
+/**
+ * Unified 14-token design system, 4 themes, What's New dialog, and safe
+ * 1-click diagnostics report for Luar Play Android (zero AndroidX).
+ * Shares exact color tokens with Luar Play Desktop (Qt/QML) and Web.
+ */
+public final class LuarTheme {
+    public static final String THEME_LUAR = "luar";
+    public static final String THEME_OBSIDIAN = "obsidian";
+    public static final String THEME_EMBER = "ember";
+    public static final String THEME_PAPER = "paper";
+
+    private static final String PREFS_NAME = "luar_play_ui";
+    private static final String KEY_THEME_ID = "theme_id";
+    private static final String KEY_LAST_SEEN_VERSION = "last_seen_version";
+
+    public static final class Palette {
+        public final String id;
+        public final boolean isLight;
+        public final int bg;
+        public final int bgElevated;
+        public final int surface;
+        public final int surfaceHover;
+        public final int border;
+        public final int borderStrong;
+        public final int fg;
+        public final int fgMuted;
+        public final int fgSubtle;
+        public final int accent;
+        public final int accentFg;
+        public final int ok;
+        public final int warn;
+        public final int danger;
+
+        Palette(String id, boolean isLight,
+                int bg, int bgElevated, int surface, int surfaceHover,
+                int border, int borderStrong,
+                int fg, int fgMuted, int fgSubtle,
+                int accent, int accentFg,
+                int ok, int warn, int danger) {
+            this.id = id;
+            this.isLight = isLight;
+            this.bg = bg;
+            this.bgElevated = bgElevated;
+            this.surface = surface;
+            this.surfaceHover = surfaceHover;
+            this.border = border;
+            this.borderStrong = borderStrong;
+            this.fg = fg;
+            this.fgMuted = fgMuted;
+            this.fgSubtle = fgSubtle;
+            this.accent = accent;
+            this.accentFg = accentFg;
+            this.ok = ok;
+            this.warn = warn;
+            this.danger = danger;
+        }
+    }
+
+    private static final Palette PALETTE_LUAR = new Palette(
+            THEME_LUAR, false,
+            0xFF0B1118, 0xFF0D1721, 0xFF12202E, 0xFF173746,
+            0xFF1C3443, 0xFF315365,
+            0xFFEAF2F8, 0xFF9FB2C2, 0xFF71899A,
+            0xFF35D6E8, 0xFF08141B,
+            0xFF27C58B, 0xFFF5A623, 0xFFFF6B7D);
+
+    private static final Palette PALETTE_OBSIDIAN = new Palette(
+            THEME_OBSIDIAN, false,
+            0xFF0C0C0C, 0xFF121212, 0xFF1A1A1A, 0xFF242424,
+            0xFF2B2B2B, 0xFF454545,
+            0xFFEAF2F8, 0xFF9FB2C2, 0xFF71899A,
+            0xFFE6EDF3, 0xFF0C0C0C,
+            0xFF27C58B, 0xFFF5A623, 0xFFFF6B7D);
+
+    private static final Palette PALETTE_EMBER = new Palette(
+            THEME_EMBER, false,
+            0xFF1B0D2A, 0xFF241236, 0xFF311847, 0xFF3F205A,
+            0xFF4E2A6E, 0xFF7E4AA6,
+            0xFFFFF4E8, 0xFFD6B6DD, 0xFFA686BA,
+            0xFFFFB64D, 0xFF1B0D2A,
+            0xFF6EE7B0, 0xFFFFDF7A, 0xFFFF6B7D);
+
+    private static final Palette PALETTE_PAPER = new Palette(
+            THEME_PAPER, true,
+            0xFFF2F5F8, 0xFFFFFFFF, 0xFFE6ECF2, 0xFFD9E2EC,
+            0xFFC7D2DE, 0xFF9FB0C2,
+            0xFF13202B, 0xFF4A5D6E, 0xFF6E8294,
+            0xFF0086A8, 0xFFFFFFFF,
+            0xFF0E8A5F, 0xFFB86E00, 0xFFC6384B);
+
+    private LuarTheme() {
+    }
+
+    public static String[] themeIds() {
+        return new String[] { THEME_LUAR, THEME_OBSIDIAN, THEME_EMBER, THEME_PAPER };
+    }
+
+    public static String normalizeThemeId(String raw) {
+        if (raw == null) {
+            return THEME_LUAR;
+        }
+        String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if (THEME_OBSIDIAN.equals(lower) || THEME_EMBER.equals(lower) || THEME_PAPER.equals(lower)) {
+            return lower;
+        }
+        return THEME_LUAR;
+    }
+
+    public static Palette paletteFor(String rawId) {
+        String id = normalizeThemeId(rawId);
+        if (THEME_OBSIDIAN.equals(id)) {
+            return PALETTE_OBSIDIAN;
+        }
+        if (THEME_EMBER.equals(id)) {
+            return PALETTE_EMBER;
+        }
+        if (THEME_PAPER.equals(id)) {
+            return PALETTE_PAPER;
+        }
+        return PALETTE_LUAR;
+    }
+
+    public static String displayName(Context ctx, String rawId) {
+        String id = normalizeThemeId(rawId);
+        if (THEME_OBSIDIAN.equals(id)) {
+            return ctx.getString(R.string.ultimate_theme_obsidian);
+        }
+        if (THEME_EMBER.equals(id)) {
+            return ctx.getString(R.string.ultimate_theme_ember);
+        }
+        if (THEME_PAPER.equals(id)) {
+            return ctx.getString(R.string.ultimate_theme_paper);
+        }
+        return ctx.getString(R.string.ultimate_theme_luar);
+    }
+
+    public static String getThemeId(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return normalizeThemeId(sp.getString(KEY_THEME_ID, THEME_LUAR));
+    }
+
+    public static void setThemeId(Context ctx, String themeId) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_THEME_ID, normalizeThemeId(themeId))
+                .apply();
+    }
+
+    public static Palette current(Context ctx) {
+        return paletteFor(getThemeId(ctx));
+    }
+
+    public static void applyWindowChrome(Activity activity, Palette palette) {
+        if (activity == null || palette == null) {
+            return;
+        }
+        Window window = activity.getWindow();
+        if (window == null) {
+            return;
+        }
+        window.setBackgroundDrawable(new ColorDrawable(palette.bg));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.setStatusBarColor(palette.bgElevated);
+            window.setNavigationBarColor(palette.bgElevated);
+        }
+    }
+
+    public static boolean hasUnseenWhatsNew(Context ctx, String versionName) {
+        if (versionName == null || versionName.isEmpty()) {
+            return false;
+        }
+        String seen = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_LAST_SEEN_VERSION, "");
+        return !versionName.equals(seen);
+    }
+
+    public static void markWhatsNewSeen(Context ctx, String versionName) {
+        if (versionName == null || versionName.isEmpty()) {
+            return;
+        }
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LAST_SEEN_VERSION, versionName)
+                .apply();
+    }
+
+    public static void showWhatsNewDialog(final Activity activity, final String versionName, boolean force) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        if (!force && !hasUnseenWhatsNew(activity, versionName)) {
+            return;
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.ultimate_whats_new_title, versionName))
+                .setMessage(R.string.ultimate_whats_new_body)
+                .setPositiveButton(R.string.ultimate_whats_new_ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        markWhatsNewSeen(activity, versionName);
+                    }
+                })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(DialogInterface dialog) {
+                        markWhatsNewSeen(activity, versionName);
+                    }
+                })
+                .show();
+    }
+
+    public static String buildDiagnosticsReport(Context ctx, String versionName) {
+        String netType = "unknown";
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network active = cm.getActiveNetwork();
+                NetworkCapabilities caps = active != null ? cm.getNetworkCapabilities(active) : null;
+                if (caps == null) {
+                    netType = "offline";
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                    netType = "ethernet";
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    netType = "wifi";
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    netType = "cellular";
+                } else {
+                    netType = "other";
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        int savedPcs = -1;
+        ComputerDatabaseManager db = null;
+        try {
+            db = new ComputerDatabaseManager(ctx);
+            savedPcs = db.getAllComputers().size();
+        } catch (Exception ignored) {
+        } finally {
+            if (db != null) {
+                try {
+                    db.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        return "Luar Play Android — Diagnóstico\n"
+                + "Versão: " + versionName + "\n"
+                + "Dispositivo: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n"
+                + "Tema: " + getThemeId(ctx) + "\n"
+                + "Rede: " + netType + "\n"
+                + "PCs guardados: " + (savedPcs >= 0 ? String.valueOf(savedPcs) : "indisponível");
+    }
+
+    public static void copyDiagnostics(Context ctx, String versionName) {
+        ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(
+                    "Luar Play Diagnostics",
+                    buildDiagnosticsReport(ctx, versionName)));
+            Toast.makeText(ctx, R.string.ultimate_diagnostics_copied, Toast.LENGTH_SHORT).show();
+        }
+    }
+}
