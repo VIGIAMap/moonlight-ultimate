@@ -762,6 +762,8 @@ void SystemOptimizer::setGameBoostActive(bool active)
             m_hasSavedPowerPlan = true;
             m_savedPowerPlanGuid = m_profile.powerPlanGuid;
             powerNote = QStringLiteral(" Plano Alto Desempenho ativado temporariamente.");
+        } else {
+            powerNote = QStringLiteral(" Plano de energia gerido pelo Windows (Modern Standby).");
         }
     } else {
         powerNote = QStringLiteral(" Plano atual (%1) mantido intacto.").arg(m_profile.powerPlanName);

@@ -449,6 +449,7 @@ ApplicationWindow {
             }
 
             Rectangle {
+                id: streamFitCard
                 width: parent.width
                 implicitHeight: streamFitCol.implicitHeight + 16
                 radius: 10
@@ -481,8 +482,8 @@ ApplicationWindow {
                             font.letterSpacing: 1
                         }
                         Label {
-                            text: parent.parent.mbps.toFixed(0) + " Mbps"
-                            color: parent.parent.tierColor
+                            text: streamFitCard.mbps.toFixed(0) + " Mbps"
+                            color: streamFitCard.tierColor
                             font.pixelSize: 10
                             font.bold: true
                         }
@@ -496,14 +497,14 @@ ApplicationWindow {
                         Rectangle {
                             height: parent.height
                             radius: 3
-                            width: Math.max(parent.width * 0.12, Math.min(parent.width, parent.width * (parent.parent.parent.mbps / 60.0)))
-                            color: parent.parent.parent.tierColor
+                            width: Math.max(parent.width * 0.12, Math.min(parent.width, parent.width * (streamFitCard.mbps / 60.0)))
+                            color: streamFitCard.tierColor
                         }
                     }
 
                     Label {
                         width: parent.width
-                        text: parent.parent.tierLabel
+                        text: streamFitCard.tierLabel
                         color: luarTheme.fg
                         font.pixelSize: 11
                         font.bold: true
@@ -1667,7 +1668,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Novo ícone oficial do Luar Play (lua crescente ciano + Play) no executável, instalador, barra de tarefas, menu lateral e Web.\n• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + cartões das Lojas instaladas.\n• Sincronização de capas PNG para o Sunshine e compatibilidade total com o Luar Play Android.\n• QR Code offline para convites luar://pair e Otimizador PC comunitário.")
+                text: qsTr("• Auditoria completa e correções de estabilidade: indicador Stream Fit corrigido (zero erros QML), aviso de layout em Jogos Locais removido, overlay multi-monitor e segurança reforçada ao adicionar jogos ao Sunshine.\n• Novo ícone oficial Luar Play no executável, instalador, barra de tarefas e Web.\n• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + sync PNG para Sunshine.\n• Auto-atualizador reforçado (per_page=50).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
