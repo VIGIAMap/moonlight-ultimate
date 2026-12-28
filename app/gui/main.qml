@@ -25,7 +25,29 @@ ApplicationWindow {
     height: 740
     minimumWidth: 960
     minimumHeight: 600
-    color: "#0B1118"
+    color: luarTheme.bg
+
+    // Unified 14-token design system (shared with Luar Play Web & Android)
+    QtObject {
+        id: luarTheme
+        readonly property string currentId: SunshineHostManager.themeId
+        readonly property bool isLight: currentId === "paper"
+
+        readonly property color bg:           currentId === "obsidian" ? "#0C0C0C" : (currentId === "ember" ? "#1B0D2A" : (isLight ? "#F2F5F8" : "#0B1118"))
+        readonly property color bgElevated:   currentId === "obsidian" ? "#121212" : (currentId === "ember" ? "#241236" : (isLight ? "#FFFFFF" : "#0D1721"))
+        readonly property color surface:      currentId === "obsidian" ? "#1A1A1A" : (currentId === "ember" ? "#311847" : (isLight ? "#E6ECF2" : "#12202E"))
+        readonly property color surfaceHover: currentId === "obsidian" ? "#242424" : (currentId === "ember" ? "#3F205A" : (isLight ? "#D9E2EC" : "#173746"))
+        readonly property color border:       currentId === "obsidian" ? "#2B2B2B" : (currentId === "ember" ? "#4E2A6E" : (isLight ? "#C7D2DE" : "#1C3443"))
+        readonly property color borderStrong: currentId === "obsidian" ? "#454545" : (currentId === "ember" ? "#7E4AA6" : (isLight ? "#9FB0C2" : "#315365"))
+        readonly property color fg:           isLight ? "#13202B" : (currentId === "ember" ? "#FFF4E8" : "#EAF2F8")
+        readonly property color fgMuted:      isLight ? "#4A5D6E" : (currentId === "ember" ? "#D6B6DD" : "#9FB2C2")
+        readonly property color fgSubtle:     isLight ? "#6E8294" : (currentId === "ember" ? "#A686BA" : "#71899A")
+        readonly property color accent:       currentId === "obsidian" ? "#E6EDF3" : (currentId === "ember" ? "#FFB64D" : (isLight ? "#0086A8" : "#35D6E8"))
+        readonly property color accentFg:     isLight ? "#FFFFFF" : (currentId === "obsidian" ? "#0C0C0C" : (currentId === "ember" ? "#1B0D2A" : "#08141B"))
+        readonly property color ok:           isLight ? "#0E8A5F" : (currentId === "ember" ? "#6EE7B0" : "#27C58B")
+        readonly property color warn:         isLight ? "#B86E00" : (currentId === "ember" ? "#FFDF7A" : "#F5A623")
+        readonly property color danger:       isLight ? "#C6384B" : "#FF6B7D"
+    }
 
     property bool isDashboardPage: !(stackView.currentItem instanceof SettingsView) &&
                                    !(stackView.currentItem instanceof HostView)
@@ -37,13 +59,35 @@ ApplicationWindow {
         joinInviteDialog.open()
     }
 
-    // Moonlight Ultimate visual foundation. Keep the native Qt Quick Controls
-    // stack to preserve startup time, input handling, and streaming performance.
-    Material.theme: Material.Dark
-    Material.accent: "#35D6E8"
-    Material.primary: "#142330"
-    Material.background: "#0B1118"
-    Material.foreground: "#EAF2F8"
+    function openThemeDialog() {
+        themeDialog.open()
+    }
+
+    property bool diagCopied: false
+
+    Timer {
+        id: diagResetTimer
+        interval: 2000
+        onTriggered: window.diagCopied = false
+    }
+
+    Timer {
+        id: whatsNewTimer
+        interval: 600
+        repeat: false
+        onTriggered: {
+            if (isGuiLaunch && SunshineHostManager.hasUnseenWhatsNew && !incomingPairDialog.visible) {
+                whatsNewDialog.open()
+            }
+        }
+    }
+
+    // Luar Play visual foundation driven by the 14 semantic tokens above.
+    Material.theme: luarTheme.isLight ? Material.Light : Material.Dark
+    Material.accent: luarTheme.accent
+    Material.primary: luarTheme.surface
+    Material.background: luarTheme.bg
+    Material.foreground: luarTheme.fg
 
     // This function runs prior to creation of the initial StackView item
     function doEarlyInit() {
@@ -81,6 +125,7 @@ ApplicationWindow {
             // We still need to load the remaining properties even if config warnings are disabled,
             // since some of them are used by the SettingsView to enable/disable certain options.
             SystemProperties.startAsyncLoad()
+            whatsNewTimer.start()
         }
     }
 
@@ -134,8 +179,8 @@ ApplicationWindow {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: Math.max(204, Math.min(255, window.width * 0.166))
-        color: "#0D1721"
-        border.color: "#1C3443"
+        color: luarTheme.bgElevated
+        border.color: luarTheme.border
         border.width: 1
         z: 2
 
@@ -150,7 +195,7 @@ ApplicationWindow {
                 spacing: 10
                 Label {
                     text: "L"
-                    color: "#35D6E8"
+                    color: luarTheme.accent
                     font.pixelSize: 36
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
@@ -159,13 +204,13 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
                         text: "LUAR PLAY"
-                        color: "#EAF2F8"
+                        color: luarTheme.fg
                         font.pixelSize: 16
                         font.bold: true
                     }
                     Label {
                         text: "HOST & CLIENTE"
-                        color: "#35D6E8"
+                        color: luarTheme.accent
                         font.pixelSize: 10
                         font.letterSpacing: 2
                         font.bold: true
@@ -176,13 +221,13 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: "#203746"
+                color: luarTheme.border
             }
 
             Label {
                 Layout.fillWidth: true
                 text: "MENU PRINCIPAL"
-                color: "#71899A"
+                color: luarTheme.fgSubtle
                 font.pixelSize: 10
                 font.bold: true
                 font.letterSpacing: 1.5
@@ -210,22 +255,22 @@ ApplicationWindow {
                                  (modelData.page === "settings" && stackView.currentItem instanceof SettingsView)
                     background: Rectangle {
                         radius: 9
-                        color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
+                        color: parent.highlighted ? luarTheme.surfaceHover : (parent.hovered ? luarTheme.surface : "transparent")
                         border.width: parent.highlighted ? 1 : 0
-                        border.color: "#35D6E8"
+                        border.color: luarTheme.accent
                     }
                     contentItem: Row {
                         spacing: 12
                         Label {
                             text: modelData.glyph
-                            color: parent.parent.highlighted ? "#35D6E8" : "#AFC2D0"
+                            color: parent.parent.highlighted ? luarTheme.accent : luarTheme.fgMuted
                             font.pixelSize: 18
                             width: 22
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Label {
                             text: modelData.title
-                            color: "#EAF2F8"
+                            color: luarTheme.fg
                             font.pixelSize: 13
                             elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
@@ -253,42 +298,58 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: "#203746"
+                color: luarTheme.border
             }
-            Row {
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
-                spacing: 10
-                Rectangle {
-                    width: 36
-                    height: 36
-                    radius: 18
-                    color: "#173746"
-                    border.color: "#35D6E8"
-                    border.width: 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    Label {
-                        anchors.centerIn: parent
-                        text: "L"
-                        color: "#35D6E8"
-                        font.pixelSize: 16
-                        font.bold: true
+                Layout.topMargin: 4
+                implicitHeight: 46
+                radius: 10
+                color: sidebarBrandMouse.containsMouse ? luarTheme.surface : "transparent"
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 10
+                    Rectangle {
+                        width: 34
+                        height: 34
+                        radius: 17
+                        color: luarTheme.surfaceHover
+                        border.color: luarTheme.accent
+                        border.width: 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label {
+                            anchors.centerIn: parent
+                            text: "L"
+                            color: luarTheme.accent
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Label {
+                            text: "LUAR PLAY"
+                            color: luarTheme.fg
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Label {
+                            text: qsTr("Tema • Open-Source GPLv3")
+                            color: luarTheme.fgSubtle
+                            font.pixelSize: 10
+                        }
                     }
                 }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-                    Label {
-                        text: "LUAR PLAY"
-                        color: "#EAF2F8"
-                        font.pixelSize: 11
-                        font.bold: true
-                    }
-                    Label {
-                        text: "Open-Source GPLv3"
-                        color: "#7F98A9"
-                        font.pixelSize: 10
-                    }
+
+                MouseArea {
+                    id: sidebarBrandMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: window.openThemeDialog()
                 }
             }
         }
@@ -309,13 +370,13 @@ ApplicationWindow {
 
         Label {
             text: "Bem-vindo ao Luar Play"
-            color: "#EAF2F8"
+            color: luarTheme.fg
             font.pixelSize: 25
             font.bold: true
         }
         Label {
             text: "O teu centro tudo-em-um de streaming de jogos — cliente e host."
-            color: "#9FB2C2"
+            color: luarTheme.fgMuted
             font.pixelSize: 12
         }
     }
@@ -353,9 +414,9 @@ ApplicationWindow {
         anchors.rightMargin: 16
         anchors.bottom: ultimateFooter.top
         anchors.bottomMargin: 14
-        radius: 16
-        color: "#0D1A24"
-        border.color: "#1E3B4B"
+        radius: 14
+        color: luarTheme.bgElevated
+        border.color: luarTheme.border
         border.width: 1
         clip: true
         visible: window.isDashboardPage && window.width > 1100
@@ -376,7 +437,7 @@ ApplicationWindow {
 
             Label {
                 text: "PERFIL DE STREAMING"
-                color: "#35D6E8"
+                color: luarTheme.accent
                 font.pixelSize: 12
                 font.bold: true
                 font.letterSpacing: 0.8
@@ -384,66 +445,105 @@ ApplicationWindow {
 
             Rectangle {
                 width: parent.width
-                height: 42
-                radius: 8
-                color: "#142633"
-                border.color: "#315365"
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: 12
-                    text: "Equilibrado"
-                    color: "#EAF2F8"
-                    font.pixelSize: 13
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    text: "BALANCED"
-                    color: "#35D6E8"
-                    font.pixelSize: 9
-                    font.bold: true
+                implicitHeight: streamFitCol.implicitHeight + 16
+                radius: 10
+                color: luarTheme.surface
+                border.color: luarTheme.borderStrong
+                border.width: 1
+
+                property real mbps: StreamingPreferences.bitrateKbps / 1000.0
+                property string tierLabel: mbps <= 10 ? qsTr("Leve · 4G / Wi-Fi")
+                                         : (mbps <= 30 ? qsTr("Equilibrado · LAN / Tailscale")
+                                         : qsTr("Ultra · LAN Cabo"))
+                property color tierColor: mbps <= 10 ? luarTheme.ok
+                                        : (mbps <= 30 ? luarTheme.accent
+                                        : luarTheme.warn)
+
+                Column {
+                    id: streamFitCol
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 6
+
+                    Row {
+                        width: parent.width
+                        Label {
+                            width: parent.width - 54
+                            text: qsTr("STREAM FIT")
+                            color: luarTheme.fgSubtle
+                            font.pixelSize: 9
+                            font.bold: true
+                            font.letterSpacing: 1
+                        }
+                        Label {
+                            text: parent.parent.mbps.toFixed(0) + " Mbps"
+                            color: parent.parent.tierColor
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 6
+                        radius: 3
+                        color: luarTheme.border
+                        Rectangle {
+                            height: parent.height
+                            radius: 3
+                            width: Math.max(parent.width * 0.12, Math.min(parent.width, parent.width * (parent.parent.parent.mbps / 60.0)))
+                            color: parent.parent.parent.tierColor
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        text: parent.parent.tierLabel
+                        color: luarTheme.fg
+                        font.pixelSize: 11
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
                 }
             }
 
-            Rectangle { width: parent.width; height: 1; color: "#203746" }
+            Rectangle { width: parent.width; height: 1; color: luarTheme.border }
 
-            Label { text: "Resolução"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label { text: "Resolução"; color: luarTheme.fgMuted; font.pixelSize: 11 }
             Label {
                 text: StreamingPreferences.width + " × " + StreamingPreferences.height
-                color: "#EAF2F8"
+                color: luarTheme.fg
                 font.pixelSize: 16
                 font.bold: true
             }
 
-            Label { text: "Taxa de atualização"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label { text: "Taxa de atualização"; color: luarTheme.fgMuted; font.pixelSize: 11 }
             Label {
                 text: StreamingPreferences.fps + " FPS"
-                color: "#EAF2F8"
+                color: luarTheme.fg
                 font.pixelSize: 16
                 font.bold: true
             }
 
-            Label { text: "Codec de vídeo"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label { text: "Codec de vídeo"; color: luarTheme.fgMuted; font.pixelSize: 11 }
             Label {
                 text: StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_H264 ? "H.264" :
                       (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_HEVC ? "HEVC (H.265)" :
                       (StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_AV1 ? "AV1" : "Automático"))
-                color: "#EAF2F8"
+                color: luarTheme.fg
                 font.pixelSize: 15
                 font.bold: true
             }
 
-            Label { text: "Bitrate configurado"; color: "#91A8B8"; font.pixelSize: 11 }
+            Label { text: "Bitrate configurado"; color: luarTheme.fgMuted; font.pixelSize: 11 }
             Label {
                 text: (StreamingPreferences.bitrateKbps / 1000).toFixed(1) + " Mbps"
-                color: "#EAF2F8"
+                color: luarTheme.fg
                 font.pixelSize: 16
                 font.bold: true
             }
 
-            Item { width: 1; height: 8 }
+            Item { width: 1; height: 4 }
 
             Button {
                 width: parent.width
@@ -453,7 +553,13 @@ ApplicationWindow {
 
             Button {
                 width: parent.width
-                text: StreamingPreferences.showPerformanceOverlay ? "Ocultar overlay de desempenho" : "Mostrar overlay de desempenho"
+                text: qsTr("Aparência / Tema")
+                onClicked: window.openThemeDialog()
+            }
+
+            Button {
+                width: parent.width
+                text: StreamingPreferences.showPerformanceOverlay ? "Ocultar overlay FPS" : "Mostrar overlay FPS"
                 onClicked: {
                     StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
                     StreamingPreferences.save()
@@ -494,15 +600,15 @@ ApplicationWindow {
                     width: (ultimateFooter.width - 40) / 5
                     height: ultimateFooter.height
                     radius: 12
-                    color: "#0D1A24"
-                    border.color: "#1E3B4B"
+                    color: luarTheme.bgElevated
+                    border.color: luarTheme.border
                     Row {
                         anchors.fill: parent
                         anchors.margins: 10
                         spacing: 8
                         Label {
                             text: modelData.glyph
-                            color: "#35D6E8"
+                            color: luarTheme.accent
                             font.pixelSize: 24
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -511,14 +617,14 @@ ApplicationWindow {
                             width: parent.width - 38
                             Label {
                                 text: modelData.title
-                                color: "#EAF2F8"
+                                color: luarTheme.fg
                                 font.pixelSize: 11
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
                             Label {
                                 text: modelData.subtitle
-                                color: "#91A8B8"
+                                color: luarTheme.fgMuted
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
@@ -703,7 +809,7 @@ ApplicationWindow {
         height: 60
         anchors.topMargin: 5
         anchors.bottomMargin: 5
-        Material.background: "#111B26"
+        Material.background: luarTheme.bgElevated
 
         Label {
             id: titleLabel
@@ -1125,7 +1231,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("«%1» quer parear e ligar-se a este PC.").arg(SunshineHostManager.pendingPairClientName)
-                color: "#EAF2F8"
+                color: luarTheme.fg
                 font.pixelSize: 15
                 font.bold: true
             }
@@ -1135,7 +1241,7 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
                 visible: SunshineHostManager.hasSavedCredentials
                 text: qsTr("Clique em «Aceitar Ligação» para autorizar automaticamente sem digitar PIN.")
-                color: "#9FB2C2"
+                color: luarTheme.fgMuted
                 font.pixelSize: 12
             }
 
@@ -1148,7 +1254,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTr("Introduza as credenciais locais do Sunshine para aceitar este pedido:")
-                    color: "#9FB2C2"
+                    color: luarTheme.fgMuted
                     font.pixelSize: 12
                 }
 
@@ -1181,7 +1287,7 @@ ApplicationWindow {
                 visible: SunshineHostManager.pendingPairFeedback.length > 0
                 wrapMode: Text.WordWrap
                 text: SunshineHostManager.pendingPairFeedback
-                color: SunshineHostManager.pendingPairBusy ? "#35D6E8" : "#F5A623"
+                color: SunshineHostManager.pendingPairBusy ? luarTheme.accent : luarTheme.warn
                 font.pixelSize: 12
             }
 
@@ -1201,7 +1307,7 @@ ApplicationWindow {
                     text: SunshineHostManager.pendingPairBusy ? qsTr("A autorizar…") : qsTr("Aceitar Ligação")
                     enabled: !SunshineHostManager.pendingPairBusy
                     highlighted: true
-                    Material.accent: "#27C58B"
+                    Material.accent: luarTheme.ok
                     onClicked: SunshineHostManager.approvePendingPair(
                         pairUserField.text,
                         pairPassField.text,
@@ -1231,7 +1337,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Cole o código de convite (luar://pair?…) recebido do PC Host. O pareamento é feito automaticamente — sem digitar PIN.")
-                color: "#9FB2C2"
+                color: luarTheme.fgMuted
                 font.pixelSize: 12
             }
 
@@ -1264,8 +1370,8 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                     text: SunshineHostManager.joinStatusText
                     color: SunshineHostManager.joinSucceeded
-                           ? "#27C58B"
-                           : (SunshineHostManager.joinBusy ? "#35D6E8" : "#F5A623")
+                           ? luarTheme.ok
+                           : (SunshineHostManager.joinBusy ? luarTheme.accent : luarTheme.warn)
                     font.pixelSize: 12
                 }
             }
@@ -1291,7 +1397,7 @@ ApplicationWindow {
                     text: qsTr("Ligar com Convite")
                     enabled: !SunshineHostManager.joinBusy && inviteInput.text.trim().length > 0
                     highlighted: true
-                    Material.accent: "#35D6E8"
+                    Material.accent: luarTheme.accent
                     onClicked: SunshineHostManager.joinInvite(inviteInput.text, ComputerManager)
                 }
             }
@@ -1313,7 +1419,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Versão instalada: %1").arg(SystemProperties.versionString)
-                color: "#9FB2C2"
+                color: luarTheme.fgMuted
                 font.pixelSize: 12
             }
 
@@ -1332,7 +1438,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: updateButton.statusMessage
-                    color: updateButton.updateFound ? "#35D6E8" : "#EAF2F8"
+                    color: updateButton.updateFound ? luarTheme.accent : luarTheme.fg
                     font.pixelSize: 13
                 }
             }
@@ -1345,7 +1451,7 @@ ApplicationWindow {
                     text: qsTr("Instalar e Reiniciar")
                     visible: updateButton.downloadedPackagePath.length > 0
                     highlighted: true
-                    Material.accent: "#27C58B"
+                    Material.accent: luarTheme.ok
                     onClicked: AutoUpdateChecker.installDownloadedPackage(
                         updateButton.downloadedPackagePath,
                         updateButton.packageSha256)
@@ -1357,7 +1463,7 @@ ApplicationWindow {
                              updateButton.downloadedPackagePath.length === 0 &&
                              !updateButton.downloadInProgress
                     highlighted: true
-                    Material.accent: "#35D6E8"
+                    Material.accent: luarTheme.accent
                     onClicked: {
                         updateButton.downloadInProgress = true
                         updateButton.statusMessage = qsTr("A transferir e verificar SHA-256…")
@@ -1385,8 +1491,166 @@ ApplicationWindow {
                 }
 
                 Button {
+                    text: qsTr("Ver Novidades")
+                    onClicked: {
+                        updateDialog.close()
+                        whatsNewDialog.open()
+                    }
+                }
+
+                Button {
+                    text: window.diagCopied ? qsTr("Diagnóstico Copiado!") : qsTr("Copiar Diagnóstico")
+                    onClicked: {
+                        SunshineHostManager.copyText(SunshineHostManager.buildDiagnosticsReport())
+                        window.diagCopied = true
+                        diagResetTimer.restart()
+                    }
+                }
+
+                Button {
                     text: qsTr("Fechar")
                     onClicked: updateDialog.close()
+                }
+            }
+        }
+    }
+
+    // Unified 4-theme Palette Studio (14 design tokens)
+    NavigableDialog {
+        id: themeDialog
+        title: qsTr("Aparência e Temas — Luar Play")
+        modal: true
+        width: Math.min(window.width - 48, 460)
+        standardButtons: Dialog.NoButton
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Escolha um tema. Os 14 tokens de cor são aplicados imediatamente a toda a interface e partilhados com o cliente Web.")
+                color: luarTheme.fgMuted
+                font.pixelSize: 12
+            }
+
+            Repeater {
+                model: [
+                    { id: "luar", name: "Luar Cyan", desc: "Azul-marinho profundo e ciano", bg: "#0B1118", surface: "#12202E", accent: "#35D6E8" },
+                    { id: "obsidian", name: "Obsidian", desc: "Preto OLED de alto contraste", bg: "#0C0C0C", surface: "#1A1A1A", accent: "#E6EDF3" },
+                    { id: "ember", name: "Ember", desc: "Roxo noturno com acento âmbar", bg: "#1B0D2A", surface: "#311847", accent: "#FFB64D" },
+                    { id: "paper", name: "Paper (Claro)", desc: "Visual claro e limpo para o dia", bg: "#F2F5F8", surface: "#E6ECF2", accent: "#0086A8" }
+                ]
+
+                delegate: Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 54
+                    radius: 10
+                    color: SunshineHostManager.themeId === modelData.id ? luarTheme.surfaceHover : luarTheme.surface
+                    border.width: SunshineHostManager.themeId === modelData.id ? 2 : 1
+                    border.color: SunshineHostManager.themeId === modelData.id ? luarTheme.accent : luarTheme.border
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 12
+
+                        Row {
+                            spacing: 4
+                            Rectangle { width: 14; height: 22; radius: 4; color: modelData.bg; border.width: 1; border.color: "#446" }
+                            Rectangle { width: 14; height: 22; radius: 4; color: modelData.surface; border.width: 1; border.color: "#446" }
+                            Rectangle { width: 14; height: 22; radius: 4; color: modelData.accent }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Label {
+                                text: modelData.name
+                                color: luarTheme.fg
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Label {
+                                text: modelData.desc
+                                color: luarTheme.fgMuted
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Label {
+                            visible: SunshineHostManager.themeId === modelData.id
+                            text: qsTr("ATIVO")
+                            color: luarTheme.accent
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: SunshineHostManager.themeId = modelData.id
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: qsTr("Fechar")
+                    highlighted: true
+                    onClicked: themeDialog.close()
+                }
+            }
+        }
+    }
+
+    // What's New dialog shown once per version after install or auto-update
+    NavigableDialog {
+        id: whatsNewDialog
+        title: qsTr("Novidades do Luar Play %1").arg(SystemProperties.versionString)
+        modal: true
+        width: Math.min(window.width - 48, 480)
+        standardButtons: Dialog.NoButton
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("• Pareamento 1-Clique estilo Parsec: gere um convite luar://pair e aceite ligações com 1 clique (sem digitar PIN).\n• Credenciais seguras com Windows DPAPI.\n• Novo Design System de 14 tokens com 4 temas ao vivo (Luar Cyan, Obsidian, Ember, Paper).\n• Indicador Stream Fit no painel direito.\n• Diagnóstico rápido em 1 clique (sem expor palavras-passe ou tokens).\n• Atualizações automáticas corrigidas (separando Desktop e Android).")
+                color: luarTheme.fg
+                font.pixelSize: 12
+                lineHeight: 1.35
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Button {
+                    text: qsTr("Escolher Tema")
+                    onClicked: {
+                        SunshineHostManager.markWhatsNewSeen()
+                        whatsNewDialog.close()
+                        themeDialog.open()
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Button {
+                    text: qsTr("Entendido")
+                    highlighted: true
+                    onClicked: {
+                        SunshineHostManager.markWhatsNewSeen()
+                        whatsNewDialog.close()
+                    }
                 }
             }
         }

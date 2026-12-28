@@ -23,6 +23,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -59,6 +60,20 @@ constexpr quint32 kTailscaleNetBase = 0x64400000U; // 100.64.0.0/10
 const QString kCredGroup = QStringLiteral("SunshineHost");
 const QString kCredUserKey = QStringLiteral("username");
 const QString kCredPassKey = QStringLiteral("passwordDpapi");
+const QString kUiGroup = QStringLiteral("LuarPlay");
+const QString kThemeKey = QStringLiteral("themeId");
+const QString kLastSeenVersionKey = QStringLiteral("lastSeenVersion");
+
+QString normalizeThemeId(const QString& raw)
+{
+    const QString lower = raw.trimmed().toLower();
+    if (lower == QLatin1String("obsidian") ||
+        lower == QLatin1String("ember") ||
+        lower == QLatin1String("paper")) {
+        return lower;
+    }
+    return QStringLiteral("luar");
+}
 
 bool constantTimeEquals(const QByteArray& a, const QByteArray& b)
 {
@@ -216,6 +231,13 @@ SunshineHostManager::SunshineHostManager(QObject* parent)
     });
 
     loadSavedCredentials();
+
+    QSettings uiSettings;
+    uiSettings.beginGroup(kUiGroup);
+    m_themeId = normalizeThemeId(uiSettings.value(kThemeKey, QStringLiteral("luar")).toString());
+    const QString lastSeenVersion = uiSettings.value(kLastSeenVersionKey).toString();
+    uiSettings.endGroup();
+    m_hasUnseenWhatsNew = (lastSeenVersion != QStringLiteral(VERSION_STR));
 }
 
 SunshineHostManager::~SunshineHostManager()
@@ -1524,4 +1546,53 @@ void SunshineHostManager::copyText(const QString& text)
     if (clipboard != nullptr) {
         clipboard->setText(text);
     }
+}
+
+void SunshineHostManager::setThemeId(const QString& themeId)
+{
+    const QString normalized = normalizeThemeId(themeId);
+    if (m_themeId == normalized) {
+        return;
+    }
+    m_themeId = normalized;
+    QSettings uiSettings;
+    uiSettings.beginGroup(kUiGroup);
+    uiSettings.setValue(kThemeKey, m_themeId);
+    uiSettings.endGroup();
+    uiSettings.sync();
+    emit themeIdChanged();
+}
+
+void SunshineHostManager::markWhatsNewSeen()
+{
+    if (!m_hasUnseenWhatsNew) {
+        return;
+    }
+    m_hasUnseenWhatsNew = false;
+    QSettings uiSettings;
+    uiSettings.beginGroup(kUiGroup);
+    uiSettings.setValue(kLastSeenVersionKey, QStringLiteral(VERSION_STR));
+    uiSettings.endGroup();
+    uiSettings.sync();
+    emit whatsNewChanged();
+}
+
+QString SunshineHostManager::buildDiagnosticsReport() const
+{
+    QStringList lines;
+    lines << QStringLiteral("Luar Play Desktop — Diagnóstico");
+    lines << QStringLiteral("Versão: %1").arg(QStringLiteral(VERSION_STR));
+    lines << QStringLiteral("Sistema: %1").arg(QSysInfo::prettyProductName());
+    lines << QStringLiteral("Arquitetura: %1").arg(QSysInfo::currentCpuArchitecture());
+    lines << QStringLiteral("Qt runtime: %1").arg(QString::fromLatin1(qVersion()));
+    lines << QStringLiteral("Tema: %1").arg(m_themeId);
+    lines << QStringLiteral("Sunshine instalado: %1").arg(m_installed ? QStringLiteral("sim") : QStringLiteral("não"));
+    lines << QStringLiteral("Sunshine ativo (47989): %1").arg(m_running ? QStringLiteral("sim") : QStringLiteral("não"));
+    lines << QStringLiteral("WebUI local (47990): %1").arg(m_webUiReachable ? QStringLiteral("sim") : QStringLiteral("não"));
+    lines << QStringLiteral("LAN IPv4 detetado: %1").arg(m_localIp.isEmpty() ? QStringLiteral("não") : QStringLiteral("sim"));
+    lines << QStringLiteral("Tailscale detetado: %1").arg(m_tailscaleIp.isEmpty() ? QStringLiteral("não") : QStringLiteral("sim"));
+    lines << QStringLiteral("Credenciais guardadas: %1").arg(hasSavedCredentials()
+                ? (savedCredentialsPersistent() ? QStringLiteral("sim (DPAPI)") : QStringLiteral("sim (sessão)"))
+                : QStringLiteral("não"));
+    return lines.join(QLatin1Char('\n'));
 }

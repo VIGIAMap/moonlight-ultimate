@@ -59,6 +59,10 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QString joinStatusText READ joinStatusText NOTIFY joinStateChanged)
     Q_PROPERTY(bool joinSucceeded READ joinSucceeded NOTIFY joinStateChanged)
 
+    // Unified 14-token design system, What's New, and safe diagnostics
+    Q_PROPERTY(QString themeId READ themeId WRITE setThemeId NOTIFY themeIdChanged)
+    Q_PROPERTY(bool hasUnseenWhatsNew READ hasUnseenWhatsNew NOTIFY whatsNewChanged)
+
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
     ~SunshineHostManager() override;
@@ -97,6 +101,13 @@ public:
     bool isJoinBusy() const { return m_joinBusy; }
     QString joinStatusText() const { return m_joinStatusText; }
     bool joinSucceeded() const { return m_joinSucceeded; }
+
+    QString themeId() const { return m_themeId; }
+    void setThemeId(const QString& themeId);
+    bool hasUnseenWhatsNew() const { return m_hasUnseenWhatsNew; }
+
+    Q_INVOKABLE void markWhatsNewSeen();
+    Q_INVOKABLE QString buildDiagnosticsReport() const;
 
     Q_INVOKABLE void refreshStatus();
     Q_INVOKABLE void startHost();
@@ -143,6 +154,8 @@ signals:
     void pendingPairChanged();
     void incomingPairRequest(const QString& clientName);
     void joinStateChanged();
+    void themeIdChanged();
+    void whatsNewChanged();
 
 private:
     QString detectExecutable() const;
@@ -216,6 +229,8 @@ private:
     bool m_joinBusy = false;
     QString m_joinStatusText;
     bool m_joinSucceeded = false;
+    QString m_themeId;
+    bool m_hasUnseenWhatsNew = false;
     int m_joinGeneration = 0;
     QPointer<ComputerManager> m_joinCm;
     QString m_joinTargetHost;
