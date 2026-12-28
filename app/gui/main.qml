@@ -7,6 +7,7 @@ import QtQuick.Controls.Material 2.2
 import ComputerManager 1.0
 import AutoUpdateChecker 1.0
 import LocalGameOverlay 1.0
+import SystemOptimizer 1.0
 import SunshineHostManager 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
@@ -52,7 +53,8 @@ ApplicationWindow {
 
     property bool isDashboardPage: !(stackView.currentItem instanceof SettingsView) &&
                                    !(stackView.currentItem instanceof HostView) &&
-                                   !(stackView.currentItem instanceof LocalGamesView)
+                                   !(stackView.currentItem instanceof LocalGamesView) &&
+                                   !(stackView.currentItem instanceof OptimizerView)
 
     function openJoinInviteDialog(prefillCode) {
         if (prefillCode && prefillCode.length > 0) {
@@ -243,6 +245,7 @@ ApplicationWindow {
                     { title: "Início", glyph: "⌂", page: "home" },
                     { title: "Jogos", glyph: "♧", page: "games" },
                     { title: "Partilhar PC (Host)", glyph: "◎", page: "host" },
+                    { title: "Otimizador PC", glyph: "⚡", page: "optimizer" },
                     { title: "Definições", glyph: "⚙", page: "settings" },
                     { title: StreamingPreferences.showPerformanceOverlay ? "Overlay FPS (ON)" : "Overlay FPS", glyph: "⌁", page: "performance" },
                     { title: updateButton.visible ? "Atualizações • Nova" : "Atualizações", glyph: "↓", page: "updates" }
@@ -254,6 +257,7 @@ ApplicationWindow {
                     highlighted: (modelData.page === "home" && stackView.currentItem instanceof PcView) ||
                                  (modelData.page === "games" && (stackView.currentItem instanceof AppView || stackView.currentItem instanceof LocalGamesView)) ||
                                  (modelData.page === "host" && stackView.currentItem instanceof HostView) ||
+                                 (modelData.page === "optimizer" && stackView.currentItem instanceof OptimizerView) ||
                                  (modelData.page === "settings" && stackView.currentItem instanceof SettingsView)
                     background: Rectangle {
                         radius: 9
@@ -285,6 +289,8 @@ ApplicationWindow {
                             navigateTo("qrc:/gui/LocalGamesView.qml", LocalGamesView)
                         } else if (modelData.page === "host") {
                             navigateTo("qrc:/gui/HostView.qml", HostView)
+                        } else if (modelData.page === "optimizer") {
+                            navigateTo("qrc:/gui/OptimizerView.qml", OptimizerView)
                         } else if (modelData.page === "performance") {
                             StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
                             StreamingPreferences.save()
@@ -1666,7 +1672,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Pareamento 1-Clique estilo Parsec: gere um convite luar://pair e aceite ligações com 1 clique (sem digitar PIN).\n• Credenciais seguras com Windows DPAPI.\n• Novo Design System de 14 tokens com 4 temas ao vivo (Luar Cyan, Obsidian, Ember, Paper).\n• Indicador Stream Fit no painel direito.\n• Diagnóstico rápido em 1 clique (sem expor palavras-passe ou tokens).\n• Atualizações automáticas corrigidas (separando Desktop e Android).")
+                text: qsTr("• Otimizador PC & Modo Jogo Seguro: deteção automática do hardware de cada PC da comunidade (GPU, CPU, RAM, bateria, plano de energia, rede e DNS) — 100% seguro e reversível.\n• Biblioteca Local (Steam, Epic & GOG) + sincronização com Sunshine e Overlay Local (Ctrl + Shift + O).\n• Correção do loop de atualizações e versão sempre visível no menu.\n• Pareamento 1-Clique estilo Parsec (luar://pair) com Windows DPAPI.\n• Design System de 14 tokens com 4 temas ao vivo (Luar Cyan, Obsidian, Ember, Paper).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

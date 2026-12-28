@@ -203,6 +203,7 @@ SOURCES += \
     backend/autoupdatechecker.cpp \
     backend/localgamelibrary.cpp \
     backend/localgameoverlay.cpp \
+    backend/systemoptimizer.cpp \
     backend/sunshinehostmanager.cpp \
     path.cpp \
     settings/mappingmanager.cpp \
@@ -244,6 +245,7 @@ HEADERS += \
     backend/autoupdatechecker.h \
     backend/localgamelibrary.h \
     backend/localgameoverlay.h \
+    backend/systemoptimizer.h \
     backend/sunshinehostmanager.h \
     path.h \
     settings/mappingmanager.h \
