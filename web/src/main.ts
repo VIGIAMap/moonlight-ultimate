@@ -296,7 +296,7 @@ function render(): void {
           <span class="brand-mark">L</span>
           <div>
             <div class="brand-name">LUAR PLAY</div>
-            <div class="brand-sub">WEB CLIENT v0.2</div>
+            <div class="brand-sub">WEB EXPERIMENTAL</div>
           </div>
         </div>
         <div class="nav-label">NAVEGAÇÃO</div>
@@ -313,7 +313,7 @@ function render(): void {
       <footer class="footer">
         <div class="footer-status">
           <span class="dot ${rtcState === "connected" ? "ok" : rtcState === "error" ? "warn" : ""}"></span>
-          <span>${esc(rtcState === "connected" ? "WebRTC ativo (H.264)" : "Bridge WebRTC (Fase 3.2)")}</span>
+          <span>${esc(rtcState === "connected" ? "WebRTC ativo (H.264)" : "WebRTC Experimental (Fase 3)")}</span>
         </div>
         <div style="display:flex;gap:10px">
           <button id="footerThemeBtn" class="btn">Tema: ${currentTheme}</button>
