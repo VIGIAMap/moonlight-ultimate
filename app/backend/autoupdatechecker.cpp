@@ -15,11 +15,12 @@
 #include <QFile>
 #include <QProcess>
 #include <QCoreApplication>
+#include <QStringList>
 
 namespace {
 
-// Normalizes release tags ("v6.2.0", "6.2.0-beta.1+build") to the numeric
-// version quad before parsing, mirroring upstream's QVersionNumber usage.
+// Normalizes release tags ("v6.2.0", "v6.2.0-ultimate.1", "6.2.0-luar.2+build")
+// to the numeric version quad before parsing, mirroring upstream's QVersionNumber usage.
 QVersionNumber parseVersionNumber(QString string)
 {
     string = string.trimmed();
@@ -27,6 +28,37 @@ QVersionNumber parseVersionNumber(QString string)
         string.remove(0, 1);
     const QString numeric = string.section(QLatin1Char('-'), 0, 0).section(QLatin1Char('+'), 0, 0);
     return QVersionNumber::fromString(numeric);
+}
+
+int extractBuildSuffix(QString string)
+{
+    string = string.trimmed();
+    const QRegularExpression re(QStringLiteral("-(?:ultimate|luar)\\.(\\d+)"),
+                                QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = re.match(string);
+    if (match.hasMatch())
+        return match.captured(1).toInt();
+    return 0;
+}
+
+bool isKnownDesktopWindowsAsset(const QString& assetName)
+{
+    return assetName == QStringLiteral("LuarPlay-win-x64.zip") ||
+           assetName == QStringLiteral("LuarPlay-win-arm64.zip") ||
+           assetName == QStringLiteral("MoonlightUltimate-win-x64.zip") ||
+           assetName == QStringLiteral("MoonlightUltimate-win-arm64.zip");
+}
+
+bool isNewerRelease(const QVersionNumber& currentBase, int currentSuffix,
+                    const QVersionNumber& latestBase, int latestSuffix)
+{
+    const int baseCmp = QVersionNumber::compare(currentBase.normalized(),
+                                                latestBase.normalized());
+    if (baseCmp < 0)
+        return true;
+    if (baseCmp > 0)
+        return false;
+    return currentSuffix < latestSuffix;
 }
 
 } // namespace
@@ -49,11 +81,13 @@ void AutoUpdateChecker::start()
         return;
 
     m_CheckInProgress = true;
-    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases/latest"));
+    // Fetch recent releases and ignore Android tags (android-*) so Desktop
+    // Luar Play only compares against Desktop releases.
+    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases?per_page=25"));
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
-    request.setRawHeader("User-Agent", "Moonlight-Ultimate-UpdateChecker");
+    request.setRawHeader("User-Agent", "LuarPlay-UpdateChecker");
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     request.setTransferTimeout(15000);
 #endif
@@ -78,57 +112,92 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(reply->readAll(), &parseError);
     reply->deleteLater();
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+    if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
         emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Invalid GitHub API response."));
         return;
     }
 
-    const QJsonObject release = document.object();
-    if (release.value(QStringLiteral("draft")).toBool() || release.value(QStringLiteral("prerelease")).toBool()) {
-        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("GitHub did not return a stable release."));
+    const QString currentVersionRaw = QStringLiteral(VERSION_STR);
+    const int currentSuffix = extractBuildSuffix(currentVersionRaw);
+
+    QJsonObject selectedRelease;
+    QString latestVersion;
+    QString releaseUrl;
+    QVersionNumber latestVersionNumber;
+    int latestSuffix = 0;
+
+    const QJsonArray releases = document.array();
+    for (const QJsonValue& item : releases) {
+        if (!item.isObject())
+            continue;
+        const QJsonObject rel = item.object();
+        if (rel.value(QStringLiteral("draft")).toBool() ||
+            rel.value(QStringLiteral("prerelease")).toBool()) {
+            continue;
+        }
+        const QString tag = rel.value(QStringLiteral("tag_name")).toString().trimmed();
+        if (tag.isEmpty() || tag.startsWith(QLatin1String("android-"), Qt::CaseInsensitive)) {
+            continue;
+        }
+        const QVersionNumber parsed = parseVersionNumber(tag);
+        const QUrl pageUrl(rel.value(QStringLiteral("html_url")).toString());
+        if (parsed.isNull() || !pageUrl.isValid() || pageUrl.scheme() != QStringLiteral("https")) {
+            continue;
+        }
+
+        selectedRelease = rel;
+        latestVersion = tag;
+        releaseUrl = pageUrl.toString();
+        latestVersionNumber = parsed;
+        latestSuffix = extractBuildSuffix(tag);
+        break;
+    }
+
+    if (selectedRelease.isEmpty()) {
+        emit onUpdateCheckFinished(false, QString(), QString(), QString());
         return;
     }
 
-    const QString latestVersion = release.value(QStringLiteral("tag_name")).toString();
-    const QString releaseUrl = release.value(QStringLiteral("html_url")).toString();
-    const QVersionNumber latestVersionNumber = parseVersionNumber(latestVersion);
-    const QUrl releasePage(releaseUrl);
-    if (latestVersionNumber.isNull() || !releasePage.isValid() || releasePage.scheme() != QStringLiteral("https")) {
-        emit onUpdateCheckFinished(false, QString(), QString(), QStringLiteral("Release version or HTTPS URL is invalid."));
-        return;
-    }
-
-    const bool available = QVersionNumber::compare(m_CurrentVersion.normalized(),
-                                                   latestVersionNumber.normalized()) < 0;
+    const bool available = isNewerRelease(m_CurrentVersion, currentSuffix,
+                                          latestVersionNumber, latestSuffix);
     emit onUpdateCheckFinished(available, latestVersion, releaseUrl, QString());
     if (!available)
         return;
     emit onUpdateAvailable(latestVersion, releaseUrl);
 
-    QString assetName;
+    QStringList candidateAssetNames;
     const QString architecture = QSysInfo::buildCpuArchitecture().toLower();
-    if (architecture == QStringLiteral("x86_64") || architecture == QStringLiteral("amd64"))
-        assetName = QStringLiteral("MoonlightUltimate-win-x64.zip");
-    else if (architecture == QStringLiteral("arm64") || architecture == QStringLiteral("aarch64"))
-        assetName = QStringLiteral("MoonlightUltimate-win-arm64.zip");
+    if (architecture == QStringLiteral("x86_64") || architecture == QStringLiteral("amd64")) {
+        candidateAssetNames << QStringLiteral("LuarPlay-win-x64.zip")
+                            << QStringLiteral("MoonlightUltimate-win-x64.zip");
+    } else if (architecture == QStringLiteral("arm64") || architecture == QStringLiteral("aarch64")) {
+        candidateAssetNames << QStringLiteral("LuarPlay-win-arm64.zip")
+                            << QStringLiteral("MoonlightUltimate-win-arm64.zip");
+    }
 
-    const QJsonArray assets = release.value(QStringLiteral("assets")).toArray();
-    for (const QJsonValue& value : assets) {
-        if (!value.isObject())
-            continue;
-        const QJsonObject asset = value.toObject();
-        if (asset.value(QStringLiteral("name")).toString() != assetName || assetName.isEmpty())
-            continue;
-        const QString downloadUrl = asset.value(QStringLiteral("browser_download_url")).toString();
-        QString digest = asset.value(QStringLiteral("digest")).toString();
-        if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive))
-            digest.remove(0, 7);
-        const QUrl assetUrl(downloadUrl);
-        if (QRegularExpression(QStringLiteral("^[A-Fa-f0-9]{64}$")).match(digest).hasMatch() &&
-            assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
-            emit onUpdatePackageAvailable(latestVersion, assetName, downloadUrl, digest.toLower());
+    const QJsonArray assets = selectedRelease.value(QStringLiteral("assets")).toArray();
+    for (const QString& candidateName : candidateAssetNames) {
+        bool found = false;
+        for (const QJsonValue& value : assets) {
+            if (!value.isObject())
+                continue;
+            const QJsonObject asset = value.object();
+            if (asset.value(QStringLiteral("name")).toString() != candidateName)
+                continue;
+            const QString downloadUrl = asset.value(QStringLiteral("browser_download_url")).toString();
+            QString digest = asset.value(QStringLiteral("digest")).toString();
+            if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive))
+                digest.remove(0, 7);
+            const QUrl assetUrl(downloadUrl);
+            if (QRegularExpression(QStringLiteral("^[A-Fa-f0-9]{64}$")).match(digest).hasMatch() &&
+                assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
+                emit onUpdatePackageAvailable(latestVersion, candidateName, downloadUrl, digest.toLower());
+                found = true;
+            }
+            break;
         }
-        break;
+        if (found)
+            break;
     }
 }
 
@@ -140,8 +209,7 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
     }
     const QUrl downloadUrl(url);
     const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
-    const bool knownAsset = assetName == QStringLiteral("MoonlightUltimate-win-x64.zip") ||
-                            assetName == QStringLiteral("MoonlightUltimate-win-arm64.zip");
+    const bool knownAsset = isKnownDesktopWindowsAsset(assetName);
     if (!downloadUrl.isValid() || downloadUrl.scheme() != QStringLiteral("https") ||
         !digestPattern.match(expectedSha256).hasMatch() || !knownAsset) {
         emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Invalid update package metadata."));
@@ -153,7 +221,7 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
         emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Temporary directory unavailable."));
         return;
     }
-    m_DownloadPath = QDir(tempDirectory).filePath(QStringLiteral("MoonlightUltimate-") + assetName);
+    m_DownloadPath = QDir(tempDirectory).filePath(QStringLiteral("LuarPlay-") + assetName);
     m_DownloadFile = new QSaveFile(m_DownloadPath, this);
     if (!m_DownloadFile->open(QIODevice::WriteOnly)) {
         const QString error = m_DownloadFile->errorString();
@@ -167,7 +235,7 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
     m_DownloadedBytes = 0;
 
     QNetworkRequest request(downloadUrl);
-    request.setRawHeader("User-Agent", "Moonlight-Ultimate-Updater");
+    request.setRawHeader("User-Agent", "LuarPlay-Updater");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     request.setTransferTimeout(120000);
@@ -251,7 +319,7 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
     }
 
     const QString helperPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-        .filePath(QStringLiteral("MoonlightUltimate-update-%1.ps1").arg(QCoreApplication::applicationPid()));
+        .filePath(QStringLiteral("LuarPlay-update-%1.ps1").arg(QCoreApplication::applicationPid()));
     QSaveFile helperFile(helperPath);
     if (!helperFile.open(QIODevice::WriteOnly)) {
         emit onUpdateInstallFailed(helperFile.errorString());

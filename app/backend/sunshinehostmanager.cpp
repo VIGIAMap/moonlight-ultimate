@@ -1,4 +1,5 @@
 #include "sunshinehostmanager.h"
+#include "computermanager.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -7,40 +8,350 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHostAddress>
+#include <QHostInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
 #include <QNetworkAccessManager>
 #include <QNetworkAddressEntry>
 #include <QNetworkInterface>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVariantMap>
 
 #ifndef QT_NO_SSL
 #include <QSslError>
 #endif
 
+#ifdef Q_OS_WIN
+#include <Windows.h>
+#include <wincrypt.h>
+#endif
+
 namespace {
 constexpr quint16 kSunshineHttpPort = 47989;
 constexpr quint16 kSunshineWebUiPort = 47990;
+constexpr quint16 kDefaultInvitePort = 47995;
 constexpr int kProbeTimeoutMs = 800;
+constexpr int kJoinProbeTimeoutMs = 2500;
+constexpr int kJoinAddTimeoutMs = 10000;
 constexpr int kApiTimeoutMs = 5000;
 constexpr int kActionRefreshDelayMs = 1500;
+constexpr int kInviteDurationSeconds = 120;
+constexpr int kInviteSocketTimeoutMs = 3000;
+constexpr int kInviteMaxBufferBytes = 4096;
+constexpr int kInviteMaxFailedAttempts = 5;
+constexpr int kPairRequestDelayMs = 400;
 constexpr quint32 kTailscaleNetMask = 0xFFC00000U;
 constexpr quint32 kTailscaleNetBase = 0x64400000U; // 100.64.0.0/10
+
+const QString kCredGroup = QStringLiteral("SunshineHost");
+const QString kCredUserKey = QStringLiteral("username");
+const QString kCredPassKey = QStringLiteral("passwordDpapi");
+
+bool constantTimeEquals(const QByteArray& a, const QByteArray& b)
+{
+    if (a.size() != b.size()) {
+        return false;
+    }
+    unsigned char diff = 0;
+    for (int i = 0; i < a.size(); ++i) {
+        diff |= static_cast<unsigned char>(a.at(i) ^ b.at(i));
+    }
+    return diff == 0;
 }
+
+bool isValidFourDigitPin(const QString& pin)
+{
+    if (pin.size() != 4) {
+        return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const ushort ch = pin.at(i).unicode();
+        if (ch < '0' || ch > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+QString sanitizeDeviceName(const QString& raw)
+{
+    QString cleaned;
+    cleaned.reserve(qMin(raw.size(), 48));
+    for (int i = 0; i < raw.size() && cleaned.size() < 48; ++i) {
+        const QChar ch = raw.at(i);
+        if (ch.unicode() >= 0x20 && ch.unicode() != 0x7F) {
+            cleaned.append(ch);
+        }
+    }
+    cleaned = cleaned.trimmed();
+    return cleaned.isEmpty() ? QStringLiteral("Dispositivo Luar Play") : cleaned;
+}
+
+QByteArray generateInviteTokenHex()
+{
+    QByteArray raw(16, Qt::Uninitialized);
+    QRandomGenerator* rng = QRandomGenerator::system();
+    for (int i = 0; i < 4; ++i) {
+        const quint32 val = rng->generate();
+        raw[i * 4 + 0] = static_cast<char>((val >> 24) & 0xFF);
+        raw[i * 4 + 1] = static_cast<char>((val >> 16) & 0xFF);
+        raw[i * 4 + 2] = static_cast<char>((val >> 8) & 0xFF);
+        raw[i * 4 + 3] = static_cast<char>(val & 0xFF);
+    }
+    return raw.toHex();
+}
+
+struct ParsedInvite
+{
+    bool valid = false;
+    QString lanIp;
+    QString tailscaleIp;
+    quint16 port = 0;
+    QString token;
+    QString name;
+    QString error;
+};
+
+ParsedInvite parseInviteUrl(const QString& rawInput)
+{
+    ParsedInvite result;
+    const QString trimmed = rawInput.trimmed();
+    const QUrl url(trimmed);
+    if (!url.isValid() ||
+        url.scheme().compare(QLatin1String("luar"), Qt::CaseInsensitive) != 0 ||
+        url.host().compare(QLatin1String("pair"), Qt::CaseInsensitive) != 0) {
+        result.error = QObject::tr("Código de convite inválido. Deve começar por luar://pair?…");
+        return result;
+    }
+
+    const QUrlQuery query(url);
+    const QString token = query.queryItemValue(QStringLiteral("token"), QUrl::FullyDecoded).trimmed();
+    const QRegularExpression tokenPattern(QStringLiteral("^[A-Fa-f0-9]{16,64}$"));
+    if (!tokenPattern.match(token).hasMatch()) {
+        result.error = QObject::tr("O token de segurança do convite é inválido.");
+        return result;
+    }
+
+    bool portOk = false;
+    const int portVal = query.queryItemValue(QStringLiteral("port"), QUrl::FullyDecoded).toInt(&portOk);
+    if (!portOk || portVal < 1 || portVal > 65535) {
+        result.error = QObject::tr("A porta do convite é inválida.");
+        return result;
+    }
+
+    const QString lan = query.queryItemValue(QStringLiteral("lan"), QUrl::FullyDecoded).trimmed();
+    const QString ts = query.queryItemValue(QStringLiteral("ts"), QUrl::FullyDecoded).trimmed();
+    const bool lanOk = !lan.isEmpty() && !QHostAddress(lan).isNull();
+    const bool tsOk = !ts.isEmpty() && !QHostAddress(ts).isNull();
+    if (!lanOk && !tsOk) {
+        result.error = QObject::tr("O convite não contém nenhum endereço IP válido.");
+        return result;
+    }
+
+    result.valid = true;
+    result.lanIp = lanOk ? lan : QString();
+    result.tailscaleIp = tsOk ? ts : QString();
+    result.port = static_cast<quint16>(portVal);
+    result.token = token.toLower();
+    result.name = sanitizeDeviceName(query.queryItemValue(QStringLiteral("name"), QUrl::FullyDecoded));
+    return result;
+}
+
+bool computerMatchesHost(const QSharedPointer<NvComputer>& computer, const QString& targetHost)
+{
+    if (!computer || targetHost.isEmpty()) {
+        return false;
+    }
+    QReadLocker lock(&computer->lock);
+    return computer->activeAddress.address() == targetHost ||
+           computer->localAddress.address() == targetHost ||
+           computer->manualAddress.address() == targetHost ||
+           computer->remoteAddress.address() == targetHost;
+}
+
+} // namespace
 
 SunshineHostManager::SunshineHostManager(QObject* parent)
     : QObject(parent)
     , m_nam(new QNetworkAccessManager(this))
     , m_statusText(tr("A verificar estado do Host…"))
+    , m_inviteTimer(new QTimer(this))
+    , m_joinTimeoutTimer(new QTimer(this))
 {
+    m_inviteTimer->setInterval(1000);
+    connect(m_inviteTimer, &QTimer::timeout, this, [this]() {
+        if (!m_inviteActive) {
+            m_inviteTimer->stop();
+            return;
+        }
+        if (m_inviteRemainingSeconds <= 1) {
+            cancelInvite();
+            setInviteFeedback(tr("Convite expirado. Gere um novo convite quando precisar."));
+            return;
+        }
+        --m_inviteRemainingSeconds;
+        emit inviteChanged();
+    });
+
+    m_joinTimeoutTimer->setSingleShot(true);
+    connect(m_joinTimeoutTimer, &QTimer::timeout, this, [this]() {
+        if (!m_joinBusy) {
+            return;
+        }
+        cleanupJoinSession();
+        setJoinState(false, false, tr("Tempo esgotado ao adicionar o PC Host. Verifique a ligação e o convite."));
+    });
+
+    loadSavedCredentials();
+}
+
+SunshineHostManager::~SunshineHostManager()
+{
+    cancelInvite();
+    cleanupJoinSession();
+#ifdef Q_OS_WIN
+    if (!m_savedPassword.isEmpty()) {
+        SecureZeroMemory(m_savedPassword.data(), static_cast<SIZE_T>(m_savedPassword.size()) * sizeof(QChar));
+    }
+#endif
+}
+
+bool SunshineHostManager::savedCredentialsPersistent() const
+{
+#ifdef Q_OS_WIN
+    return true;
+#else
+    return false;
+#endif
+}
+
+void SunshineHostManager::loadSavedCredentials()
+{
+#ifdef Q_OS_WIN
+    QSettings settings;
+    settings.beginGroup(kCredGroup);
+    const QString user = settings.value(kCredUserKey).toString().trimmed();
+    const QByteArray encoded = settings.value(kCredPassKey).toByteArray();
+    settings.endGroup();
+
+    if (user.isEmpty() || encoded.isEmpty()) {
+        return;
+    }
+
+    QByteArray cipher = QByteArray::fromBase64(encoded);
+    if (cipher.isEmpty()) {
+        return;
+    }
+
+    DATA_BLOB inBlob;
+    inBlob.cbData = static_cast<DWORD>(cipher.size());
+    inBlob.pbData = reinterpret_cast<BYTE*>(cipher.data());
+    DATA_BLOB outBlob;
+    outBlob.cbData = 0;
+    outBlob.pbData = nullptr;
+
+    if (CryptUnprotectData(&inBlob, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &outBlob)) {
+        const QString pass = QString::fromUtf8(reinterpret_cast<const char*>(outBlob.pbData),
+                                               static_cast<int>(outBlob.cbData));
+        SecureZeroMemory(outBlob.pbData, outBlob.cbData);
+        LocalFree(outBlob.pbData);
+        if (!pass.isEmpty()) {
+            m_savedUsername = user;
+            m_savedPassword = pass;
+            emit savedCredentialsChanged();
+        }
+    }
+#endif
+}
+
+bool SunshineHostManager::saveCredentials(const QString& username, const QString& password)
+{
+    const QString trimmedUser = username.trimmed();
+    if (trimmedUser.isEmpty() || password.isEmpty()) {
+        return false;
+    }
+
+#ifdef Q_OS_WIN
+    QByteArray plain = password.toUtf8();
+    DATA_BLOB inBlob;
+    inBlob.cbData = static_cast<DWORD>(plain.size());
+    inBlob.pbData = reinterpret_cast<BYTE*>(plain.data());
+    DATA_BLOB outBlob;
+    outBlob.cbData = 0;
+    outBlob.pbData = nullptr;
+
+    const bool ok = CryptProtectData(&inBlob, L"LuarPlay Sunshine Credentials",
+                                     nullptr, nullptr, nullptr,
+                                     CRYPTPROTECT_UI_FORBIDDEN, &outBlob) != FALSE;
+    SecureZeroMemory(plain.data(), static_cast<SIZE_T>(plain.size()));
+    if (!ok) {
+        return false;
+    }
+
+    const QByteArray cipher(reinterpret_cast<const char*>(outBlob.pbData),
+                            static_cast<int>(outBlob.cbData));
+    LocalFree(outBlob.pbData);
+
+    QSettings settings;
+    settings.beginGroup(kCredGroup);
+    settings.setValue(kCredUserKey, trimmedUser);
+    settings.setValue(kCredPassKey, cipher.toBase64());
+    settings.endGroup();
+    settings.sync();
+#endif
+
+    m_savedUsername = trimmedUser;
+    m_savedPassword = password;
+    emit savedCredentialsChanged();
+    return true;
+}
+
+void SunshineHostManager::clearSavedCredentials()
+{
+#ifdef Q_OS_WIN
+    QSettings settings;
+    settings.beginGroup(kCredGroup);
+    settings.remove(kCredUserKey);
+    settings.remove(kCredPassKey);
+    settings.endGroup();
+    settings.sync();
+    if (!m_savedPassword.isEmpty()) {
+        SecureZeroMemory(m_savedPassword.data(), static_cast<SIZE_T>(m_savedPassword.size()) * sizeof(QChar));
+    }
+#endif
+    m_savedUsername.clear();
+    m_savedPassword.clear();
+    emit savedCredentialsChanged();
+}
+
+bool SunshineHostManager::resolveCredentials(const QString& inputUser, const QString& inputPass,
+                                               QString& outUser, QString& outPass) const
+{
+    const QString trimmedUser = inputUser.trimmed();
+    if (!trimmedUser.isEmpty() && !inputPass.isEmpty()) {
+        outUser = trimmedUser;
+        outPass = inputPass;
+        return true;
+    }
+    if (hasSavedCredentials()) {
+        outUser = trimmedUser.isEmpty() ? m_savedUsername : trimmedUser;
+        outPass = inputPass.isEmpty() ? m_savedPassword : inputPass;
+        return !outUser.isEmpty() && !outPass.isEmpty();
+    }
+    return false;
 }
 
 QString SunshineHostManager::detectExecutable() const
@@ -324,6 +635,22 @@ void SunshineHostManager::setAppsBusy(bool busy)
     }
 }
 
+void SunshineHostManager::setInviteFeedback(const QString& text)
+{
+    if (m_inviteFeedback != text) {
+        m_inviteFeedback = text;
+        emit inviteFeedbackChanged();
+    }
+}
+
+void SunshineHostManager::setJoinState(bool busy, bool succeeded, const QString& statusText)
+{
+    m_joinBusy = busy;
+    m_joinSucceeded = succeeded;
+    m_joinStatusText = statusText;
+    emit joinStateChanged();
+}
+
 QNetworkRequest SunshineHostManager::createLocalApiRequest(const QString& path,
                                                            const QString& username,
                                                            const QString& password) const
@@ -363,25 +690,19 @@ void SunshineHostManager::submitPin(const QString& pin, const QString& deviceNam
     }
 
     const QString trimmedPin = pin.trimmed();
-    if (trimmedPin.length() != 4) {
+    if (!isValidFourDigitPin(trimmedPin)) {
         setPinFeedback(tr("Introduza um PIN válido de 4 dígitos."));
         return;
     }
-    for (int i = 0; i < trimmedPin.length(); ++i) {
-        if (!trimmedPin.at(i).isDigit()) {
-            setPinFeedback(tr("O PIN deve conter apenas dígitos (0–9)."));
-            return;
-        }
-    }
 
-    if (username.trimmed().isEmpty() || password.isEmpty()) {
-        setPinFeedback(tr("Preencha o utilizador e a palavra-passe do Sunshine."));
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(username, password, effectiveUser, effectivePass)) {
+        setPinFeedback(tr("Preencha ou guarde o utilizador e a palavra-passe do Sunshine."));
         return;
     }
 
-    const QString effectiveName = deviceName.trimmed().isEmpty()
-                                  ? QStringLiteral("Luar Play")
-                                  : deviceName.trimmed();
+    const QString effectiveName = sanitizeDeviceName(deviceName);
 
     QJsonObject payload;
     payload.insert(QStringLiteral("pin"), trimmedPin);
@@ -392,7 +713,7 @@ void SunshineHostManager::submitPin(const QString& pin, const QString& deviceNam
     setPinFeedback(tr("A enviar PIN para o Sunshine local…"));
 
     QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/pin"),
-                                                    username.trimmed(), password);
+                                                    effectiveUser, effectivePass);
     QNetworkReply* reply = m_nam->post(request, body);
     attachLocalSelfSignedSslHandler(reply);
 
@@ -429,8 +750,10 @@ void SunshineHostManager::fetchSunshineApps(const QString& username, const QStri
     if (m_appsBusy) {
         return;
     }
-    if (username.trimmed().isEmpty() || password.isEmpty()) {
-        setAppsFeedback(tr("Preencha o utilizador e a palavra-passe do Sunshine."));
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(username, password, effectiveUser, effectivePass)) {
+        setAppsFeedback(tr("Preencha ou guarde o utilizador e a palavra-passe do Sunshine."));
         return;
     }
 
@@ -438,7 +761,7 @@ void SunshineHostManager::fetchSunshineApps(const QString& username, const QStri
     setAppsFeedback(tr("A carregar aplicações do Sunshine…"));
 
     QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps"),
-                                                    username.trimmed(), password);
+                                                    effectiveUser, effectivePass);
     QNetworkReply* reply = m_nam->get(request);
     attachLocalSelfSignedSslHandler(reply);
 
@@ -495,6 +818,606 @@ void SunshineHostManager::fetchSunshineApps(const QString& username, const QStri
         emit hostAppsChanged();
         setAppsFeedback(tr("%1 aplicação(ões) partilhada(s) no Host.").arg(parsed.size()));
     });
+}
+
+void SunshineHostManager::createInvite()
+{
+    refreshNetworkAddresses();
+    if (m_localIp.isEmpty() && m_tailscaleIp.isEmpty()) {
+        setInviteFeedback(tr("Sem endereço LAN ou Tailscale disponível para gerar convite."));
+        return;
+    }
+
+    cancelInvite();
+
+    m_inviteServer = new QTcpServer(this);
+    connect(m_inviteServer, &QTcpServer::newConnection,
+            this, &SunshineHostManager::handleNewInviteConnection);
+
+    if (!m_inviteServer->listen(QHostAddress::AnyIPv4, kDefaultInvitePort)) {
+        if (!m_inviteServer->listen(QHostAddress::AnyIPv4, 0)) {
+            m_inviteServer->deleteLater();
+            m_inviteServer = nullptr;
+            setInviteFeedback(tr("Não foi possível abrir a porta temporária de convite."));
+            return;
+        }
+    }
+
+    const quint16 invitePort = m_inviteServer->serverPort();
+    m_inviteToken = generateInviteTokenHex();
+    m_inviteFailedAttempts = 0;
+
+    QUrl url;
+    url.setScheme(QStringLiteral("luar"));
+    url.setHost(QStringLiteral("pair"));
+
+    QUrlQuery query;
+    if (!m_localIp.isEmpty()) {
+        query.addQueryItem(QStringLiteral("lan"), m_localIp);
+    }
+    if (!m_tailscaleIp.isEmpty()) {
+        query.addQueryItem(QStringLiteral("ts"), m_tailscaleIp);
+    }
+    query.addQueryItem(QStringLiteral("port"), QString::number(invitePort));
+    query.addQueryItem(QStringLiteral("token"), QString::fromLatin1(m_inviteToken));
+    query.addQueryItem(QStringLiteral("name"), sanitizeDeviceName(QHostInfo::localHostName()));
+    url.setQuery(query);
+
+    m_inviteCode = url.toString(QUrl::FullyEncoded);
+    m_inviteRemainingSeconds = kInviteDurationSeconds;
+    m_inviteHasTailscale = !m_tailscaleIp.isEmpty();
+    m_inviteActive = true;
+    m_inviteTimer->start();
+
+    setInviteFeedback(m_inviteHasTailscale
+                      ? tr("Convite pronto (LAN + Tailscale) — uso único por 120s.")
+                      : tr("Convite pronto (rede local LAN) — uso único por 120s."));
+    emit inviteChanged();
+}
+
+void SunshineHostManager::cancelInvite()
+{
+    m_inviteTimer->stop();
+    if (m_inviteServer != nullptr) {
+        m_inviteServer->close();
+        m_inviteServer->deleteLater();
+        m_inviteServer = nullptr;
+    }
+
+    const bool wasActive = m_inviteActive || !m_inviteCode.isEmpty();
+    m_inviteActive = false;
+    m_inviteCode.clear();
+    m_inviteToken.clear();
+    m_inviteRemainingSeconds = 0;
+    m_inviteHasTailscale = false;
+    m_inviteFailedAttempts = 0;
+
+    if (wasActive) {
+        emit inviteChanged();
+    }
+}
+
+void SunshineHostManager::handleNewInviteConnection()
+{
+    while (m_inviteServer != nullptr && m_inviteServer->hasPendingConnections()) {
+        QTcpSocket* socket = m_inviteServer->nextPendingConnection();
+        if (socket == nullptr) {
+            continue;
+        }
+
+        auto buffer = QSharedPointer<QByteArray>::create();
+        QTimer* timeoutTimer = new QTimer(socket);
+        timeoutTimer->setSingleShot(true);
+        timeoutTimer->start(kInviteSocketTimeoutMs);
+
+        connect(timeoutTimer, &QTimer::timeout, socket, [socket]() {
+            if (socket->state() != QAbstractSocket::UnconnectedState) {
+                socket->abort();
+            }
+        });
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket, buffer]() {
+            if (socket->property("inviteHandled").toBool()) {
+                return;
+            }
+            const QByteArray chunk = socket->read(kInviteMaxBufferBytes + 1);
+            if (buffer->size() + chunk.size() > kInviteMaxBufferBytes) {
+                socket->setProperty("inviteHandled", true);
+                sendHttpJsonResponse(socket, 413, "Payload Too Large",
+                                     QByteArrayLiteral("{\"error\":\"payload_too_large\"}"));
+                return;
+            }
+            buffer->append(chunk);
+            processInviteHttpData(socket, *buffer);
+        });
+    }
+}
+
+void SunshineHostManager::processInviteHttpData(QTcpSocket* socket, QByteArray& buffer)
+{
+    const int headerEnd = buffer.indexOf("\r\n\r\n");
+    if (headerEnd < 0) {
+        return;
+    }
+
+    const QByteArray headerBlock = buffer.left(headerEnd);
+    const QList<QByteArray> lines = headerBlock.split('\n');
+    if (lines.isEmpty()) {
+        socket->setProperty("inviteHandled", true);
+        sendHttpJsonResponse(socket, 400, "Bad Request",
+                             QByteArrayLiteral("{\"error\":\"bad_request\"}"));
+        return;
+    }
+
+    const QByteArray requestLine = lines.first().trimmed();
+    const QList<QByteArray> parts = requestLine.split(' ');
+    if (parts.size() < 2) {
+        socket->setProperty("inviteHandled", true);
+        sendHttpJsonResponse(socket, 400, "Bad Request",
+                             QByteArrayLiteral("{\"error\":\"bad_request\"}"));
+        return;
+    }
+
+    const QByteArray method = parts.at(0);
+    const QByteArray path = parts.at(1);
+    if (method != "POST" || path != "/pair-request") {
+        socket->setProperty("inviteHandled", true);
+        sendHttpJsonResponse(socket, 404, "Not Found",
+                             QByteArrayLiteral("{\"error\":\"not_found\"}"));
+        return;
+    }
+
+    int contentLength = 0;
+    for (int i = 1; i < lines.size(); ++i) {
+        const QByteArray line = lines.at(i).trimmed();
+        const int colon = line.indexOf(':');
+        if (colon <= 0) {
+            continue;
+        }
+        const QByteArray key = line.left(colon).trimmed().toLower();
+        if (key == "content-length") {
+            bool ok = false;
+            const int parsed = line.mid(colon + 1).trimmed().toInt(&ok);
+            if (!ok || parsed < 0 || parsed > kInviteMaxBufferBytes) {
+                socket->setProperty("inviteHandled", true);
+                sendHttpJsonResponse(socket, 400, "Bad Request",
+                                     QByteArrayLiteral("{\"error\":\"invalid_content_length\"}"));
+                return;
+            }
+            contentLength = parsed;
+            break;
+        }
+    }
+
+    const QByteArray body = buffer.mid(headerEnd + 4);
+    if (body.size() < contentLength) {
+        return;
+    }
+
+    socket->setProperty("inviteHandled", true);
+
+    if (!m_inviteActive || m_inviteToken.isEmpty()) {
+        sendHttpJsonResponse(socket, 403, "Forbidden",
+                             QByteArrayLiteral("{\"error\":\"invite_expired\"}"));
+        return;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(body.left(contentLength), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        sendHttpJsonResponse(socket, 400, "Bad Request",
+                             QByteArrayLiteral("{\"error\":\"invalid_json\"}"));
+        return;
+    }
+
+    const QJsonObject obj = doc.object();
+    const QByteArray suppliedToken = obj.value(QStringLiteral("token")).toString().trimmed().toLower().toLatin1();
+    if (!constantTimeEquals(suppliedToken, m_inviteToken)) {
+        ++m_inviteFailedAttempts;
+        sendHttpJsonResponse(socket, 403, "Forbidden",
+                             QByteArrayLiteral("{\"error\":\"invalid_token\"}"));
+        if (m_inviteFailedAttempts >= kInviteMaxFailedAttempts) {
+            cancelInvite();
+            setInviteFeedback(tr("Convite cancelado por excesso de tentativas inválidas."));
+        }
+        return;
+    }
+
+    const QString pin = obj.value(QStringLiteral("pin")).toString().trimmed();
+    if (!isValidFourDigitPin(pin)) {
+        sendHttpJsonResponse(socket, 400, "Bad Request",
+                             QByteArrayLiteral("{\"error\":\"invalid_pin\"}"));
+        return;
+    }
+
+    const QString clientName = sanitizeDeviceName(obj.value(QStringLiteral("clientName")).toString());
+
+    // Single-use invite: close listener immediately before prompting the user.
+    m_pendingPairPin = pin;
+    m_pendingPairClientName = clientName;
+    m_pendingPairFeedback.clear();
+    m_pendingPairBusy = false;
+    m_hasPendingPairRequest = true;
+
+    cancelInvite();
+    setInviteFeedback(tr("Pedido recebido de «%1». Confirme no ecrã para concluir.").arg(clientName));
+
+    sendHttpJsonResponse(socket, 200, "OK",
+                         QByteArrayLiteral("{\"accepted_for_review\":true}"));
+
+    emit pendingPairChanged();
+    emit incomingPairRequest(clientName);
+}
+
+void SunshineHostManager::sendHttpJsonResponse(QTcpSocket* socket, int statusCode,
+                                               const QByteArray& reason, const QByteArray& jsonBody)
+{
+    if (socket == nullptr) {
+        return;
+    }
+    QByteArray response;
+    response.append("HTTP/1.1 ");
+    response.append(QByteArray::number(statusCode));
+    response.append(' ');
+    response.append(reason);
+    response.append("\r\nContent-Type: application/json\r\nContent-Length: ");
+    response.append(QByteArray::number(jsonBody.size()));
+    response.append("\r\nConnection: close\r\n\r\n");
+    response.append(jsonBody);
+    socket->write(response);
+    socket->flush();
+    socket->disconnectFromHost();
+}
+
+void SunshineHostManager::approvePendingPair(const QString& username, const QString& password,
+                                               bool rememberCredentials)
+{
+    if (!m_hasPendingPairRequest || m_pendingPairBusy) {
+        return;
+    }
+
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(username, password, effectiveUser, effectivePass)) {
+        m_pendingPairFeedback = tr("Introduza o utilizador e a palavra-passe do Sunshine para aceitar.");
+        emit pendingPairChanged();
+        return;
+    }
+
+    if (rememberCredentials && !username.trimmed().isEmpty() && !password.isEmpty()) {
+        saveCredentials(effectiveUser, effectivePass);
+    }
+
+    QJsonObject payload;
+    payload.insert(QStringLiteral("pin"), m_pendingPairPin);
+    payload.insert(QStringLiteral("name"), m_pendingPairClientName);
+    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+
+    m_pendingPairBusy = true;
+    m_pendingPairFeedback = tr("A autorizar «%1» no Sunshine local…").arg(m_pendingPairClientName);
+    emit pendingPairChanged();
+
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/pin"),
+                                                    effectiveUser, effectivePass);
+    QNetworkReply* reply = m_nam->post(request, body);
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = reply->readAll();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+
+        m_pendingPairBusy = false;
+
+        if (httpStatus == 401 || httpStatus == 403) {
+            m_pendingPairFeedback = tr("Credenciais do Sunshine inválidas (HTTP %1).").arg(httpStatus);
+            emit pendingPairChanged();
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            m_pendingPairFeedback = tr("Falha ao contactar a API local do Sunshine (porta 47990).");
+            emit pendingPairChanged();
+            return;
+        }
+
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (doc.isObject()) {
+            const QJsonObject obj = doc.object();
+            if (obj.contains(QStringLiteral("status")) && !obj.value(QStringLiteral("status")).toBool()) {
+                m_pendingPairFeedback = tr("O Sunshine recusou o pedido de pareamento.");
+                emit pendingPairChanged();
+                return;
+            }
+        }
+
+        const QString approvedName = m_pendingPairClientName;
+        m_pendingPairPin.clear();
+        m_pendingPairClientName.clear();
+        m_pendingPairFeedback.clear();
+        m_hasPendingPairRequest = false;
+        emit pendingPairChanged();
+        setPinFeedback(tr("PIN aceite! «%1» pareado com sucesso.").arg(approvedName));
+    });
+}
+
+void SunshineHostManager::rejectPendingPair()
+{
+    m_pendingPairPin.clear();
+    m_pendingPairClientName.clear();
+    m_pendingPairFeedback.clear();
+    m_pendingPairBusy = false;
+    m_hasPendingPairRequest = false;
+    emit pendingPairChanged();
+    setInviteFeedback(tr("Pedido de ligação recusado."));
+}
+
+void SunshineHostManager::joinInvite(const QString& inviteCode, QObject* computerManagerObj)
+{
+    cleanupJoinSession();
+
+    const ParsedInvite parsed = parseInviteUrl(inviteCode);
+    if (!parsed.valid) {
+        setJoinState(false, false, parsed.error);
+        return;
+    }
+
+    ComputerManager* cm = qobject_cast<ComputerManager*>(computerManagerObj);
+    if (cm == nullptr) {
+        setJoinState(false, false, tr("Erro interno: ComputerManager indisponível."));
+        return;
+    }
+
+    const int generation = ++m_joinGeneration;
+    m_joinCm = cm;
+    m_joinToken = parsed.token;
+    m_joinInvitePort = parsed.port;
+    m_joinHostName = parsed.name;
+    m_joinTargetHost.clear();
+    m_joinTargetUuid.clear();
+
+    QStringList candidates;
+    if (!parsed.lanIp.isEmpty()) {
+        candidates.append(parsed.lanIp);
+    }
+    if (!parsed.tailscaleIp.isEmpty() && !candidates.contains(parsed.tailscaleIp)) {
+        candidates.append(parsed.tailscaleIp);
+    }
+
+    setJoinState(true, false, tr("A procurar «%1»…").arg(parsed.name));
+
+    auto remaining = QSharedPointer<int>::create(candidates.size());
+    auto settled = QSharedPointer<bool>::create(false);
+
+    for (const QString& ip : candidates) {
+        QTcpSocket* socket = new QTcpSocket(this);
+        QTimer* timer = new QTimer(this);
+        timer->setSingleShot(true);
+
+        auto finishProbe = [this, socket, timer, ip, generation, remaining, settled](bool ok) {
+            if (socket->property("joinProbeDone").toBool()) {
+                return;
+            }
+            socket->setProperty("joinProbeDone", true);
+            timer->stop();
+            socket->abort();
+            socket->deleteLater();
+            timer->deleteLater();
+
+            if (generation != m_joinGeneration || *settled) {
+                return;
+            }
+
+            if (ok) {
+                *settled = true;
+                startJoinWithTarget(ip, generation);
+                return;
+            }
+
+            --(*remaining);
+            if (*remaining <= 0) {
+                *settled = true;
+                cleanupJoinSession();
+                setJoinState(false, false,
+                             tr("Não foi possível alcançar «%1». Verifique se estão na mesma rede ou no Tailscale e se o convite não expirou.")
+                             .arg(m_joinHostName));
+            }
+        };
+
+        connect(socket, &QTcpSocket::connected, this, [finishProbe]() {
+            finishProbe(true);
+        });
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+        connect(socket, &QAbstractSocket::errorOccurred, this, [finishProbe](QAbstractSocket::SocketError) {
+            finishProbe(false);
+        });
+#else
+        connect(socket, QOverload<QAbstractSocket::SocketError>::of(&QAbstractSocket::error),
+                this, [finishProbe](QAbstractSocket::SocketError) {
+            finishProbe(false);
+        });
+#endif
+        connect(timer, &QTimer::timeout, this, [finishProbe]() {
+            finishProbe(false);
+        });
+
+        timer->start(kJoinProbeTimeoutMs);
+        socket->connectToHost(ip, parsed.port);
+    }
+}
+
+void SunshineHostManager::startJoinWithTarget(const QString& targetHost, int generation)
+{
+    if (generation != m_joinGeneration || m_joinCm.isNull()) {
+        return;
+    }
+
+    m_joinTargetHost = targetHost;
+
+    const QVector<QSharedPointer<NvComputer>> existing = m_joinCm->getComputers();
+    for (const QSharedPointer<NvComputer>& comp : existing) {
+        if (computerMatchesHost(comp, targetHost)) {
+            QReadLocker lock(&comp->lock);
+            const bool alreadyPaired = (comp->pairState == NvComputer::PS_PAIRED);
+            lock.unlock();
+            if (alreadyPaired) {
+                cleanupJoinSession();
+                setJoinState(false, true, tr("Este PC já está pareado e pronto a jogar!"));
+                return;
+            }
+            beginJoinPairing(comp, generation);
+            return;
+        }
+    }
+
+    setJoinState(true, false, tr("A adicionar «%1» (%2)…").arg(m_joinHostName, targetHost));
+
+    m_joinStateConn = connect(m_joinCm, &ComputerManager::computerStateChanged,
+                              this, [this, targetHost, generation](QSharedPointer<NvComputer> computer) {
+        if (generation != m_joinGeneration || !m_joinTargetUuid.isEmpty()) {
+            return;
+        }
+        if (computerMatchesHost(computer, targetHost)) {
+            m_joinTimeoutTimer->stop();
+            disconnect(m_joinStateConn);
+            disconnect(m_joinAddConn);
+            beginJoinPairing(computer, generation);
+        }
+    });
+
+    m_joinAddConn = connect(m_joinCm, &ComputerManager::computerAddCompleted,
+                            this, [this, generation](QVariant success, QVariant) {
+        if (generation != m_joinGeneration || !m_joinTargetUuid.isEmpty()) {
+            return;
+        }
+        if (!success.toBool()) {
+            cleanupJoinSession();
+            setJoinState(false, false,
+                         tr("Não foi possível ligar ao serviço Sunshine em %1 (porta 47989).").arg(m_joinTargetHost));
+        }
+    });
+
+    m_joinTimeoutTimer->start(kJoinAddTimeoutMs);
+    m_joinCm->addNewHostManually(targetHost);
+}
+
+void SunshineHostManager::beginJoinPairing(const QSharedPointer<NvComputer>& computer, int generation)
+{
+    if (generation != m_joinGeneration || m_joinCm.isNull() || !computer) {
+        return;
+    }
+
+    {
+        QReadLocker lock(&computer->lock);
+        m_joinTargetUuid = computer->uuid;
+    }
+
+    const QString pin = m_joinCm->generatePinString();
+    const QString targetHost = m_joinTargetHost;
+
+    disconnect(m_joinPairConn);
+    m_joinPairConn = connect(m_joinCm, &ComputerManager::pairingCompleted,
+                             this, [this, generation](QSharedPointer<NvComputer> comp, QString error) {
+        if (generation != m_joinGeneration || !comp) {
+            return;
+        }
+        QReadLocker lock(&comp->lock);
+        const QString uuid = comp->uuid;
+        lock.unlock();
+        if (uuid != m_joinTargetUuid) {
+            return;
+        }
+        cleanupJoinSession();
+        if (error.isEmpty()) {
+            setJoinState(false, true, tr("Pareado com sucesso! Já pode clicar no PC para jogar."));
+        } else {
+            setJoinState(false, false, error);
+        }
+    });
+
+    setJoinState(true, false, tr("A iniciar pedido de pareamento com «%1»…").arg(m_joinHostName));
+
+    // Start Sunshine pairing handshake FIRST so the host expects the PIN right away.
+    m_joinCm->pairHost(computer, pin);
+
+    QTimer::singleShot(kPairRequestDelayMs, this, [this, targetHost, pin, generation]() {
+        if (generation != m_joinGeneration) {
+            return;
+        }
+        sendJoinPairRequest(targetHost, pin, generation);
+    });
+}
+
+void SunshineHostManager::sendJoinPairRequest(const QString& targetHost, const QString& pin, int generation)
+{
+    QUrl url;
+    url.setScheme(QStringLiteral("http"));
+    url.setHost(targetHost);
+    url.setPort(m_joinInvitePort);
+    url.setPath(QStringLiteral("/pair-request"));
+
+    QJsonObject payload;
+    payload.insert(QStringLiteral("token"), m_joinToken);
+    payload.insert(QStringLiteral("pin"), pin);
+    payload.insert(QStringLiteral("clientName"), sanitizeDeviceName(QHostInfo::localHostName()));
+    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    request.setRawHeader("Accept", "application/json");
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    request.setTransferTimeout(kApiTimeoutMs);
+#endif
+
+    QNetworkReply* reply = m_nam->post(request, body);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+
+        if (generation != m_joinGeneration || !m_joinBusy) {
+            return;
+        }
+
+        if (httpStatus == 200 && netError == QNetworkReply::NoError) {
+            setJoinState(true, false,
+                         tr("Pedido enviado para «%1»! Clique em «Aceitar Ligação» no PC Host…").arg(m_joinHostName));
+        } else if (httpStatus == 403) {
+            cleanupJoinSession();
+            setJoinState(false, false, tr("Convite expirado ou inválido. Peça um novo convite ao Host."));
+        } else {
+            cleanupJoinSession();
+            setJoinState(false, false, tr("Não foi possível entregar o pedido de pareamento ao Host."));
+        }
+    });
+}
+
+void SunshineHostManager::cancelJoin()
+{
+    const bool wasBusy = m_joinBusy;
+    cleanupJoinSession();
+    if (wasBusy) {
+        setJoinState(false, false, tr("Ligação por convite cancelada."));
+    }
+}
+
+void SunshineHostManager::cleanupJoinSession()
+{
+    ++m_joinGeneration;
+    if (m_joinTimeoutTimer != nullptr) {
+        m_joinTimeoutTimer->stop();
+    }
+    disconnect(m_joinStateConn);
+    disconnect(m_joinAddConn);
+    disconnect(m_joinPairConn);
+    m_joinStateConn = QMetaObject::Connection();
+    m_joinAddConn = QMetaObject::Connection();
+    m_joinPairConn = QMetaObject::Connection();
+    m_joinCm.clear();
+    m_joinTargetHost.clear();
+    m_joinToken.clear();
+    m_joinTargetUuid.clear();
+    m_joinInvitePort = 0;
 }
 
 void SunshineHostManager::startHost()

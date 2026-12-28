@@ -6,6 +6,7 @@ import QtQuick.Controls.Material 2.2
 
 import ComputerManager 1.0
 import AutoUpdateChecker 1.0
+import SunshineHostManager 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
 import SdlGamepadKeyNavigation 1.0
@@ -19,6 +20,7 @@ ApplicationWindow {
     property bool clearOnBack: false
 
     id: window
+    title: qsTr("Luar Play")
     width: 1320
     height: 740
     minimumWidth: 960
@@ -27,6 +29,13 @@ ApplicationWindow {
 
     property bool isDashboardPage: !(stackView.currentItem instanceof SettingsView) &&
                                    !(stackView.currentItem instanceof HostView)
+
+    function openJoinInviteDialog(prefillCode) {
+        if (prefillCode && prefillCode.length > 0) {
+            inviteInput.text = prefillCode
+        }
+        joinInviteDialog.open()
+    }
 
     // Moonlight Ultimate visual foundation. Keep the native Qt Quick Controls
     // stack to preserve startup time, input handling, and streaming performance.
@@ -140,7 +149,7 @@ ApplicationWindow {
                 Layout.preferredHeight: 60
                 spacing: 10
                 Label {
-                    text: "M"
+                    text: "L"
                     color: "#35D6E8"
                     font.pixelSize: 36
                     font.bold: true
@@ -149,16 +158,16 @@ ApplicationWindow {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
-                        text: "MOONLIGHT"
+                        text: "LUAR PLAY"
                         color: "#EAF2F8"
-                        font.pixelSize: 15
+                        font.pixelSize: 16
                         font.bold: true
                     }
                     Label {
-                        text: "ULTIMATE"
+                        text: "HOST & CLIENTE"
                         color: "#35D6E8"
-                        font.pixelSize: 12
-                        font.letterSpacing: 3
+                        font.pixelSize: 10
+                        font.letterSpacing: 2
                         font.bold: true
                     }
                 }
@@ -189,7 +198,7 @@ ApplicationWindow {
                     { title: "Partilhar PC (Host)", glyph: "◎", page: "host" },
                     { title: "Definições", glyph: "⚙", page: "settings" },
                     { title: StreamingPreferences.showPerformanceOverlay ? "Overlay FPS (ON)" : "Overlay FPS", glyph: "⌁", page: "performance" },
-                    { title: "Atualizações", glyph: "↓", page: "updates" }
+                    { title: updateButton.visible ? "Atualizações • Nova" : "Atualizações", glyph: "↓", page: "updates" }
                 ]
 
                 delegate: ItemDelegate {
@@ -231,7 +240,7 @@ ApplicationWindow {
                             StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
                             StreamingPreferences.save()
                         } else if (modelData.page === "updates") {
-                            AutoUpdateChecker.start()
+                            updateButton.openUpdateCheck()
                         } else {
                             navigateTo(initialView, PcView)
                         }
@@ -260,7 +269,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
                         anchors.centerIn: parent
-                        text: "U"
+                        text: "L"
                         color: "#35D6E8"
                         font.pixelSize: 16
                         font.bold: true
@@ -270,13 +279,13 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
                     Label {
-                        text: "ULTIMATE EDITION"
+                        text: "LUAR PLAY"
                         color: "#EAF2F8"
                         font.pixelSize: 11
                         font.bold: true
                     }
                     Label {
-                        text: "Balanced experience"
+                        text: "Open-Source GPLv3"
                         color: "#7F98A9"
                         font.pixelSize: 10
                     }
@@ -299,13 +308,13 @@ ApplicationWindow {
         z: 1
 
         Label {
-            text: "Bem-vindo ao Moonlight Ultimate"
+            text: "Bem-vindo ao Luar Play"
             color: "#EAF2F8"
             font.pixelSize: 25
             font.bold: true
         }
         Label {
-            text: "O teu centro de streaming de jogos, com desempenho, controlo e qualidade."
+            text: "O teu centro tudo-em-um de streaming de jogos — cliente e host."
             color: "#9FB2C2"
             font.pixelSize: 12
         }
@@ -478,7 +487,7 @@ ApplicationWindow {
                     { title: "Perfis", subtitle: "Resolução e qualidade", glyph: "▰", action: "settings" },
                     { title: "Rede", subtitle: "Definições de ligação", glyph: "⌁", action: "settings" },
                     { title: "Integração Windows", subtitle: "Controlos nativos", glyph: "⊞", action: "windows" },
-                    { title: "Atualizações", subtitle: "Versão do Moonlight", glyph: "↓", action: "updates" }
+                    { title: "Atualizações", subtitle: "Versão do Luar Play", glyph: "↓", action: "updates" }
                 ]
 
                 delegate: Rectangle {
@@ -524,8 +533,7 @@ ApplicationWindow {
                             } else if (modelData.action === "settings") {
                                 navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
                             } else if (modelData.action === "updates") {
-                                ToolTip.text = qsTr("Checking GitHub for updates…")
-                                AutoUpdateChecker.start()
+                                updateButton.openUpdateCheck()
                             }
                         }
                     }
@@ -804,9 +812,14 @@ ApplicationWindow {
                 property string packageUrl: ""
                 property string packageSha256: ""
                 property string packageName: ""
+                property string latestVersion: ""
                 property bool packageReady: false
                 property bool downloadInProgress: false
+                property bool checkInProgress: false
+                property bool updateFound: false
+                property bool autoPromptedUpdate: false
                 property string downloadedPackagePath: ""
+                property string statusMessage: qsTr("A verificar atualizações do Luar Play…")
 
                 id: updateButton
 
@@ -818,32 +831,42 @@ ApplicationWindow {
 
                 visible: false
 
-                onClicked: {
-                    if (downloadedPackagePath.length > 0) {
-                        AutoUpdateChecker.installDownloadedPackage(downloadedPackagePath, packageSha256)
-                    } else if (packageReady && !downloadInProgress) {
-                        downloadInProgress = true
-                        ToolTip.text = qsTr("Downloading and verifying update package...")
-                        AutoUpdateChecker.downloadPackage(packageUrl, packageSha256, packageName)
-                    } else if (SystemProperties.hasBrowser && browserUrl.length > 0) {
-                        Qt.openUrlExternally(browserUrl)
+                function openUpdateCheck() {
+                    if (!updateButton.downloadInProgress) {
+                        updateButton.checkInProgress = true
+                        updateButton.statusMessage = qsTr("A verificar atualizações no GitHub…")
+                        AutoUpdateChecker.start()
                     }
+                    updateDialog.open()
+                }
+
+                onClicked: {
+                    updateDialog.open()
                 }
 
                 function updateAvailable(version, url)
                 {
-                    ToolTip.text = qsTr("Moonlight Ultimate update available: %1").arg(version)
+                    updateButton.latestVersion = version
                     updateButton.browserUrl = url
+                    updateButton.updateFound = true
                     updateButton.visible = true
+                    updateButton.statusMessage = qsTr("Nova versão do Luar Play disponível: %1").arg(version)
+                    ToolTip.text = updateButton.statusMessage
+                    if (!updateButton.autoPromptedUpdate) {
+                        updateButton.autoPromptedUpdate = true
+                        updateDialog.open()
+                    }
                 }
 
                 function updatePackageAvailable(version, assetName, url, sha256)
                 {
+                    updateButton.latestVersion = version
                     updateButton.packageName = assetName
                     updateButton.packageUrl = url
                     updateButton.packageSha256 = sha256
                     updateButton.packageReady = true
-                    ToolTip.text = qsTr("Update %1 is ready to download and verify.").arg(version)
+                    updateButton.statusMessage = qsTr("Atualização %1 pronta para transferir e verificar (SHA-256).").arg(version)
+                    ToolTip.text = updateButton.statusMessage
                 }
 
                 function updateDownloadFinished(success, packagePath, error)
@@ -851,31 +874,37 @@ ApplicationWindow {
                     updateButton.downloadInProgress = false
                     if (success) {
                         updateButton.downloadedPackagePath = packagePath
-                        ToolTip.text = qsTr("Update package verified. Click again to install.")
+                        updateButton.statusMessage = qsTr("Pacote verificado com SHA-256! Clique em «Instalar e Reiniciar».")
                     } else {
-                        ToolTip.text = qsTr("Update download failed: %1").arg(error)
+                        updateButton.statusMessage = qsTr("Falha ao transferir atualização: %1").arg(error)
                     }
+                    ToolTip.text = updateButton.statusMessage
                 }
 
                 function updateCheckFinished(available, version, url, error)
                 {
+                    updateButton.checkInProgress = false
                     if (available) {
                         updateAvailable(version, url)
                     } else if (error.length > 0) {
-                        ToolTip.text = qsTr("Update check failed: %1").arg(error)
+                        updateButton.statusMessage = qsTr("Falha ao verificar atualizações: %1").arg(error)
                     } else {
-                        ToolTip.text = qsTr("Moonlight Ultimate is up to date.")
+                        updateButton.updateFound = false
+                        updateButton.statusMessage = qsTr("O Luar Play já está atualizado (versão %1).").arg(SystemProperties.versionString)
                     }
+                    ToolTip.text = updateButton.statusMessage
                 }
 
                 function updateInstallStarted()
                 {
-                    ToolTip.text = qsTr("Installing update. Moonlight will restart.")
+                    updateButton.statusMessage = qsTr("A instalar atualização. O Luar Play vai reiniciar…")
+                    ToolTip.text = updateButton.statusMessage
                 }
 
                 function updateInstallFailed(error)
                 {
-                    ToolTip.text = qsTr("Update installation failed: %1").arg(error)
+                    updateButton.statusMessage = qsTr("Falha ao instalar atualização: %1").arg(error)
+                    ToolTip.text = updateButton.statusMessage
                 }
 
                 Component.onCompleted: {
@@ -885,6 +914,7 @@ ApplicationWindow {
                     AutoUpdateChecker.onUpdateInstallStarted.connect(updateInstallStarted)
                     AutoUpdateChecker.onUpdateInstallFailed.connect(updateInstallFailed)
                     AutoUpdateChecker.onUpdateCheckFinished.connect(updateCheckFinished)
+                    updateButton.checkInProgress = true
                     AutoUpdateChecker.start()
                 }
 
@@ -1037,8 +1067,11 @@ ApplicationWindow {
         }
 
         onAccepted: {
-            if (editText.text) {
-                ComputerManager.addNewHostManually(editText.text.trim())
+            var trimmed = editText.text ? editText.text.trim() : ""
+            if (trimmed.indexOf("luar://") === 0) {
+                window.openJoinInviteDialog(trimmed)
+            } else if (trimmed.length > 0) {
+                ComputerManager.addNewHostManually(trimmed)
             }
         }
 
@@ -1059,6 +1092,301 @@ ApplicationWindow {
 
                 Keys.onEnterPressed: {
                     addPcDialog.accept()
+                }
+            }
+        }
+    }
+
+    // Global Parsec-style incoming pairing request dialog (shown on any page)
+    NavigableDialog {
+        id: incomingPairDialog
+        title: qsTr("Pedido de Ligação (Luar Play)")
+        modal: true
+        closePolicy: Popup.NoAutoClose
+        width: Math.min(window.width - 48, 460)
+        standardButtons: Dialog.NoButton
+
+        Component.onCompleted: {
+            SunshineHostManager.incomingPairRequest.connect(function() {
+                incomingPairDialog.open()
+            })
+            SunshineHostManager.pendingPairChanged.connect(function() {
+                if (!SunshineHostManager.hasPendingPairRequest && incomingPairDialog.visible) {
+                    incomingPairDialog.close()
+                }
+            })
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("«%1» quer parear e ligar-se a este PC.").arg(SunshineHostManager.pendingPairClientName)
+                color: "#EAF2F8"
+                font.pixelSize: 15
+                font.bold: true
+            }
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                visible: SunshineHostManager.hasSavedCredentials
+                text: qsTr("Clique em «Aceitar Ligação» para autorizar automaticamente sem digitar PIN.")
+                color: "#9FB2C2"
+                font.pixelSize: 12
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: !SunshineHostManager.hasSavedCredentials
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Introduza as credenciais locais do Sunshine para aceitar este pedido:")
+                    color: "#9FB2C2"
+                    font.pixelSize: 12
+                }
+
+                TextField {
+                    id: pairUserField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Utilizador do Sunshine")
+                    selectByMouse: true
+                }
+
+                TextField {
+                    id: pairPassField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Palavra-passe do Sunshine")
+                    echoMode: TextInput.Password
+                    selectByMouse: true
+                }
+
+                CheckBox {
+                    id: rememberCredsCheck
+                    checked: true
+                    text: SunshineHostManager.savedCredentialsPersistent
+                          ? qsTr("Guardar credenciais neste PC (Windows DPAPI)")
+                          : qsTr("Guardar credenciais nesta sessão")
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: SunshineHostManager.pendingPairFeedback.length > 0
+                wrapMode: Text.WordWrap
+                text: SunshineHostManager.pendingPairFeedback
+                color: SunshineHostManager.pendingPairBusy ? "#35D6E8" : "#F5A623"
+                font.pixelSize: 12
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Button {
+                    Layout.fillWidth: true
+                    text: qsTr("Recusar")
+                    enabled: !SunshineHostManager.pendingPairBusy
+                    onClicked: SunshineHostManager.rejectPendingPair()
+                }
+
+                Button {
+                    Layout.fillWidth: true
+                    text: SunshineHostManager.pendingPairBusy ? qsTr("A autorizar…") : qsTr("Aceitar Ligação")
+                    enabled: !SunshineHostManager.pendingPairBusy
+                    highlighted: true
+                    Material.accent: "#27C58B"
+                    onClicked: SunshineHostManager.approvePendingPair(
+                        pairUserField.text,
+                        pairPassField.text,
+                        rememberCredsCheck.checked)
+                }
+            }
+        }
+    }
+
+    // Global Parsec-style join invite dialog
+    NavigableDialog {
+        id: joinInviteDialog
+        title: qsTr("Entrar por Convite (Luar Play)")
+        modal: true
+        width: Math.min(window.width - 48, 480)
+        standardButtons: Dialog.NoButton
+
+        onOpened: {
+            inviteInput.forceActiveFocus()
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Cole o código de convite (luar://pair?…) recebido do PC Host. O pareamento é feito automaticamente — sem digitar PIN.")
+                color: "#9FB2C2"
+                font.pixelSize: 12
+            }
+
+            TextField {
+                id: inviteInput
+                Layout.fillWidth: true
+                placeholderText: "luar://pair?lan=…&port=47995&token=…"
+                selectByMouse: true
+                Keys.onReturnPressed: {
+                    if (!SunshineHostManager.joinBusy) {
+                        SunshineHostManager.joinInvite(inviteInput.text, ComputerManager)
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                visible: SunshineHostManager.joinBusy || SunshineHostManager.joinStatusText.length > 0
+
+                BusyIndicator {
+                    running: SunshineHostManager.joinBusy
+                    visible: SunshineHostManager.joinBusy
+                    implicitWidth: 28
+                    implicitHeight: 28
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.joinStatusText
+                    color: SunshineHostManager.joinSucceeded
+                           ? "#27C58B"
+                           : (SunshineHostManager.joinBusy ? "#35D6E8" : "#F5A623")
+                    font.pixelSize: 12
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Button {
+                    text: SunshineHostManager.joinBusy ? qsTr("Cancelar") : qsTr("Fechar")
+                    onClicked: {
+                        if (SunshineHostManager.joinBusy) {
+                            SunshineHostManager.cancelJoin()
+                        } else {
+                            joinInviteDialog.close()
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Button {
+                    text: qsTr("Ligar com Convite")
+                    enabled: !SunshineHostManager.joinBusy && inviteInput.text.trim().length > 0
+                    highlighted: true
+                    Material.accent: "#35D6E8"
+                    onClicked: SunshineHostManager.joinInvite(inviteInput.text, ComputerManager)
+                }
+            }
+        }
+    }
+
+    // Global Luar Play Desktop auto-updater dialog
+    NavigableDialog {
+        id: updateDialog
+        title: qsTr("Atualizações do Luar Play")
+        modal: true
+        width: Math.min(window.width - 48, 480)
+        standardButtons: Dialog.NoButton
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Versão instalada: %1").arg(SystemProperties.versionString)
+                color: "#9FB2C2"
+                font.pixelSize: 12
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                BusyIndicator {
+                    running: updateButton.checkInProgress || updateButton.downloadInProgress
+                    visible: running
+                    implicitWidth: 28
+                    implicitHeight: 28
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: updateButton.statusMessage
+                    color: updateButton.updateFound ? "#35D6E8" : "#EAF2F8"
+                    font.pixelSize: 13
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Button {
+                    text: qsTr("Instalar e Reiniciar")
+                    visible: updateButton.downloadedPackagePath.length > 0
+                    highlighted: true
+                    Material.accent: "#27C58B"
+                    onClicked: AutoUpdateChecker.installDownloadedPackage(
+                        updateButton.downloadedPackagePath,
+                        updateButton.packageSha256)
+                }
+
+                Button {
+                    text: qsTr("Baixar e Instalar")
+                    visible: updateButton.packageReady &&
+                             updateButton.downloadedPackagePath.length === 0 &&
+                             !updateButton.downloadInProgress
+                    highlighted: true
+                    Material.accent: "#35D6E8"
+                    onClicked: {
+                        updateButton.downloadInProgress = true
+                        updateButton.statusMessage = qsTr("A transferir e verificar SHA-256…")
+                        AutoUpdateChecker.downloadPackage(
+                            updateButton.packageUrl,
+                            updateButton.packageSha256,
+                            updateButton.packageName)
+                    }
+                }
+
+                Button {
+                    text: qsTr("Abrir no GitHub")
+                    visible: SystemProperties.hasBrowser && updateButton.browserUrl.length > 0
+                    onClicked: Qt.openUrlExternally(updateButton.browserUrl)
+                }
+
+                Button {
+                    text: qsTr("Verificar Novamente")
+                    enabled: !updateButton.checkInProgress && !updateButton.downloadInProgress
+                    onClicked: {
+                        updateButton.checkInProgress = true
+                        updateButton.statusMessage = qsTr("A verificar atualizações no GitHub…")
+                        AutoUpdateChecker.start()
+                    }
+                }
+
+                Button {
+                    text: qsTr("Fechar")
+                    onClicked: updateDialog.close()
                 }
             }
         }

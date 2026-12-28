@@ -1,8 +1,8 @@
 ---
-name: Release Desktop (Ultimate)
-# Builds Windows (x64/ARM64), macOS (.dmg) and Linux AppImage packages and
-# publishes them to a GitHub Release alongside SHA256SUMS.txt so the desktop
-# AutoUpdateChecker can discover and verify updates.
+name: Release Desktop (Luar Play)
+# Builds Windows (x64/ARM64), Linux AppImage and optionally macOS (.dmg)
+# packages and publishes them to a GitHub Release alongside SHA256SUMS.txt so
+# the desktop AutoUpdateChecker can discover and verify updates.
 
 on:
   push:
@@ -13,12 +13,17 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'v6.1.0-ultimate.1'
+        default: 'v6.2.0-ultimate.1'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
         required: true
-        default: true
+        default: false
+        type: boolean
+      include_macos:
+        description: 'Also build macOS DMG (disabled by default to avoid runner queue stalls)'
+        required: false
+        default: false
         type: boolean
 
 permissions:
@@ -51,6 +56,7 @@ jobs:
     uses: ./.github/workflows/build-win-mac.yml
     with:
       ci_version: ${{ needs.setup.outputs.ci_version }}
+      include_macos: ${{ inputs.include_macos || false }}
 
   build-appimage:
     needs: setup
@@ -77,6 +83,8 @@ jobs:
         run: |
           mkdir -p dist
           find artifacts -type f \( \
+            -name 'LuarPlay-win-x64.zip' -o \
+            -name 'LuarPlay-win-arm64.zip' -o \
             -name 'MoonlightUltimate-win-x64.zip' -o \
             -name 'MoonlightUltimate-win-arm64.zip' -o \
             -name '*.AppImage' -o \
@@ -94,7 +102,7 @@ jobs:
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           cat > release-notes.md <<EOF
-          ## Moonlight Ultimate — Desktop release (${RELEASE_TAG})
+          ## Luar Play Desktop (${RELEASE_TAG})
 
           Built from \`moonlight-ultimate\` (GPLv3, upstream Moonlight Qt + Sunshine sidecar Host Manager).
 
@@ -102,15 +110,14 @@ jobs:
           - **Windows x64:** \`MoonlightUltimate-win-x64.zip\`
           - **Windows ARM64:** \`MoonlightUltimate-win-arm64.zip\`
           - **Linux:** AppImage
-          - **macOS:** DMG
           - **Checksums:** \`SHA256SUMS.txt\` (SHA-256 verification for automatic updates)
           EOF
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "Moonlight Ultimate Desktop ${RELEASE_TAG}" --notes-file release-notes.md
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "Luar Play Desktop ${RELEASE_TAG}" --notes-file release-notes.md
           else
-            ARGS=(--title "Moonlight Ultimate Desktop ${RELEASE_TAG}" --notes-file release-notes.md --target "$GITHUB_SHA")
+            ARGS=(--title "Luar Play Desktop ${RELEASE_TAG}" --notes-file release-notes.md --target "$GITHUB_SHA")
             if [ "$RELEASE_PRERELEASE" = "true" ]; then
               ARGS+=(--prerelease)
             fi

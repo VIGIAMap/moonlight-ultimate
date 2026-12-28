@@ -1,13 +1,21 @@
 #pragma once
 
+#include <QMetaObject>
 #include <QObject>
+#include <QPointer>
+#include <QSharedPointer>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
 
+class ComputerManager;
+class NvComputer;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QNetworkRequest;
+class QTcpServer;
+class QTcpSocket;
+class QTimer;
 
 class SunshineHostManager : public QObject
 {
@@ -29,8 +37,31 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QString appsFeedback READ appsFeedback NOTIFY appsFeedbackChanged)
     Q_PROPERTY(bool appsBusy READ isAppsBusy NOTIFY appsBusyChanged)
 
+    // Secure local credentials (Windows DPAPI persistent, RAM-only elsewhere)
+    Q_PROPERTY(bool hasSavedCredentials READ hasSavedCredentials NOTIFY savedCredentialsChanged)
+    Q_PROPERTY(bool savedCredentialsPersistent READ savedCredentialsPersistent CONSTANT)
+    Q_PROPERTY(QString savedUsername READ savedUsername NOTIFY savedCredentialsChanged)
+
+    // Parsec-style 1-click invite server (Host side)
+    Q_PROPERTY(bool inviteActive READ isInviteActive NOTIFY inviteChanged)
+    Q_PROPERTY(QString inviteCode READ inviteCode NOTIFY inviteChanged)
+    Q_PROPERTY(int inviteRemainingSeconds READ inviteRemainingSeconds NOTIFY inviteChanged)
+    Q_PROPERTY(bool inviteHasTailscale READ inviteHasTailscale NOTIFY inviteChanged)
+    Q_PROPERTY(QString inviteFeedback READ inviteFeedback NOTIFY inviteFeedbackChanged)
+
+    Q_PROPERTY(bool hasPendingPairRequest READ hasPendingPairRequest NOTIFY pendingPairChanged)
+    Q_PROPERTY(QString pendingPairClientName READ pendingPairClientName NOTIFY pendingPairChanged)
+    Q_PROPERTY(QString pendingPairFeedback READ pendingPairFeedback NOTIFY pendingPairChanged)
+    Q_PROPERTY(bool pendingPairBusy READ isPendingPairBusy NOTIFY pendingPairChanged)
+
+    // Parsec-style 1-click join invite (Client side)
+    Q_PROPERTY(bool joinBusy READ isJoinBusy NOTIFY joinStateChanged)
+    Q_PROPERTY(QString joinStatusText READ joinStatusText NOTIFY joinStateChanged)
+    Q_PROPERTY(bool joinSucceeded READ joinSucceeded NOTIFY joinStateChanged)
+
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
+    ~SunshineHostManager() override;
 
     bool isInstalled() const { return m_installed; }
     bool isRunning() const { return m_running; }
@@ -48,12 +79,41 @@ public:
     QString appsFeedback() const { return m_appsFeedback; }
     bool isAppsBusy() const { return m_appsBusy; }
 
+    bool hasSavedCredentials() const { return !m_savedUsername.isEmpty() && !m_savedPassword.isEmpty(); }
+    bool savedCredentialsPersistent() const;
+    QString savedUsername() const { return m_savedUsername; }
+
+    bool isInviteActive() const { return m_inviteActive; }
+    QString inviteCode() const { return m_inviteCode; }
+    int inviteRemainingSeconds() const { return m_inviteRemainingSeconds; }
+    bool inviteHasTailscale() const { return m_inviteHasTailscale; }
+    QString inviteFeedback() const { return m_inviteFeedback; }
+
+    bool hasPendingPairRequest() const { return m_hasPendingPairRequest; }
+    QString pendingPairClientName() const { return m_pendingPairClientName; }
+    QString pendingPairFeedback() const { return m_pendingPairFeedback; }
+    bool isPendingPairBusy() const { return m_pendingPairBusy; }
+
+    bool isJoinBusy() const { return m_joinBusy; }
+    QString joinStatusText() const { return m_joinStatusText; }
+    bool joinSucceeded() const { return m_joinSucceeded; }
+
     Q_INVOKABLE void refreshStatus();
     Q_INVOKABLE void startHost();
     Q_INVOKABLE void stopHost();
+    Q_INVOKABLE bool saveCredentials(const QString& username, const QString& password);
+    Q_INVOKABLE void clearSavedCredentials();
     Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
                                const QString& username, const QString& password);
     Q_INVOKABLE void fetchSunshineApps(const QString& username, const QString& password);
+    Q_INVOKABLE void createInvite();
+    Q_INVOKABLE void cancelInvite();
+    Q_INVOKABLE void approvePendingPair(const QString& username = QString(),
+                                        const QString& password = QString(),
+                                        bool rememberCredentials = false);
+    Q_INVOKABLE void rejectPendingPair();
+    Q_INVOKABLE void joinInvite(const QString& inviteCode, QObject* computerManagerObj);
+    Q_INVOKABLE void cancelJoin();
     Q_INVOKABLE void openWebUi();
     Q_INVOKABLE void openInstallPage();
     Q_INVOKABLE void openTailscalePage();
@@ -77,6 +137,13 @@ signals:
     void appsFeedbackChanged();
     void appsBusyChanged();
 
+    void savedCredentialsChanged();
+    void inviteChanged();
+    void inviteFeedbackChanged();
+    void pendingPairChanged();
+    void incomingPairRequest(const QString& clientName);
+    void joinStateChanged();
+
 private:
     QString detectExecutable() const;
     void refreshNetworkAddresses();
@@ -88,6 +155,23 @@ private:
     void setPinBusy(bool busy);
     void setAppsFeedback(const QString& text);
     void setAppsBusy(bool busy);
+    void setInviteFeedback(const QString& text);
+    void setJoinState(bool busy, bool succeeded, const QString& statusText);
+
+    void loadSavedCredentials();
+    bool resolveCredentials(const QString& inputUser, const QString& inputPass,
+                            QString& outUser, QString& outPass) const;
+
+    void handleNewInviteConnection();
+    void processInviteHttpData(QTcpSocket* socket, QByteArray& buffer);
+    void sendHttpJsonResponse(QTcpSocket* socket, int statusCode,
+                              const QByteArray& reason, const QByteArray& jsonBody);
+
+    void startJoinWithTarget(const QString& targetHost, int generation);
+    void beginJoinPairing(const QSharedPointer<NvComputer>& computer, int generation);
+    void sendJoinPairRequest(const QString& targetHost, const QString& pin, int generation);
+    void cleanupJoinSession();
+
     QNetworkRequest createLocalApiRequest(const QString& path,
                                           const QString& username,
                                           const QString& password) const;
@@ -109,6 +193,40 @@ private:
     QVariantList m_hostApps;
     QString m_appsFeedback;
     bool m_appsBusy = false;
+
+    QString m_savedUsername;
+    QString m_savedPassword;
+
+    QTcpServer* m_inviteServer = nullptr;
+    QTimer* m_inviteTimer = nullptr;
+    bool m_inviteActive = false;
+    QString m_inviteCode;
+    QByteArray m_inviteToken;
+    int m_inviteRemainingSeconds = 0;
+    bool m_inviteHasTailscale = false;
+    QString m_inviteFeedback;
+    int m_inviteFailedAttempts = 0;
+
+    bool m_hasPendingPairRequest = false;
+    QString m_pendingPairPin;
+    QString m_pendingPairClientName;
+    QString m_pendingPairFeedback;
+    bool m_pendingPairBusy = false;
+
+    bool m_joinBusy = false;
+    QString m_joinStatusText;
+    bool m_joinSucceeded = false;
+    int m_joinGeneration = 0;
+    QPointer<ComputerManager> m_joinCm;
+    QString m_joinTargetHost;
+    QString m_joinHostName;
+    QString m_joinToken;
+    quint16 m_joinInvitePort = 0;
+    QString m_joinTargetUuid;
+    QTimer* m_joinTimeoutTimer = nullptr;
+    QMetaObject::Connection m_joinStateConn;
+    QMetaObject::Connection m_joinAddConn;
+    QMetaObject::Connection m_joinPairConn;
 
     bool m_probeHostDone = true;
     bool m_probeWebDone = true;
