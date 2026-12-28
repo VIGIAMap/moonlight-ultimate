@@ -131,14 +131,14 @@ CenteredGridView {
 
                 Label {
                     text: qsTr("Os teus PCs de jogo")
-                    color: "#EAF2F8"
+                    color: luarTheme.fg
                     font.pointSize: 22
                     font.bold: true
                 }
 
                 Label {
                     text: qsTr("Escolhe um PC para ver os jogos e iniciar a transmissão.")
-                    color: "#9FB2C2"
+                    color: luarTheme.fgMuted
                     font.pointSize: 11
                     wrapMode: Text.Wrap
                 }
@@ -154,9 +154,9 @@ CenteredGridView {
             Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 radius: 12
-                color: "#142330"
+                color: luarTheme.surface
                 border.width: 1
-                border.color: "#294252"
+                border.color: luarTheme.borderStrong
                 implicitWidth: hostCountLabel.implicitWidth + 28
                 implicitHeight: 38
 
@@ -164,7 +164,7 @@ CenteredGridView {
                     id: hostCountLabel
                     anchors.centerIn: parent
                     text: qsTr("%1 HOSTS").arg(pcGrid.count)
-                    color: "#35D6E8"
+                    color: luarTheme.accent
                     font.pointSize: 10
                     font.bold: true
                 }
@@ -231,7 +231,7 @@ CenteredGridView {
             verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
             elide: Text.ElideRight
-            color: "#EAF2F8"
+            color: luarTheme.fg
         }
 
         Rectangle {
@@ -242,9 +242,9 @@ CenteredGridView {
             width: pcStatusText.implicitWidth + 26
             height: 28
             radius: 14
-            color: model.statusUnknown ? "#263746" : (model.online ? "#123B35" : "#263746")
+            color: luarTheme.surface
             border.width: 1
-            border.color: model.statusUnknown ? "#607D91" : (model.online ? "#27C58B" : "#607D91")
+            border.color: model.statusUnknown ? luarTheme.borderStrong : (model.online ? luarTheme.ok : luarTheme.borderStrong)
 
             Row {
                 anchors.centerIn: parent
@@ -255,7 +255,7 @@ CenteredGridView {
                     height: 7
                     radius: 4
                     anchors.verticalCenter: parent.verticalCenter
-                    color: model.statusUnknown ? "#A9BDCC" : (model.online ? "#27C58B" : "#8296A8")
+                    color: model.statusUnknown ? luarTheme.fgSubtle : (model.online ? luarTheme.ok : luarTheme.fgSubtle)
                 }
 
                 Label {
@@ -263,7 +263,7 @@ CenteredGridView {
                     text: model.statusUnknown ? qsTr("Checking") :
                           (model.online ? (model.paired ? qsTr("Ready to stream") : qsTr("Pair required")) : qsTr("Offline"))
                     font.pointSize: 10
-                    color: model.online ? "#8DE8C5" : "#B8C8D6"
+                    color: model.online ? luarTheme.ok : luarTheme.fgMuted
                 }
             }
         }
