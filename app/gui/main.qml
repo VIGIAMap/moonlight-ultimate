@@ -191,6 +191,7 @@ ApplicationWindow {
                 model: [
                     { title: "Início", glyph: "⌂", page: "home" },
                     { title: "Computadores", glyph: "▣", page: "pcs" },
+                    { title: "Partilhar PC (Host)", glyph: "◎", page: "host" },
                     { title: "Jogos", glyph: "♧", page: "games" },
                     { title: "Biblioteca", glyph: "▦", page: "library" },
                     { title: "Definições", glyph: "⚙", page: "settings" },
@@ -202,7 +203,10 @@ ApplicationWindow {
                     width: ultimateSidebar.width - 28
                     height: 46
                     highlighted: (modelData.page === "settings" && stackView.currentItem instanceof SettingsView) ||
-                                 ((modelData.page === "home" || modelData.page === "pcs" || modelData.page === "games" || modelData.page === "library") && !(stackView.currentItem instanceof SettingsView))
+                                 (modelData.page === "host" && stackView.currentItem instanceof HostView) ||
+                                 ((modelData.page === "home" || modelData.page === "pcs" || modelData.page === "games" || modelData.page === "library") &&
+                                  !(stackView.currentItem instanceof SettingsView) &&
+                                  !(stackView.currentItem instanceof HostView))
                     background: Rectangle {
                         radius: 9
                         color: parent.highlighted ? "#173746" : (parent.hovered ? "#142633" : "transparent")
@@ -228,6 +232,8 @@ ApplicationWindow {
                     onClicked: {
                         if (modelData.page === "settings") {
                             navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
+                        } else if (modelData.page === "host") {
+                            navigateTo("qrc:/gui/HostView.qml", HostView)
                         } else {
                             // Host and game navigation stays on the original Moonlight
                             // models and launch flow. Dedicated pages are added separately.
