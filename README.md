@@ -1,124 +1,103 @@
-# Moonlight PC
+<p align="center">
+  <img src="app/res/moonlight.svg" width="96" alt="Luar Play Logo" />
+</p>
 
-[Moonlight PC](https://moonlight-stream.org) is an open source PC client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+<h1 align="center">Luar Play</h1>
 
-Moonlight also has mobile versions for [Android](https://github.com/moonlight-stream/moonlight-android) and [iOS](https://github.com/moonlight-stream/moonlight-ios).
+<p align="center">
+  <strong>Aplicação unificada, 100% gratuita e open-source (GPLv3) de game streaming e acesso remoto de baixa latência — Host + Cliente.</strong><br/>
+  Construída sobre os motores open-source <a href="https://moonlight-stream.org">Moonlight</a> e <a href="https://github.com/LizardByte/Sunshine">Sunshine</a>.
+</p>
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-qt/).
+<p align="center">
+  <a href="https://github.com/VIGIAMap/moonlight-ultimate/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/VIGIAMap/moonlight-ultimate/build.yml?branch=master&label=Desktop%20Build" alt="Desktop Build" /></a>
+  <a href="https://github.com/VIGIAMap/moonlight-ultimate/actions/workflows/build-android.yml"><img src="https://img.shields.io/github/actions/workflow/status/VIGIAMap/moonlight-ultimate/build-android.yml?branch=master&label=Android%20APK" alt="Android Build" /></a>
+  <a href="https://github.com/VIGIAMap/moonlight-ultimate/actions/workflows/build-web.yml"><img src="https://img.shields.io/github/actions/workflow/status/VIGIAMap/moonlight-ultimate/build-web.yml?branch=master&label=Web%20(Experimental)" alt="Web Build" /></a>
+  <a href="https://github.com/VIGIAMap/moonlight-ultimate/releases"><img src="https://img.shields.io/github/v/release/VIGIAMap/moonlight-ultimate?label=Release" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-35D6E8" alt="GPLv3 License" /></a>
+</p>
 
- [![Build](https://img.shields.io/github/actions/workflow/status/moonlight-stream/moonlight-qt/build.yml?branch=master)](https://github.com/moonlight-stream/moonlight-qt/actions/workflows/build.yml?query=branch%3Amaster)
- [![Downloads](https://img.shields.io/github/downloads/moonlight-stream/moonlight-qt/total)](https://github.com/moonlight-stream/moonlight-qt/releases)
- [![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-qt/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-qt/)
+---
 
-## Features
- - Hardware accelerated video decoding on Windows, Mac, and Linux
- - H.264, HEVC, and AV1 codec support (AV1 requires Sunshine and a supported host GPU)
- - YUV 4:4:4 support (Sunshine only)
- - HDR streaming support
- - 7.1 surround sound audio support
- - 10-point multitouch support (Sunshine only)
- - Gamepad support with force feedback and motion controls for up to 16 players
- - Support for both pointer capture (for games) and direct mouse control (for remote desktop)
- - Support for passing system-wide keyboard shortcuts like Alt+Tab to the host
- 
-## Downloads
-- [Windows, macOS, and Steam Link](https://github.com/moonlight-stream/moonlight-qt/releases)
-- [Snap (for Ubuntu-based Linux distros)](https://snapcraft.io/moonlight)
-- [Flatpak (for other Linux distros)](https://flathub.org/apps/details/com.moonlight_stream.Moonlight)
-- [AppImage](https://github.com/moonlight-stream/moonlight-qt/releases)
-- [Raspberry Pi 4 and 5](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-Raspberry-Pi-4)
-- [Generic ARM 32-bit and 64-bit Debian packages](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-ARM%E2%80%90based-Single-Board-Computers) (not for Raspberry Pi)
-- [Experimental RISC-V Debian packages](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-RISC%E2%80%90V-Single-Board-Computers)
-- [NVIDIA Jetson and Nintendo Switch (Ubuntu L4T)](https://github.com/moonlight-stream/moonlight-docs/wiki/Installing-Moonlight-Qt-on-Linux4Tegra-(L4T)-Ubuntu)
+## Transferências / Downloads
 
-### Luar Play (Moonlight Ultimate) para Android / for Android / para Android
+Todas as versões oficiais do **Luar Play** estão em **[GitHub Releases](https://github.com/VIGIAMap/moonlight-ultimate/releases)**:
 
-**Português:** App Android **Luar Play** para instalação por sideload: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Inclui Menu Rápido nos controlos virtuais, pesquisa de jogos, botão direto Wake-on-LAN, diagnóstico de alcance TCP, poupança de dados móveis e verificador de atualizações. Instruções de compilação e assinatura estável: [android/ULTIMATE.md](android/ULTIMATE.md).
+| Plataforma | Ficheiro | Estado |
+|---|---|---|
+| **Windows (Instalador x64)** | `LuarPlaySetup-*.exe` | Estável |
+| **Windows (Portátil x64 / ARM64)** | `LuarPlay-win-x64.zip` · `LuarPlay-win-arm64.zip` | Estável |
+| **Linux (AppImage x86_64)** | `LuarPlay-*-x86_64.AppImage` | Estável |
+| **Android (`sideload`)** | `Luar-Play.apk` (`android-12.2-ultimate.*`) | Estável |
+| **Web + WebRTC Bridge** | `web/` + `webrtc-bridge/` (Rust) | Experimental (MVP) |
 
-**English:** **Luar Play** Android app for sideload installation: [Luar-Play.apk releases](https://github.com/VIGIAMap/moonlight-ultimate/releases). Includes a Quick HUD menu on virtual controls, game search, direct Wake-on-LAN button, TCP reachability check, mobile data saver, and GitHub update checker. Build and stable-signing instructions: [android/ULTIMATE.md](android/ULTIMATE.md).
+> **Nota sobre compatibilidade de dados:** para não quebrar emparelhamentos nem definições existentes dos utilizadores, os identificadores internos de configuração do sistema (`Moonlight Game Streaming Project`) são preservados.
 
-**Español:** App de Android **Luar Play** para instalar mediante sideload: [versiones de Luar-Play.apk](https://github.com/VIGIAMap/moonlight-ultimate/releases). Incluye Menú Rápido en los controles virtuales, búsqueda de juegos, botón directo Wake-on-LAN, diagnóstico TCP, ahorro de datos móviles y comprobador de actualizaciones. Instrucciones de compilación y firma estable: [android/ULTIMATE.md](android/ULTIMATE.md).
+---
 
-Moonlight is an upstream project; see the original authors and license below (GPLv3). **Luar Play** (`Luar-Play.apk`) is the Android app name and download filename used by this fork.
+## Funcionalidades / Features
 
-### Nightly Builds
-- [Downloads](https://nightly.link/moonlight-stream/moonlight-qt/workflows/build/master)
+### Luar Play Desktop (Windows · Linux · macOS)
+- **Host + Cliente num só launcher:** gere o [Sunshine](https://github.com/LizardByte/Sunshine) local como *sidecar* (iniciar/parar, IPs LAN e Tailscale, API local `127.0.0.1:47990`).
+- **Pareamento 1-Clique estilo Parsec (`luar://pair`):** gera link de uso único e **QR Code offline ISO/IEC 18004** (sem dependências externas) para ligar outro PC ou telemóvel em 1 toque, com credenciais cifradas via **Windows DPAPI**.
+- **Biblioteca Local com capas reais (`Steam`, `Epic` & `GOG`):** grelha de posters e vista de lista, cartões visuais das Lojas instaladas (`Steam Big Picture`, `Steam`, `Epic Games`, `GOG Galaxy`) e sincronização de **capas PNG** para o Sunshine (visíveis também no APK Android).
+- **Overlay Local sem injeção (`Ctrl + Shift + O`):** CPU %, RAM GB, Hz e cronómetro da sessão sem injetar DLLs em jogos com anti-cheat.
+- **Otimizador PC & Modo Jogo Seguro:** deteta automaticamente o hardware de **qualquer PC da comunidade** (OS, CPU, RAM, GPU NVIDIA/AMD/Intel + encoder, Desktop vs. Portátil/Bateria, plano de energia, Ethernet/Wi-Fi, Game Mode, Game DVR, HAGS e `%TEMP%`), oferece benchmark DNS nativo e **zero executáveis de terceiros**.
+- **Design System unificado (14 tokens):** 4 temas ao vivo (*Luar Cyan*, *Obsidian*, *Ember*, *Paper*), indicador *Stream Fit*, *What's New* e diagnóstico seguro sem expor palavras-passe ou tokens.
+- **Auto-atualizador via GitHub Releases:** separa automaticamente releases Desktop (`v6.2.0-ultimate.*`) e Android (`android-12.2-ultimate.*`).
+- **Motor de streaming Moonlight completo:** descodificação acelerada por hardware (H.264, HEVC, AV1), YUV 4:4:4, HDR, som surround 7.1, multitouch e suporte até 16 comandos.
 
-#### Special Thanks
+### Luar Play Android (`Luar-Play.apk`)
+- Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV).
+- Emparelhamento 1-clique via links e **QR Code `luar://pair`** do Desktop.
+- 4 temas unificados, Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico TCP e atualizador in-app com verificação **SHA-256** (`per_page=50`).
+- Documentação dedicada: [android/README.md](android/README.md) · [android/ULTIMATE.md](android/ULTIMATE.md).
 
-[![Hosted By: Cloudsmith](https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square)](https://cloudsmith.com)
+### Luar Play Web & WebRTC Bridge *(Experimental — MVP)*
+- Cliente browser leve em TypeScript + Vite (`web/`) partilhando os mesmos 14 tokens e 4 temas do Desktop.
+- Sidecar em Rust (`webrtc-bridge/`) com `axum`, `webrtc-rs`, `openh264`, captura desktop Windows GDI e DataChannel `luar-input`.
+- *Para uso diário com baixa latência, recomendamos **Luar Play Desktop** e **Luar Play Android**.*
 
-Hosting for Moonlight's Debian and L4T package repositories is graciously provided for free by [Cloudsmith](https://cloudsmith.com).
+Consulte o roadmap técnico em [docs/architecture/unified-host-client-roadmap.md](docs/architecture/unified-host-client-roadmap.md).
 
-## Building
+---
 
-### Windows Build Requirements
-* Qt 6.11 SDK or later (earlier versions may work but are not officially supported)
-* [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/) (Community edition is fine)
-* Select **MSVC** option during Qt installation. MinGW is not supported.
-* [7-Zip](https://www.7-zip.org/) (only if building installers for non-development PCs)
-* Graphics Tools (only if running debug builds)
-  * Install "Graphics Tools" in the Optional Features page of the Windows Settings app.
-  * Alternatively, run `dism /online /add-capability /capabilityname:Tools.Graphics.DirectX~~~~0.0.1.0` and reboot.
+## Compilação / Building
 
-### macOS Build Requirements
-* Qt 6.11 SDK or later (earlier versions may work but are not officially supported)
-* Xcode 15 or later (earlier versions may work but are not officially supported)
-* [create-dmg](https://github.com/sindresorhus/create-dmg) (only if building DMGs for use on non-development Macs)
+### Windows
+- Qt 6.11 SDK ou posterior (toolchain **MSVC**; MinGW não suportado)
+- Visual Studio com ferramentas C++
+- [7-Zip](https://www.7-zip.org/) (para empacotamento)
+- Execute `powershell .\setup-deps.ps1`, depois `scripts\build-arch.bat` e `scripts\generate-bundle.bat`.
 
-### Linux/Unix Build Requirements
-* Qt 6 is recommended, but Qt 5.12 or later is also supported (replace `qmake6` with `qmake` when using Qt 5).
-* GCC or Clang
-* FFmpeg 4.0 or later
-* Install the required packages:
-  * Debian/Ubuntu:
-    * Base Requirements: `libegl1-mesa-dev libgl1-mesa-dev libopus-dev libsdl2-dev libsdl2-ttf-dev libssl-dev libavcodec-dev libavformat-dev libswscale-dev libva-dev libvdpau-dev libxkbcommon-dev wayland-protocols libdrm-dev libexpat1-dev`
-    * Qt 6 (Recommended): `qt6-base-dev qt6-declarative-dev libqt6svg6-dev qt6-wayland qml6-module-qtquick-controls qml6-module-qtquick-templates qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick`
-    * Qt 5: `qtbase5-dev qt5-qmake qtdeclarative5-dev qtquickcontrols2-5-dev qml-module-qtquick-controls2 qml-module-qtquick-layouts qml-module-qtquick-window2 qml-module-qtquick2 qtwayland5`
-  * RedHat/Fedora (RPM Fusion repo required):
-    * Base Requirements: `openssl-devel SDL2-devel SDL2_ttf-devel ffmpeg-devel libva-devel libvdpau-devel opus-devel pulseaudio-libs-devel alsa-lib-devel libdrm-devel expat-devel`
-    * Qt 6 (Recommended): `qt6-qtsvg-devel qt6-qtdeclarative-devel`
-    * Qt 5: `qt5-qtsvg-devel qt5-qtquickcontrols2-devel`
-* Building the Vulkan renderer requires a `libplacebo-dev`/`libplacebo-devel` version of at least v7.349.0 and FFmpeg 6.1 or later.
+### macOS
+- Qt 6.11 SDK ou posterior e Xcode 15+
+- Execute `python3 setup-deps.py` e `scripts/generate-dmg.sh`.
 
-### Steam Link Build Requirements
-* [Steam Link SDK](https://github.com/ValveSoftware/steamlink-sdk) cloned on your build system
-* STEAMLINK_SDK_PATH environment variable set to the Steam Link SDK path
+### Linux / Unix
+- Qt 6 recomendado (compatível com Qt 5.12+), GCC/Clang, FFmpeg 4.0+, SDL2, SDL2_ttf, Opus, OpenSSL, Expat.
+- `qmake6 moonlight-qt.pro && make release` (binário em `app/moonlight`).
 
-**Steam Link Hardware Limitations**  
-Moonlight builds for Steam Link are subject to hardware limitations of the Steam Link device:
-* Maximum resolution: **1080p (1920x1080)**
-* Maximum framerate: **60 FPS**
-* Maximum video bitrate: **40 Mbps**
-* **HDR streaming is not supported** on the original hardware
+### Steam Link
+- [Steam Link SDK](https://github.com/ValveSoftware/steamlink-sdk) com `STEAMLINK_SDK_PATH` definido (Qt 5.14.1) e `scripts/build-steamlink-app.sh`.
 
-### Docker containers
-If you want to use Docker for building, look at [this repo](https://github.com/cgutman/moonlight-packaging) containing canonical containers
-for different architectures, which handle building deps and extra linking for you.
+### Android (`Luar-Play.apk`)
+- Consulte [android/ULTIMATE.md](android/ULTIMATE.md) (Android Studio / Gradle + NDK).
 
-### Build Setup Steps
-1. Install the latest Qt SDK (and optionally, the Qt Creator IDE) from https://www.qt.io/download
-    * You can install Qt via Homebrew on macOS, but you will need to use `brew install qt --with-debug` to be able to create debug builds of Moonlight.
-    * You may also use your Linux distro's package manager for the Qt SDK as long as the packages are Qt 5.12 or later.
-    * This step is not required for building on Steam Link, because the Steam Link SDK includes Qt 5.14.
-2. Download submodules and dependencies
-    * Run `git submodule update --init --recursive` from within `moonlight-qt/`.
-    * On Windows and macOS, you must also run `setup-deps.ps1` (Windows) or `setup-deps.py` (macOS).
-    * Perform these steps each time you pull new changes from the Git repository.
-3. Open the project in Qt Creator or build from qmake on the command line.
-    * To build a binary for use on non-development machines, use the scripts in the `scripts` folder.
-        * For Windows builds, use `scripts\build-arch.bat` and `scripts\generate-bundle.bat`. Execute these scripts from the root of the repository within a Qt command prompt. Ensure  7-Zip binary directory is on your `%PATH%`.
-        * For macOS builds, use `scripts/generate-dmg.sh`. Execute this script from the root of the repository and ensure Qt's `bin` folder is in your `$PATH`.
-        * For Steam Link builds, run `scripts/build-steamlink-app.sh` from the root of the repository.
-    * To build from the command line for development use on macOS or Linux, run `qmake6 moonlight-qt.pro` then `make debug` or `make release`.
-        * The final binary will be placed in `app/moonlight`.
-    * To create an embedded build for a single-purpose device, use `qmake6 "CONFIG+=embedded" moonlight-qt.pro` and build normally.
-        * This build will lack windowed mode, Discord/Help links, and other features that don't make sense on an embedded device.
-        * For platforms with poor GPU performance, add `"CONFIG+=gpuslow"` to prefer direct KMSDRM rendering over GL/Vulkan renderers. Direct KMSDRM rendering can use dedicated YUV/RGB conversion and scaling hardware rather than slower GPU shaders for these operations.
+### Web (Experimental)
+```bash
+cd web && npm install && npm test && npm run build
+```
 
-## Contribute
-1. Fork us
-2. Write code
-3. Send Pull Requests
+---
 
-Check out our [website](https://moonlight-stream.org) for project links and information.
+## Licença, Autoria e Créditos Upstream (GPLv3)
+
+O **Luar Play** é distribuído sob a licença **GNU General Public License v3.0 (GPLv3)** — consulte [LICENSE](LICENSE), [android/LICENSE.txt](android/LICENSE.txt) e [moonlight-common-c/LICENSE](moonlight-common-c/LICENSE).
+
+Todos os direitos autorais e créditos dos projetos upstream permanecem integralmente preservados:
+
+- **[Moonlight](https://moonlight-stream.org)** ([`moonlight-qt`](https://github.com/moonlight-stream/moonlight-qt), [`moonlight-android`](https://github.com/moonlight-stream/moonlight-android), [`moonlight-common-c`](https://github.com/moonlight-stream/moonlight-common-c)) — criado por Cameron Gutman, Diego Waxemberg, Aaron Neyer, Andrew Hennessy e colaboradores (GPLv3).
+- **[Sunshine](https://github.com/LizardByte/Sunshine)** (LizardByte) — servidor host open-source compatível (GPLv3).
+- **[OpenH264](https://github.com/cisco/openh264)** (Cisco, BSD-2-Clause) e **[webrtc-rs](https://github.com/webrtc-rs/webrtc)** (MIT/Apache-2.0) — usados no módulo experimental `webrtc-bridge/`.
+- **Luar Play** é um fork comunitário independente e não oficial; não substitui nem representa os projetos oficiais Moonlight ou Sunshine.
