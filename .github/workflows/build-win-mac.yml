@@ -9,23 +9,17 @@ on:
       ci_version:
         required: true
         type: string
+      include_macos:
+        required: false
+        default: true
+        type: boolean
 
 jobs:
-  build:
+  build-windows:
+    name: build (windows-2025)
     env:
       CI_VERSION: ${{ inputs.ci_version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Windows
-          - os: windows-2025
-            qt_version: 6.12.1
-          # macOS
-          - os: macos-15
-            qt_version: 6.11.3
-
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2025
 
     steps:
       - name: Checkout Repository
@@ -35,65 +29,49 @@ jobs:
           fetch-depth: 1
 
       - name: Download dependencies (Windows)
-        if: runner.os == 'Windows'
         run: powershell ./setup-deps.ps1
-
-      - name: Install create-dmg (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install node
-          npm install --global create-dmg
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           cache: true
-          set-env: ${{ runner.os != 'Windows' }}
-          add-tools-to-path: ${{ runner.os != 'Windows' }}
-          tools: ${{ runner.os == 'Windows' && 'tools_qtcreator_gui' || '' }}
-          version: ${{ matrix.qt_version }}
+          set-env: false
+          add-tools-to-path: false
+          tools: tools_qtcreator_gui
+          version: 6.12.1
           aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
 
       - name: Install Qt ARM64 (Windows)
-        if: runner.os == 'Windows'
         uses: jurplel/install-qt-action@v4
         with:
           cache: true
           set-env: false
           add-tools-to-path: false
           arch: win64_msvc2022_arm64_cross_compiled
-          version: ${{ matrix.qt_version }}
+          version: 6.12.1
 
       - name: Build x64 binaries (Windows)
-        if: runner.os == 'Windows'
         shell: cmd
         run: |
           set "PATH=%QT_PATH%;%PATH%"
           scripts\build-arch.bat Release x64
         env:
-          QT_PATH: ${{ runner.workspace }}\Qt\${{ matrix.qt_version }}\msvc2022_64\bin
+          QT_PATH: ${{ runner.workspace }}\Qt\6.12.1\msvc2022_64\bin
 
       - name: Build ARM64 binaries (Windows)
-        if: runner.os == 'Windows'
         shell: cmd
         run: |
           set "PATH=%QT_PATH%;%PATH%"
           scripts\build-arch.bat Release arm64
         env:
-          QT_PATH: ${{ runner.workspace }}\Qt\${{ matrix.qt_version }}\msvc2022_arm64\bin
+          QT_PATH: ${{ runner.workspace }}\Qt\6.12.1\msvc2022_arm64\bin
 
       - name: Build Package
         shell: pwsh
-        run: |
-          if ($Env:RUNNER_OS -eq "Windows") {
-            cmd /c scripts\generate-bundle.bat Release
-          } else {
-            bash scripts/generate-dmg.sh Release
-          }
+        run: cmd /c scripts\generate-bundle.bat Release
 
       - name: Upload Binaries (Windows x64)
         uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-x64-${{ env.CI_VERSION }}
           path: |
@@ -103,7 +81,6 @@ jobs:
 
       - name: Upload Binaries (Windows arm64)
         uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-arm64-${{ env.CI_VERSION }}
           path: |
@@ -111,9 +88,48 @@ jobs:
             build/installer-arm64-release/MoonlightUltimate-win-arm64.zip
           if-no-files-found: error
 
+      - name: Upload Symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: zDevDbgSyms-${{ runner.os }}-${{ env.CI_VERSION }}
+          path: |
+            build/symbols-*/*.pdb
+          if-no-files-found: error
+
+  build-macos:
+    name: build (macos-15)
+    if: ${{ inputs.include_macos }}
+    env:
+      CI_VERSION: ${{ inputs.ci_version }}
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+
+      - name: Install create-dmg (macOS)
+        run: |
+          brew install node
+          npm install --global create-dmg
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          cache: true
+          set-env: true
+          add-tools-to-path: true
+          version: 6.11.3
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Build Package
+        shell: pwsh
+        run: bash scripts/generate-dmg.sh Release
+
       - name: Upload Binaries (macOS)
         uses: actions/upload-artifact@v7
-        if: runner.os == 'macOS'
         with:
           name: Moonlight-${{ runner.os }}-${{ env.CI_VERSION }}
           path: build/installer-Release/*.dmg
@@ -126,5 +142,4 @@ jobs:
           name: zDevDbgSyms-${{ runner.os }}-${{ env.CI_VERSION }}
           path: |
             build/installer-*/*.dsym/*
-            build/symbols-*/*.pdb
           if-no-files-found: error

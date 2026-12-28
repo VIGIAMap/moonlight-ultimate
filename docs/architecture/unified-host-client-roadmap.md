@@ -35,8 +35,9 @@ O **Sunshine** corre como **processo/serviço sidecar gerido** em segundo plano,
   - `HostView.qml` integrada na sidebar do launcher Ultimate (**Partilhar PC (Host)**) com cópia de IP em 1 toque, atalho para o painel de PIN/Apps e secção de comunidade GPLv3.
 - **Fase 2 — Rede descomplicada & Sincronização com Android (Luar Play):**
   - ✅ **2.1 (entregue):** integração direta com a API local do Sunshine (`https://127.0.0.1:47990/api/pin` e `/api/apps`) dentro de `HostView.qml` (aceitar PIN e listar apps sem abrir browser, com TLS autoassinado permitido estritamente em `127.0.0.1` e credenciais apenas em memória).
-  - ✅ **2.2 (entregue):** workflow `.github/workflows/release-desktop.yml` para publicar pacotes Windows x64/ARM64, Linux AppImage e macOS DMG nas GitHub Releases com `SHA256SUMS.txt`.
-  - Pendente: fluxo guiado de ligação rápida ao **Luar Play** no Android (QR code/IP LAN + Tailscale).
+  - ✅ **2.2 (entregue):** workflow `.github/workflows/release-desktop.yml` para publicar pacotes Windows x64/ARM64, Linux AppImage e (opcionalmente) macOS DMG nas GitHub Releases com `SHA256SUMS.txt`.
+  - ✅ **2.3 (entregue):** **Pareamento 1-Clique estilo Parsec** (`luar://pair?...` com servidor temporário de uso único em `47995`, pop-up global **Aceitar Ligação / Recusar**, sem digitar PIN), **credenciais seguras locais** (cifradas com **Windows DPAPI**; apenas em RAM noutras plataformas), **branding Luar Play Desktop** e **atualizações automáticas corrigidas** (filtrando tags `android-*`, suporte a sufixo `-ultimate.N`/`-luar.N` e diálogo de atualização visível).
+  - Pendente: fluxo guiado de ligação rápida ao **Luar Play** no Android (QR code/convite `luar://pair`).
 - **Fase 3 — Cliente Web (Browser sem instalação):**
   - Serviço sidecar `webrtc-bridge` (Rust ou Go) ligando o stream/input do Host a WebRTC + DataChannels para o cliente web em TypeScript.
 

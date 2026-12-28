@@ -17,8 +17,16 @@ Flickable {
 
     property bool lanCopied: false
     property bool tailscaleCopied: false
+    property bool inviteCopied: false
+    property string credsFeedback: ""
+    property bool credsOk: false
 
-    Component.onCompleted: SunshineHostManager.refreshStatus()
+    Component.onCompleted: {
+        SunshineHostManager.refreshStatus()
+        if (SunshineHostManager.savedUsername.length > 0) {
+            sunshineUserField.text = SunshineHostManager.savedUsername
+        }
+    }
 
     Timer {
         id: copyResetTimer
@@ -26,6 +34,7 @@ Flickable {
         onTriggered: {
             hostPage.lanCopied = false
             hostPage.tailscaleCopied = false
+            hostPage.inviteCopied = false
         }
     }
 
@@ -142,7 +151,134 @@ Flickable {
             }
         }
 
-        // Card 2: Direct PIN pairing & Sunshine apps (no browser required)
+        // Card 2: Parsec-style 1-Click Invite Pairing
+        Rectangle {
+            width: parent.width
+            implicitHeight: inviteLayout.implicitHeight + 32
+            radius: 12
+            color: "#12202E"
+            border.color: SunshineHostManager.inviteActive ? "#35D6E8" : "#1C3443"
+            border.width: 1
+
+            Column {
+                id: inviteLayout
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 12
+
+                Row {
+                    width: parent.width
+                    spacing: 10
+
+                    Label {
+                        text: qsTr("Convite Rápido (1 Clique — Estilo Parsec)")
+                        color: "#35D6E8"
+                        font.pixelSize: 15
+                        font.bold: true
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Rectangle {
+                        visible: SunshineHostManager.inviteActive
+                        radius: 10
+                        color: "#173746"
+                        border.color: "#35D6E8"
+                        border.width: 1
+                        implicitWidth: expiryLabel.implicitWidth + 18
+                        implicitHeight: 24
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Label {
+                            id: expiryLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Expira em %1s").arg(SunshineHostManager.inviteRemainingSeconds)
+                            color: "#35D6E8"
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Envie um link de uso único para outra pessoa ligar-se sem digitar PIN de 4 dígitos. Quando ela colar o convite, aparece um pop-up para você clicar em «Aceitar Ligação».")
+                    color: "#9FB2C2"
+                    font.pixelSize: 12
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 10
+
+                    Button {
+                        text: SunshineHostManager.inviteActive ? qsTr("Gerar Novo Convite") : qsTr("Criar Convite (1 Clique)")
+                        enabled: SunshineHostManager.running
+                        highlighted: true
+                        Material.accent: "#35D6E8"
+                        onClicked: SunshineHostManager.createInvite()
+                    }
+
+                    Button {
+                        text: hostPage.inviteCopied ? qsTr("Copiado!") : qsTr("Copiar Convite")
+                        visible: SunshineHostManager.inviteActive
+                        onClicked: {
+                            SunshineHostManager.copyText(SunshineHostManager.inviteCode)
+                            hostPage.inviteCopied = true
+                            hostPage.lanCopied = false
+                            hostPage.tailscaleCopied = false
+                            copyResetTimer.restart()
+                        }
+                    }
+
+                    Button {
+                        text: qsTr("Cancelar Convite")
+                        visible: SunshineHostManager.inviteActive
+                        onClicked: SunshineHostManager.cancelInvite()
+                    }
+                }
+
+                TextField {
+                    width: parent.width
+                    visible: SunshineHostManager.inviteActive
+                    readOnly: true
+                    selectByMouse: true
+                    text: SunshineHostManager.inviteCode
+                    font.pixelSize: 11
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SunshineHostManager.inviteActive
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.inviteHasTailscale
+                          ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
+                          : qsTr("Alcance incluído: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
+                    color: SunshineHostManager.inviteHasTailscale ? "#27C58B" : "#9FB2C2"
+                    font.pixelSize: 11
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SunshineHostManager.inviteFeedback.length > 0 && !SunshineHostManager.inviteActive
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.inviteFeedback
+                    color: "#F5A623"
+                    font.pixelSize: 12
+                }
+
+                Label {
+                    width: parent.width
+                    visible: !SunshineHostManager.hasSavedCredentials
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Dica: guarde as credenciais do Sunshine no cartão abaixo para aceitar pedidos de ligação com apenas 1 clique.")
+                    color: "#7F98A9"
+                    font.pixelSize: 11
+                }
+            }
+        }
+
+        // Card 3: Credentials, Direct PIN pairing & Sunshine apps (no browser required)
         Rectangle {
             width: parent.width
             implicitHeight: pinAppsLayout.implicitHeight + 32
@@ -157,17 +293,46 @@ Flickable {
                 anchors.margins: 16
                 spacing: 12
 
-                Label {
-                    text: qsTr("Pareamento Direto (PIN) e Aplicações do Host")
-                    color: "#35D6E8"
-                    font.pixelSize: 15
-                    font.bold: true
+                Row {
+                    spacing: 10
+
+                    Label {
+                        text: qsTr("Credenciais do Sunshine, PIN Manual e Aplicações")
+                        color: "#35D6E8"
+                        font.pixelSize: 15
+                        font.bold: true
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Rectangle {
+                        visible: SunshineHostManager.hasSavedCredentials
+                        radius: 10
+                        color: "#123B35"
+                        border.color: "#27C58B"
+                        border.width: 1
+                        implicitWidth: savedBadgeLabel.implicitWidth + 16
+                        implicitHeight: 22
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Label {
+                            id: savedBadgeLabel
+                            anchors.centerIn: parent
+                            text: SunshineHostManager.savedCredentialsPersistent
+                                  ? qsTr("Guardadas (Windows DPAPI)")
+                                  : qsTr("Guardadas nesta sessão")
+                            color: "#8DE8C5"
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
                 }
 
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Use as credenciais locais configuradas no Sunshine (apenas nesta sessão, nunca guardadas em disco) para aceitar PINs e listar apps sem abrir o browser.")
+                    text: SunshineHostManager.savedCredentialsPersistent
+                          ? qsTr("No Windows, as credenciais do Sunshine são cifradas com DPAPI para este utilizador (nunca guardadas em texto simples) e ativam o «Aceitar Ligação» em 1 clique.")
+                          : qsTr("Nesta plataforma, as credenciais ficam guardadas apenas em memória durante esta sessão (nunca escritas em disco).")
                     color: "#9FB2C2"
                     font.pixelSize: 12
                 }
@@ -186,10 +351,61 @@ Flickable {
                     TextField {
                         id: sunshinePassField
                         width: (parent.width - 10) / 2
-                        placeholderText: qsTr("Palavra-passe do Sunshine")
+                        placeholderText: SunshineHostManager.hasSavedCredentials
+                                         ? qsTr("•••••••• (guardada)")
+                                         : qsTr("Palavra-passe do Sunshine")
                         echoMode: TextInput.Password
                         selectByMouse: true
                     }
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 10
+
+                    Button {
+                        text: qsTr("Guardar Credenciais")
+                        onClicked: {
+                            var ok = SunshineHostManager.saveCredentials(
+                                sunshineUserField.text,
+                                sunshinePassField.text)
+                            hostPage.credsOk = ok
+                            if (ok) {
+                                sunshinePassField.text = ""
+                                hostPage.credsFeedback = SunshineHostManager.savedCredentialsPersistent
+                                    ? qsTr("Credenciais guardadas com segurança (Windows DPAPI).")
+                                    : qsTr("Credenciais guardadas para esta sessão.")
+                            } else {
+                                hostPage.credsFeedback = qsTr("Preencha o utilizador e a palavra-passe do Sunshine.")
+                            }
+                        }
+                    }
+
+                    Button {
+                        text: qsTr("Esquecer")
+                        visible: SunshineHostManager.hasSavedCredentials
+                        onClicked: {
+                            SunshineHostManager.clearSavedCredentials()
+                            sunshinePassField.text = ""
+                            hostPage.credsOk = true
+                            hostPage.credsFeedback = qsTr("Credenciais removidas.")
+                        }
+                    }
+
+                    Label {
+                        visible: hostPage.credsFeedback.length > 0
+                        text: hostPage.credsFeedback
+                        color: hostPage.credsOk ? "#27C58B" : "#F5A623"
+                        font.pixelSize: 12
+                        height: 36
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: "#1C3443"
                 }
 
                 Row {
@@ -306,7 +522,7 @@ Flickable {
             }
         }
 
-        // Card 3: Connecting from Android (Luar Play) or another PC
+        // Card 4: Connecting from Android (Luar Play) or another PC
         Rectangle {
             width: parent.width
             implicitHeight: networkLayout.implicitHeight + 32
@@ -362,6 +578,7 @@ Flickable {
                             SunshineHostManager.copyText(SunshineHostManager.localIp)
                             hostPage.lanCopied = true
                             hostPage.tailscaleCopied = false
+                            hostPage.inviteCopied = false
                             copyResetTimer.restart()
                         }
                     }
@@ -411,6 +628,7 @@ Flickable {
                                 SunshineHostManager.copyText(SunshineHostManager.tailscaleIp)
                                 hostPage.tailscaleCopied = true
                                 hostPage.lanCopied = false
+                                hostPage.inviteCopied = false
                                 copyResetTimer.restart()
                             } else {
                                 SunshineHostManager.openTailscalePage()
@@ -421,7 +639,7 @@ Flickable {
             }
         }
 
-        // Card 3: Free, GPLv3 & community support
+        // Card 5: Free, GPLv3 & community support
         Rectangle {
             width: parent.width
             implicitHeight: communityLayout.implicitHeight + 32
@@ -437,7 +655,7 @@ Flickable {
                 spacing: 10
 
                 Label {
-                    text: qsTr("100% Gratuito, Open-Source (GPLv3) e Comunidade")
+                    text: qsTr("Luar Play — 100% Gratuito, Open-Source (GPLv3)")
                     color: "#EAF2F8"
                     font.pixelSize: 15
                     font.bold: true

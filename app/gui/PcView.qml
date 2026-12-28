@@ -144,6 +144,13 @@ CenteredGridView {
                 }
             }
 
+            Button {
+                Layout.alignment: Qt.AlignVCenter
+                text: qsTr("Entrar por Convite")
+                highlighted: true
+                onClicked: window.openJoinInviteDialog("")
+            }
+
             Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 radius: 12
