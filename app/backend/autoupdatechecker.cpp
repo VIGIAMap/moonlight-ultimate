@@ -83,7 +83,7 @@ void AutoUpdateChecker::start()
     m_CheckInProgress = true;
     // Fetch recent releases and ignore Android tags (android-*) so Desktop
     // Luar Play only compares against Desktop releases.
-    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases?per_page=25"));
+    const QUrl url(QStringLiteral("https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases?per_page=50"));
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");

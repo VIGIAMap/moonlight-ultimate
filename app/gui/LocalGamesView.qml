@@ -246,7 +246,6 @@ Flickable {
 
                     Row {
                         spacing: 6
-                        anchors.verticalCenter: parent.verticalCenter
 
                         Label {
                             text: qsTr("Posição:")

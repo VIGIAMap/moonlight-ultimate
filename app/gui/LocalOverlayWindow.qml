@@ -14,12 +14,12 @@ Window {
     height: hudBox.height
 
     property int marginPx: 16
-    x: (LocalGameOverlay.corner === "top-right" || LocalGameOverlay.corner === "bottom-right")
+    x: Screen.virtualX + ((LocalGameOverlay.corner === "top-right" || LocalGameOverlay.corner === "bottom-right")
        ? Math.max(0, Screen.desktopAvailableWidth - width - marginPx)
-       : marginPx
-    y: (LocalGameOverlay.corner === "bottom-left" || LocalGameOverlay.corner === "bottom-right")
+       : marginPx)
+    y: Screen.virtualY + ((LocalGameOverlay.corner === "bottom-left" || LocalGameOverlay.corner === "bottom-right")
        ? Math.max(0, Screen.desktopAvailableHeight - height - marginPx)
-       : marginPx
+       : marginPx)
 
     Rectangle {
         id: hudBox

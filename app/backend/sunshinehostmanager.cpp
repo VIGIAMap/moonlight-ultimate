@@ -682,6 +682,18 @@ void SunshineHostManager::setSyncBusy(bool busy)
 
 namespace {
 
+bool isSafeLaunchUri(const QString& uri)
+{
+    for (int i = 0; i < uri.size(); ++i) {
+        const ushort ch = uri.at(i).unicode();
+        if (ch < 0x20 || ch == '"' || ch == '%' || ch == '^' || ch == '!' ||
+            ch == '|' || ch == '<' || ch == '>' || ch == ';') {
+            return false;
+        }
+    }
+    return true;
+}
+
 QString prepareSunshineCoverPng(const QString& name, const QString& source, const QString& coverPath)
 {
     const QString coversDirPath =
@@ -900,6 +912,11 @@ void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int add
     const bool isUri = target.startsWith(QLatin1String("steam://"), Qt::CaseInsensitive) ||
                        target.startsWith(QLatin1String("com.epicgames.launcher://"), Qt::CaseInsensitive);
     if (isUri) {
+        if (!isSafeLaunchUri(target)) {
+            setSyncFeedback(tr("Ignorado «%1»: o endereço contém caracteres não permitidos.").arg(name));
+            postNextSunshineApp(remaining, addedCount, skippedCount + 1, username, password);
+            return;
+        }
         QJsonArray detached;
 #ifdef Q_OS_WIN
         detached.append(QStringLiteral("cmd /c start \"\" \"") + target + QStringLiteral("\""));
