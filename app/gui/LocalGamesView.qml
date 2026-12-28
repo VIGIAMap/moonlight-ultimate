@@ -13,6 +13,7 @@ Flickable {
 
     property string searchFilter: ""
     property string storeFilter: "all"
+    property bool gridMode: true
 
     boundsBehavior: Flickable.OvershootBounds
     clip: true
@@ -43,6 +44,20 @@ Flickable {
         return out
     }
 
+    function storeBgColor(src) {
+        if (src === "Steam") return "#1B2838"
+        if (src === "Epic") return "#1C1C22"
+        if (src === "GOG") return "#2D1847"
+        return "#12202E"
+    }
+
+    function storeAccentColor(src) {
+        if (src === "Steam") return "#66C0F4"
+        if (src === "Epic") return "#35D6E8"
+        if (src === "GOG") return "#C084FC"
+        return luarTheme.accent
+    }
+
     ScrollBar.vertical: ScrollBar {
         anchors {
             right: parent.right
@@ -52,7 +67,7 @@ Flickable {
 
     Column {
         id: contentColumn
-        width: Math.min(parent.width - 40, 920)
+        width: Math.min(parent.width - 40, 980)
         x: 20
         y: 16
         spacing: 14
@@ -127,31 +142,41 @@ Flickable {
                     wrapMode: Text.WordWrap
                 }
 
-                Flow {
+                RowLayout {
                     width: parent.width
                     spacing: 8
 
-                    Repeater {
-                        model: [
-                            { id: "all", label: qsTr("Todos (%1)").arg(LocalGameLibrary.gameCount) },
-                            { id: "Steam", label: "Steam" },
-                            { id: "Epic", label: "Epic" },
-                            { id: "GOG", label: "GOG" }
-                        ]
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
 
-                        delegate: Button {
-                            text: modelData.label
-                            highlighted: localGamesPage.storeFilter === modelData.id
-                            Material.accent: luarTheme.accent
-                            contentItem: Label {
-                                text: parent.text
-                                color: parent.highlighted ? luarTheme.accentFg : luarTheme.fg
-                                font.bold: parent.highlighted
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                        Repeater {
+                            model: [
+                                { id: "all", label: qsTr("Todos (%1)").arg(LocalGameLibrary.gameCount) },
+                                { id: "Steam", label: "Steam" },
+                                { id: "Epic", label: "Epic" },
+                                { id: "GOG", label: "GOG" }
+                            ]
+
+                            delegate: Button {
+                                text: modelData.label
+                                highlighted: localGamesPage.storeFilter === modelData.id
+                                Material.accent: luarTheme.accent
+                                contentItem: Label {
+                                    text: parent.text
+                                    color: parent.highlighted ? luarTheme.accentFg : luarTheme.fg
+                                    font.bold: parent.highlighted
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: localGamesPage.storeFilter = modelData.id
                             }
-                            onClicked: localGamesPage.storeFilter = modelData.id
                         }
+                    }
+
+                    Button {
+                        text: localGamesPage.gridMode ? qsTr("Vista: Grelha") : qsTr("Vista: Lista")
+                        onClicked: localGamesPage.gridMode = !localGamesPage.gridMode
                     }
                 }
             }
@@ -258,95 +283,421 @@ Flickable {
             }
         }
 
-        // Game list
+        // Card 3: Installed Store Launchers (branded visual cards)
+        Column {
+            width: parent.width
+            visible: LocalGameLibrary.launchers.length > 0
+            spacing: 8
+
+            Label {
+                text: qsTr("Lojas Instaladas")
+                color: luarTheme.fg
+                font.pixelSize: 14
+                font.bold: true
+            }
+
+            Flow {
+                width: parent.width
+                spacing: 12
+
+                Repeater {
+                    model: LocalGameLibrary.launchers
+
+                    delegate: Rectangle {
+                        width: 224
+                        height: 120
+                        radius: 12
+                        color: modelData.bgHex || "#1B2838"
+                        border.color: modelData.accentHex || luarTheme.accent
+                        border.width: 1
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Rectangle {
+                                    radius: 6
+                                    color: modelData.accentHex || luarTheme.accent
+                                    implicitWidth: stBadge.implicitWidth + 12
+                                    implicitHeight: 20
+
+                                    Label {
+                                        id: stBadge
+                                        anchors.centerIn: parent
+                                        text: (modelData.source || "").toUpperCase()
+                                        color: "#0B1118"
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: modelData.name || ""
+                                color: "#FFFFFF"
+                                font.pixelSize: 14
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: modelData.subtitle || ""
+                                color: "#CBD5E1"
+                                font.pixelSize: 10
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Button {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 30
+                                    text: qsTr("Abrir")
+                                    highlighted: true
+                                    Material.accent: modelData.accentHex || luarTheme.accent
+                                    contentItem: Label {
+                                        text: parent.text
+                                        color: "#0B1118"
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    onClicked: {
+                                        LocalGameOverlay.notifyGameLaunched(modelData.name)
+                                        LocalGameLibrary.launchGame(modelData.launchTarget, modelData.name)
+                                    }
+                                }
+
+                                Button {
+                                    implicitHeight: 30
+                                    text: qsTr("+ Sunshine")
+                                    visible: SunshineHostManager.running
+                                    enabled: !SunshineHostManager.syncBusy
+                                    contentItem: Label {
+                                        text: parent.text
+                                        color: "#EAF2F8"
+                                        font.pixelSize: 10
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    onClicked: SunshineHostManager.addSunshineApp(modelData.name, modelData.launchTarget, "", modelData.source)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section title for games
+        Label {
+            text: qsTr("Os teus Jogos (%1)").arg(localGamesPage.filteredGames().length)
+            color: luarTheme.fg
+            font.pixelSize: 14
+            font.bold: true
+            topPadding: 4
+        }
+
+        // Empty state
         Label {
             width: parent.width
             visible: localGamesPage.filteredGames().length === 0 && !LocalGameLibrary.scanning
             text: qsTr("Nenhum jogo corresponde ao filtro atual.")
             color: luarTheme.fgMuted
             font.pixelSize: 13
-            topPadding: 8
         }
 
-        Repeater {
-            model: localGamesPage.filteredGames()
+        // Poster Cover Grid Mode
+        Flow {
+            width: parent.width
+            visible: localGamesPage.gridMode && localGamesPage.filteredGames().length > 0
+            spacing: 14
 
-            delegate: Rectangle {
-                width: contentColumn.width
-                implicitHeight: gameRow.implicitHeight + 20
-                radius: 12
-                color: luarTheme.bgElevated
-                border.color: luarTheme.border
-                border.width: 1
+            Repeater {
+                model: localGamesPage.filteredGames()
 
-                RowLayout {
-                    id: gameRow
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    anchors.topMargin: 10
-                    anchors.bottomMargin: 10
-                    spacing: 12
+                delegate: Rectangle {
+                    id: posterCard
+                    width: 184
+                    height: 312
+                    radius: 12
+                    color: luarTheme.bgElevated
+                    border.color: luarTheme.border
+                    border.width: 1
+                    clip: true
 
+                    property int imgStage: 0
+                    property var coverCandidates: {
+                        var arr = []
+                        if (modelData.coverUrl && modelData.coverUrl.length > 0) arr.push(modelData.coverUrl)
+                        if (modelData.fallbackCoverUrl && modelData.fallbackCoverUrl.length > 0) arr.push(modelData.fallbackCoverUrl)
+                        if (modelData.headerCoverUrl && modelData.headerCoverUrl.length > 0) arr.push(modelData.headerCoverUrl)
+                        return arr
+                    }
+
+                    // Cover image area
                     Rectangle {
-                        radius: 8
-                        color: luarTheme.surface
-                        border.color: luarTheme.accent
-                        border.width: 1
-                        implicitWidth: 64
-                        implicitHeight: 26
+                        id: coverBox
+                        width: parent.width
+                        height: 214
+                        color: localGamesPage.storeBgColor(modelData.source)
+                        clip: true
 
-                        Label {
+                        // Stylized offline fallback poster
+                        Column {
                             anchors.centerIn: parent
-                            text: (modelData.source || "").toUpperCase()
-                            color: luarTheme.accent
-                            font.pixelSize: 10
-                            font.bold: true
+                            width: parent.width - 20
+                            spacing: 8
+                            visible: coverImg.status !== Image.Ready
+
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: (modelData.source || "LUAR").toUpperCase()
+                                color: localGamesPage.storeAccentColor(modelData.source)
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                            Label {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                                text: modelData.name || ""
+                                color: "#EAF2F8"
+                                font.pixelSize: 15
+                                font.bold: true
+                            }
+                        }
+
+                        Image {
+                            id: coverImg
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            smooth: true
+                            source: posterCard.imgStage < posterCard.coverCandidates.length
+                                    ? posterCard.coverCandidates[posterCard.imgStage]
+                                    : ""
+                            onStatusChanged: {
+                                if (status === Image.Error && posterCard.imgStage + 1 < posterCard.coverCandidates.length) {
+                                    posterCard.imgStage += 1
+                                }
+                            }
+                        }
+
+                        // Store badge pill
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.margins: 8
+                            radius: 6
+                            color: "#CC0B1118"
+                            border.color: localGamesPage.storeAccentColor(modelData.source)
+                            border.width: 1
+                            implicitWidth: badgeText.implicitWidth + 12
+                            implicitHeight: 20
+
+                            Label {
+                                id: badgeText
+                                anchors.centerIn: parent
+                                text: (modelData.source || "").toUpperCase()
+                                color: localGamesPage.storeAccentColor(modelData.source)
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
                         }
                     }
 
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: coverBox.bottom
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 10
+                        spacing: 6
 
                         Label {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.WordWrap
                             text: modelData.name || ""
                             color: luarTheme.fg
-                            font.pixelSize: 14
+                            font.pixelSize: 13
                             font.bold: true
                         }
-                        Label {
+
+                        Item { Layout.fillHeight: true }
+
+                        RowLayout {
                             Layout.fillWidth: true
-                            elide: Text.ElideMiddle
-                            text: modelData.installDir || modelData.launchTarget || ""
-                            color: luarTheme.fgSubtle
-                            font.pixelSize: 10
+                            spacing: 6
+
+                            Button {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                text: qsTr("Jogar")
+                                highlighted: true
+                                Material.accent: luarTheme.accent
+                                contentItem: Label {
+                                    text: parent.text
+                                    color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    LocalGameOverlay.notifyGameLaunched(modelData.name)
+                                    LocalGameLibrary.launchGame(modelData.launchTarget, modelData.name)
+                                }
+                            }
+
+                            Button {
+                                implicitHeight: 32
+                                text: "+"
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Adicionar ao Sunshine (com capa PNG)")
+                                visible: SunshineHostManager.running
+                                enabled: !SunshineHostManager.syncBusy
+                                onClicked: SunshineHostManager.addSunshineApp(modelData.name, modelData.launchTarget, modelData.coverPath || "", modelData.source || "")
+                            }
                         }
                     }
+                }
+            }
+        }
 
-                    Button {
-                        text: qsTr("+ Sunshine")
-                        visible: SunshineHostManager.running
-                        enabled: !SunshineHostManager.syncBusy
-                        onClicked: SunshineHostManager.addSunshineApp(modelData.name, modelData.launchTarget)
+        // Compact List Mode
+        Column {
+            width: parent.width
+            visible: !localGamesPage.gridMode && localGamesPage.filteredGames().length > 0
+            spacing: 10
+
+            Repeater {
+                model: localGamesPage.filteredGames()
+
+                delegate: Rectangle {
+                    id: listRowCard
+                    width: contentColumn.width
+                    implicitHeight: gameRow.implicitHeight + 16
+                    radius: 12
+                    color: luarTheme.bgElevated
+                    border.color: luarTheme.border
+                    border.width: 1
+
+                    property int imgStage: 0
+                    property var coverCandidates: {
+                        var arr = []
+                        if (modelData.coverUrl && modelData.coverUrl.length > 0) arr.push(modelData.coverUrl)
+                        if (modelData.fallbackCoverUrl && modelData.fallbackCoverUrl.length > 0) arr.push(modelData.fallbackCoverUrl)
+                        if (modelData.headerCoverUrl && modelData.headerCoverUrl.length > 0) arr.push(modelData.headerCoverUrl)
+                        return arr
                     }
 
-                    Button {
-                        text: qsTr("Jogar")
-                        highlighted: true
-                        Material.accent: luarTheme.accent
-                        contentItem: Label {
-                            text: parent.text
-                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
+                    RowLayout {
+                        id: gameRow
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 14
+                        anchors.topMargin: 8
+                        anchors.bottomMargin: 8
+                        spacing: 12
+
+                        // Thumbnail
+                        Rectangle {
+                            Layout.preferredWidth: 52
+                            Layout.preferredHeight: 70
+                            radius: 7
+                            color: localGamesPage.storeBgColor(modelData.source)
+                            border.color: localGamesPage.storeAccentColor(modelData.source)
+                            border.width: 1
+                            clip: true
+
+                            Label {
+                                anchors.centerIn: parent
+                                visible: thumbImg.status !== Image.Ready
+                                text: (modelData.source || "").substring(0, 2).toUpperCase()
+                                color: localGamesPage.storeAccentColor(modelData.source)
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+
+                            Image {
+                                id: thumbImg
+                                anchors.fill: parent
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                smooth: true
+                                source: listRowCard.imgStage < listRowCard.coverCandidates.length
+                                        ? listRowCard.coverCandidates[listRowCard.imgStage]
+                                        : ""
+                                onStatusChanged: {
+                                    if (status === Image.Error && listRowCard.imgStage + 1 < listRowCard.coverCandidates.length) {
+                                        listRowCard.imgStage += 1
+                                    }
+                                }
+                            }
                         }
-                        onClicked: {
-                            LocalGameOverlay.notifyGameLaunched(modelData.name)
-                            LocalGameLibrary.launchGame(modelData.launchTarget, modelData.name)
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: modelData.name || ""
+                                color: luarTheme.fg
+                                font.pixelSize: 14
+                                font.bold: true
+                            }
+                            Label {
+                                text: (modelData.source || "").toUpperCase()
+                                color: localGamesPage.storeAccentColor(modelData.source)
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideMiddle
+                                text: modelData.installDir || modelData.launchTarget || ""
+                                color: luarTheme.fgSubtle
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("+ Sunshine")
+                            visible: SunshineHostManager.running
+                            enabled: !SunshineHostManager.syncBusy
+                            onClicked: SunshineHostManager.addSunshineApp(modelData.name, modelData.launchTarget, modelData.coverPath || "", modelData.source || "")
+                        }
+
+                        Button {
+                            text: qsTr("Jogar")
+                            highlighted: true
+                            Material.accent: luarTheme.accent
+                            contentItem: Label {
+                                text: parent.text
+                                color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            onClicked: {
+                                LocalGameOverlay.notifyGameLaunched(modelData.name)
+                                LocalGameLibrary.launchGame(modelData.launchTarget, modelData.name)
+                            }
                         }
                     }
                 }

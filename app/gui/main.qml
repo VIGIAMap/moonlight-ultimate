@@ -1672,7 +1672,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• QR Code offline para convites luar://pair em Partilhar PC (Host): aponte a câmara do telemóvel para ligar o Luar Play Android em 1 toque.\n• Otimizador PC & Modo Jogo Seguro: deteção automática do hardware de cada PC da comunidade (GPU, CPU, RAM, bateria, plano de energia, rede e DNS) — 100% seguro e reversível.\n• Biblioteca Local (Steam, Epic & GOG) + sincronização com Sunshine e Overlay Local (Ctrl + Shift + O).\n• Correção do loop de atualizações e versão sempre visível no menu.")
+                text: qsTr("• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + cartões das Lojas instaladas (Steam Big Picture, Steam, Epic, GOG Galaxy).\n• Sincronização automática de capas PNG para o Sunshine — aparecem também no Luar Play Android!\n• QR Code offline para convites luar://pair em Partilhar PC (Host).\n• Otimizador PC & Modo Jogo Seguro com deteção automática de hardware para a comunidade.")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
