@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Moonlight Ultimate launcher mark: cyan crescent inside a ring,
-     matching the approved launcher concept (see docs/mockups). -->
+<!-- Luar Play emblem: cyan crescent moon embracing a white Play triangle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp"
     android:height="40dp"
-    android:viewportWidth="64"
-    android:viewportHeight="64">
+    android:viewportWidth="256"
+    android:viewportHeight="256">
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="@color/ultimate_accent"
-        android:strokeWidth="3"
-        android:pathData="M32,6 A26,26 0 1,1 32,58 A26,26 0 1,1 32,6 Z" />
+        android:fillColor="#35D6E8"
+        android:pathData="M156.78,60.18 A78,78 0 1,0 186.93,173.23 A62,62 0 1,1 156.78,60.18 Z" />
     <path
-        android:fillColor="@color/ultimate_accent"
-        android:pathData="M43,15 A21,21 0 1,0 43,49 A16.5,16.5 0 1,1 43,15 Z" />
+        android:fillColor="#F4FAFF"
+        android:strokeColor="#F4FAFF"
+        android:strokeWidth="7"
+        android:strokeLineJoin="round"
+        android:pathData="M122,96 L122,160 L178,128 Z" />
+    <path
+        android:fillColor="#BEF7FF"
+        android:pathData="M177,52 L181,64 L193,68 L181,72 L177,84 L173,72 L161,68 L173,64 Z" />
 </vector>

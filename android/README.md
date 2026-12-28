@@ -1,35 +1,30 @@
-# Moonlight Android
+# Luar Play Android (`Luar-Play.apk`)
 
-[![CI](https://github.com/moonlight-stream/moonlight-android/actions/workflows/ci.yml/badge.svg)](https://github.com/moonlight-stream/moonlight-android/actions/workflows/ci.yml)
-[![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-android/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-android/)
+Cliente Android open-source (GPLv3) deste fork, construído sobre o [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android) e compatível com [Sunshine](https://github.com/LizardByte/Sunshine) e **Luar Play Desktop**.
 
-[Moonlight for Android](https://moonlight-stream.org) is an open source client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+## Transferências / Downloads
+- **APK (`Luar-Play.apk`):** [GitHub Releases](https://github.com/VIGIAMap/moonlight-ultimate/releases)
+- **Guia de compilação e assinatura estável:** [ULTIMATE.md](ULTIMATE.md)
 
-Moonlight for Android will allow you to stream your full collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+## Destaques do fork Luar Play
+- Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV).
+- Emparelhamento em 1 toque via links e **QR Code `luar://pair`** gerados pelo **Luar Play Desktop**.
+- **4 temas unificados** (14 design tokens): *Luar Cyan*, *Obsidian*, *Ember* e *Paper*.
+- Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico seguro e atualizador in-app via GitHub com verificação SHA-256 (`per_page=50`).
+- Compatível com as capas PNG de jogos e lojas sincronizadas pelo **Luar Play Desktop** no Sunshine.
 
-Moonlight also has a [PC client](https://github.com/moonlight-stream/moonlight-qt) and [iOS/tvOS client](https://github.com/moonlight-stream/moonlight-ios).
+## Compilação / Building
+- Instale o Android Studio e o Android NDK.
+- As dependências nativas pré-compiladas são descarregadas automaticamente pelo Gradle durante o build.
+- Consulte [ULTIMATE.md](ULTIMATE.md) para detalhes de assinatura e publicação.
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-android/).
+## Autoria e Créditos Upstream (Moonlight Android — GPLv3)
 
-## Downloads
-* [Google Play Store](https://play.google.com/store/apps/details?id=com.limelight)
-* [Amazon App Store](https://www.amazon.com/gp/product/B00JK4MFN2)
-* [F-Droid](https://f-droid.org/packages/com.limelight)
-* [APK](https://github.com/moonlight-stream/moonlight-android/releases)
+Este projeto preserva integralmente a licença GPLv3 ([LICENSE.txt](LICENSE.txt)) e os créditos dos autores originais do [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android):
 
-## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle (prebuilt native dependencies are downloaded automatically by Gradle during the build)
+- [Cameron Gutman](https://github.com/cgutman)
+- [Diego Waxemberg](https://github.com/dwaxemberg)
+- [Aaron Neyer](https://github.com/Aaronneyer)
+- [Andrew Hennessy](https://github.com/yetanothername)
 
-## Authors
-
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
-
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+O Moonlight original foi criado por estudantes da [Case Western](http://case.edu) e iniciado num projeto no [MHacks](http://mhacks.org).
