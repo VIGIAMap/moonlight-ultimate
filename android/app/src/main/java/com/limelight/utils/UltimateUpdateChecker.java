@@ -25,7 +25,7 @@ import java.util.Locale;
 /** Checks GitHub Releases for newer Android builds of Luar Play and downloads the verified APK. */
 public class UltimateUpdateChecker {
     public static final String RELEASES_API_URL =
-            "https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases?per_page=10";
+            "https://api.github.com/repos/VIGIAMap/moonlight-ultimate/releases?per_page=50";
     public static final String RELEASES_WEB_URL =
             "https://github.com/VIGIAMap/moonlight-ultimate/releases";
 
