@@ -197,11 +197,13 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 60
                 spacing: 10
-                Label {
-                    text: "L"
-                    color: luarTheme.accent
-                    font.pixelSize: 36
-                    font.bold: true
+                Image {
+                    width: 40
+                    height: 40
+                    source: "qrc:/res/moonlight.svg"
+                    sourceSize.width: 80
+                    sourceSize.height: 80
+                    smooth: true
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Column {
@@ -322,21 +324,14 @@ ApplicationWindow {
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     spacing: 10
-                    Rectangle {
+                    Image {
                         width: 34
                         height: 34
-                        radius: 17
-                        color: luarTheme.surfaceHover
-                        border.color: luarTheme.accent
-                        border.width: 1
+                        source: "qrc:/res/moonlight.svg"
+                        sourceSize.width: 68
+                        sourceSize.height: 68
+                        smooth: true
                         anchors.verticalCenter: parent.verticalCenter
-                        Label {
-                            anchors.centerIn: parent
-                            text: "L"
-                            color: luarTheme.accent
-                            font.pixelSize: 15
-                            font.bold: true
-                        }
                     }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
@@ -1672,7 +1667,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + cartões das Lojas instaladas (Steam Big Picture, Steam, Epic, GOG Galaxy).\n• Sincronização automática de capas PNG para o Sunshine — aparecem também no Luar Play Android!\n• QR Code offline para convites luar://pair em Partilhar PC (Host).\n• Otimizador PC & Modo Jogo Seguro com deteção automática de hardware para a comunidade.")
+                text: qsTr("• Novo ícone oficial do Luar Play (lua crescente ciano + Play) no executável, instalador, barra de tarefas, menu lateral e Web.\n• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + cartões das Lojas instaladas.\n• Sincronização de capas PNG para o Sunshine e compatibilidade total com o Luar Play Android.\n• QR Code offline para convites luar://pair e Otimizador PC comunitário.")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
