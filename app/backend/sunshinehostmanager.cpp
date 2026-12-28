@@ -84,8 +84,25 @@ QString SunshineHostManager::detectExecutable() const
 
 void SunshineHostManager::refreshNetworkAddresses()
 {
-    QStringList lanIps;
+    QStringList preferredLanIps;
+    QStringList otherLanIps;
     QString detectedTailscale;
+
+    const QStringList virtualHints = QStringList()
+        << QStringLiteral("nordlynx")
+        << QStringLiteral("wireguard")
+        << QStringLiteral("openvpn")
+        << QStringLiteral("wintun")
+        << QStringLiteral("tap-")
+        << QStringLiteral("tun")
+        << QStringLiteral("vethernet")
+        << QStringLiteral("wsl")
+        << QStringLiteral("docker")
+        << QStringLiteral("vmware")
+        << QStringLiteral("virtualbox")
+        << QStringLiteral("vbox")
+        << QStringLiteral("zerotier")
+        << QStringLiteral("hamachi");
 
     const QList<QNetworkInterface> interfaces = QNetworkInterface::allInterfaces();
     for (const QNetworkInterface& iface : interfaces) {
@@ -94,6 +111,15 @@ void SunshineHostManager::refreshNetworkAddresses()
             !flags.testFlag(QNetworkInterface::IsRunning) ||
             flags.testFlag(QNetworkInterface::IsLoopBack)) {
             continue;
+        }
+
+        const QString ifaceName = (iface.humanReadableName() + QLatin1Char(' ') + iface.name()).toLower();
+        bool isVirtual = false;
+        for (const QString& hint : virtualHints) {
+            if (ifaceName.contains(hint)) {
+                isVirtual = true;
+                break;
+            }
         }
 
         const QList<QNetworkAddressEntry> entries = iface.addressEntries();
@@ -108,9 +134,24 @@ void SunshineHostManager::refreshNetworkAddresses()
                 if (detectedTailscale.isEmpty()) {
                     detectedTailscale = ipStr;
                 }
-            } else if (!lanIps.contains(ipStr)) {
-                lanIps.append(ipStr);
+            } else if (!isVirtual && !ipStr.startsWith(QLatin1String("169.254."))) {
+                if (ipStr.startsWith(QLatin1String("192.168."))) {
+                    if (!preferredLanIps.contains(ipStr)) {
+                        preferredLanIps.prepend(ipStr);
+                    }
+                } else if (!preferredLanIps.contains(ipStr)) {
+                    preferredLanIps.append(ipStr);
+                }
+            } else if (!otherLanIps.contains(ipStr) && !ipStr.startsWith(QLatin1String("169.254."))) {
+                otherLanIps.append(ipStr);
             }
+        }
+    }
+
+    QStringList lanIps = preferredLanIps;
+    for (const QString& ip : otherLanIps) {
+        if (!lanIps.contains(ip)) {
+            lanIps.append(ip);
         }
     }
 
