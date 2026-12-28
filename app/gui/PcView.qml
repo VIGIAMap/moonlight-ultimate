@@ -114,7 +114,6 @@ CenteredGridView {
 
     // Main dashboard header. The host count is bound to the live ComputerModel;
     // no synthetic connection or performance values are shown here.
-    headerPositioning: GridView.InlineHeader
     header: Rectangle {
         width: pcGrid.width
         height: 112
