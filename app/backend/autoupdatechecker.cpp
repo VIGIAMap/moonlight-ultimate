@@ -130,7 +130,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
     for (const QJsonValue& item : releases) {
         if (!item.isObject())
             continue;
-        const QJsonObject rel = item.object();
+        const QJsonObject rel = item.toObject();
         if (rel.value(QStringLiteral("draft")).toBool() ||
             rel.value(QStringLiteral("prerelease")).toBool()) {
             continue;
@@ -181,7 +181,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
         for (const QJsonValue& value : assets) {
             if (!value.isObject())
                 continue;
-            const QJsonObject asset = value.object();
+            const QJsonObject asset = value.toObject();
             if (asset.value(QStringLiteral("name")).toString() != candidateName)
                 continue;
             const QString downloadUrl = asset.value(QStringLiteral("browser_download_url")).toString();
