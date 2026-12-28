@@ -34,8 +34,9 @@ O **Sunshine** corre como **processo/serviço sidecar gerido** em segundo plano,
   - `SunshineHostManager` (C++ backend) deteta instalação do Sunshine, verifica portas locais `47989`/`47990`, inicia/para o serviço de forma não bloqueante e lista IPs **LAN** e **Tailscale** (`100.64.0.0/10`).
   - `HostView.qml` integrada na sidebar do launcher Ultimate (**Partilhar PC (Host)**) com cópia de IP em 1 toque, atalho para o painel de PIN/Apps e secção de comunidade GPLv3.
 - **Fase 2 — Rede descomplicada & Sincronização com Android (Luar Play):**
-  - Integração profunda com a API local do Sunshine (`https://127.0.0.1:47990/api/...`) para aceitar PIN e gerir apps diretamente dentro de `HostView.qml` sem abrir browser.
-  - Fluxo guiado de ligação rápida ao **Luar Play** no Android (QR code/IP LAN + Tailscale).
+  - ✅ **2.1 (entregue):** integração direta com a API local do Sunshine (`https://127.0.0.1:47990/api/pin` e `/api/apps`) dentro de `HostView.qml` (aceitar PIN e listar apps sem abrir browser, com TLS autoassinado permitido estritamente em `127.0.0.1` e credenciais apenas em memória).
+  - ✅ **2.2 (entregue):** workflow `.github/workflows/release-desktop.yml` para publicar pacotes Windows x64/ARM64, Linux AppImage e macOS DMG nas GitHub Releases com `SHA256SUMS.txt`.
+  - Pendente: fluxo guiado de ligação rápida ao **Luar Play** no Android (QR code/IP LAN + Tailscale).
 - **Fase 3 — Cliente Web (Browser sem instalação):**
   - Serviço sidecar `webrtc-bridge` (Rust ou Go) ligando o stream/input do Host a WebRTC + DataChannels para o cliente web em TypeScript.
 

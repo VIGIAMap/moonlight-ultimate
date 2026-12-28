@@ -142,7 +142,171 @@ Flickable {
             }
         }
 
-        // Card 2: Connecting from Android (Luar Play) or another PC
+        // Card 2: Direct PIN pairing & Sunshine apps (no browser required)
+        Rectangle {
+            width: parent.width
+            implicitHeight: pinAppsLayout.implicitHeight + 32
+            radius: 12
+            color: "#12202E"
+            border.color: "#1C3443"
+            border.width: 1
+
+            Column {
+                id: pinAppsLayout
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 12
+
+                Label {
+                    text: qsTr("Pareamento Direto (PIN) e Aplicações do Host")
+                    color: "#35D6E8"
+                    font.pixelSize: 15
+                    font.bold: true
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Use as credenciais locais configuradas no Sunshine (apenas nesta sessão, nunca guardadas em disco) para aceitar PINs e listar apps sem abrir o browser.")
+                    color: "#9FB2C2"
+                    font.pixelSize: 12
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: 10
+
+                    TextField {
+                        id: sunshineUserField
+                        width: (parent.width - 10) / 2
+                        placeholderText: qsTr("Utilizador do Sunshine")
+                        selectByMouse: true
+                    }
+
+                    TextField {
+                        id: sunshinePassField
+                        width: (parent.width - 10) / 2
+                        placeholderText: qsTr("Palavra-passe do Sunshine")
+                        echoMode: TextInput.Password
+                        selectByMouse: true
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: 10
+
+                    TextField {
+                        id: pinField
+                        width: 140
+                        maximumLength: 4
+                        placeholderText: qsTr("PIN (4 dígitos)")
+                        selectByMouse: true
+                    }
+
+                    TextField {
+                        id: deviceNameField
+                        width: Math.max(120, parent.width - 140 - acceptPinBtn.width - 20)
+                        placeholderText: qsTr("Nome (ex.: Luar Play Android)")
+                        selectByMouse: true
+                    }
+
+                    Button {
+                        id: acceptPinBtn
+                        text: SunshineHostManager.pinBusy ? qsTr("A enviar…") : qsTr("Aceitar PIN")
+                        enabled: !SunshineHostManager.pinBusy && SunshineHostManager.running
+                        highlighted: true
+                        Material.accent: "#35D6E8"
+                        onClicked: SunshineHostManager.submitPin(
+                            pinField.text,
+                            deviceNameField.text,
+                            sunshineUserField.text,
+                            sunshinePassField.text)
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SunshineHostManager.pinFeedback.length > 0
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.pinFeedback
+                    color: SunshineHostManager.pinFeedback.indexOf("aceite") >= 0 ? "#27C58B" : "#F5A623"
+                    font.pixelSize: 12
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: "#1C3443"
+                }
+
+                Row {
+                    spacing: 12
+
+                    Button {
+                        text: SunshineHostManager.appsBusy ? qsTr("A carregar…") : qsTr("Carregar Apps do Sunshine")
+                        enabled: !SunshineHostManager.appsBusy && SunshineHostManager.running
+                        onClicked: SunshineHostManager.fetchSunshineApps(
+                            sunshineUserField.text,
+                            sunshinePassField.text)
+                    }
+
+                    Label {
+                        visible: SunshineHostManager.appsFeedback.length > 0
+                        text: SunshineHostManager.appsFeedback
+                        color: "#9FB2C2"
+                        font.pixelSize: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 6
+                    visible: SunshineHostManager.hostApps.length > 0
+
+                    Repeater {
+                        model: SunshineHostManager.hostApps
+
+                        delegate: Rectangle {
+                            width: pinAppsLayout.width
+                            implicitHeight: appRow.implicitHeight + 16
+                            radius: 8
+                            color: "#0D1721"
+                            border.color: "#1C3443"
+                            border.width: 1
+
+                            Column {
+                                id: appRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 2
+
+                                Label {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: modelData.name || ""
+                                    color: "#EAF2F8"
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+
+                                Label {
+                                    width: parent.width
+                                    visible: (modelData.cmd || "").length > 0
+                                    elide: Text.ElideMiddle
+                                    text: modelData.cmd || ""
+                                    color: "#7F98A9"
+                                    font.pixelSize: 11
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Card 3: Connecting from Android (Luar Play) or another PC
         Rectangle {
             width: parent.width
             implicitHeight: networkLayout.implicitHeight + 32

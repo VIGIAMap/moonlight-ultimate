@@ -3,6 +3,11 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+class QNetworkRequest;
 
 class SunshineHostManager : public QObject
 {
@@ -18,6 +23,12 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QStringList localIps READ localIps NOTIFY localIpsChanged)
     Q_PROPERTY(QString tailscaleIp READ tailscaleIp NOTIFY tailscaleIpChanged)
 
+    Q_PROPERTY(QString pinFeedback READ pinFeedback NOTIFY pinFeedbackChanged)
+    Q_PROPERTY(bool pinBusy READ isPinBusy NOTIFY pinBusyChanged)
+    Q_PROPERTY(QVariantList hostApps READ hostApps NOTIFY hostAppsChanged)
+    Q_PROPERTY(QString appsFeedback READ appsFeedback NOTIFY appsFeedbackChanged)
+    Q_PROPERTY(bool appsBusy READ isAppsBusy NOTIFY appsBusyChanged)
+
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
 
@@ -31,9 +42,18 @@ public:
     QStringList localIps() const { return m_localIps; }
     QString tailscaleIp() const { return m_tailscaleIp; }
 
+    QString pinFeedback() const { return m_pinFeedback; }
+    bool isPinBusy() const { return m_pinBusy; }
+    QVariantList hostApps() const { return m_hostApps; }
+    QString appsFeedback() const { return m_appsFeedback; }
+    bool isAppsBusy() const { return m_appsBusy; }
+
     Q_INVOKABLE void refreshStatus();
     Q_INVOKABLE void startHost();
     Q_INVOKABLE void stopHost();
+    Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
+                               const QString& username, const QString& password);
+    Q_INVOKABLE void fetchSunshineApps(const QString& username, const QString& password);
     Q_INVOKABLE void openWebUi();
     Q_INVOKABLE void openInstallPage();
     Q_INVOKABLE void openTailscalePage();
@@ -51,6 +71,12 @@ signals:
     void localIpsChanged();
     void tailscaleIpChanged();
 
+    void pinFeedbackChanged();
+    void pinBusyChanged();
+    void hostAppsChanged();
+    void appsFeedbackChanged();
+    void appsBusyChanged();
+
 private:
     QString detectExecutable() const;
     void refreshNetworkAddresses();
@@ -58,7 +84,16 @@ private:
     void finalizeProbeIfReady();
     void setStatusText(const QString& text);
     void setBusy(bool busy);
+    void setPinFeedback(const QString& text);
+    void setPinBusy(bool busy);
+    void setAppsFeedback(const QString& text);
+    void setAppsBusy(bool busy);
+    QNetworkRequest createLocalApiRequest(const QString& path,
+                                          const QString& username,
+                                          const QString& password) const;
+    void attachLocalSelfSignedSslHandler(QNetworkReply* reply);
 
+    QNetworkAccessManager* m_nam = nullptr;
     bool m_installed = false;
     bool m_running = false;
     bool m_webUiReachable = false;
@@ -68,6 +103,12 @@ private:
     QString m_localIp;
     QStringList m_localIps;
     QString m_tailscaleIp;
+
+    QString m_pinFeedback;
+    bool m_pinBusy = false;
+    QVariantList m_hostApps;
+    QString m_appsFeedback;
+    bool m_appsBusy = false;
 
     bool m_probeHostDone = true;
     bool m_probeWebDone = true;
