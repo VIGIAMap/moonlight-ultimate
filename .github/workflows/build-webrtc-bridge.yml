@@ -1,0 +1,56 @@
+---
+name: Build - Luar Play WebRTC Bridge (Rust)
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - master
+      - 'feat/**'
+    paths:
+      - 'webrtc-bridge/**'
+      - '.github/workflows/build-webrtc-bridge.yml'
+  pull_request:
+    paths:
+      - 'webrtc-bridge/**'
+      - '.github/workflows/build-webrtc-bridge.yml'
+
+jobs:
+  build-bridge:
+    name: Build & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact_name: luar-webrtc-bridge-linux-x64
+            bin_path: webrtc-bridge/target/release/luar-webrtc-bridge
+          - os: windows-2025
+            artifact_name: luar-webrtc-bridge-windows-x64
+            bin_path: webrtc-bridge/target/release/luar-webrtc-bridge.exe
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: webrtc-bridge
+
+      - name: Run unit tests
+        run: cargo test --manifest-path webrtc-bridge/Cargo.toml
+
+      - name: Build release binary
+        run: cargo build --release --manifest-path webrtc-bridge/Cargo.toml
+
+      - name: Upload sidecar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.bin_path }}
+          if-no-files-found: error
