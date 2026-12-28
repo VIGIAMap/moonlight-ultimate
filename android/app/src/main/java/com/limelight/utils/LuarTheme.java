@@ -12,7 +12,11 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsetsController;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.limelight.R;
@@ -182,6 +186,59 @@ public final class LuarTheme {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             window.setStatusBarColor(palette.bgElevated);
             window.setNavigationBarColor(palette.bgElevated);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(palette.isLight ? mask : 0, mask);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            View decor = window.getDecorView();
+            if (decor != null) {
+                int flags = decor.getSystemUiVisibility();
+                if (palette.isLight) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                } else {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                }
+                decor.setSystemUiVisibility(flags);
+            }
+        }
+    }
+
+    /** Updates TextView colors across a container so Paper (Light) theme keeps strong readability. */
+    public static void applyTextContrast(View root, Palette palette, int... skipIds) {
+        if (root == null || palette == null) {
+            return;
+        }
+        if (skipIds != null) {
+            int id = root.getId();
+            for (int skip : skipIds) {
+                if (id == skip) {
+                    return;
+                }
+            }
+        }
+        if (root instanceof TextView) {
+            TextView tv = (TextView) root;
+            if (tv.getTypeface() != null && tv.getTypeface().isBold()) {
+                tv.setTextColor(palette.fg);
+            } else {
+                tv.setTextColor(palette.fgMuted);
+            }
+        } else if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyTextContrast(group.getChildAt(i), palette, skipIds);
+            }
         }
     }
 

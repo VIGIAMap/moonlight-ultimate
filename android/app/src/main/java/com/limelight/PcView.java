@@ -755,10 +755,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         View scroll = findViewById(R.id.ultimateHomeScroll);
         if (scroll != null) {
             scroll.setBackgroundColor(p.bg);
+            LuarTheme.applyTextContrast(scroll, p, R.id.ultimateJoinInviteButton);
         }
         View bottomNav = findViewById(R.id.ultimateBottomNav);
         if (bottomNav != null) {
             bottomNav.setBackgroundColor(p.bgElevated);
+            LuarTheme.applyTextContrast(bottomNav, p);
         }
         View inviteBtn = findViewById(R.id.ultimateJoinInviteButton);
         if (inviteBtn instanceof TextView) {
@@ -1064,8 +1066,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         bottomNav.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
-                        insets.getSystemWindowInsets().bottom);
+                int bottomInset = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                        ? insets.getInsets(WindowInsets.Type.systemBars()).bottom
+                        : insets.getSystemWindowInsetBottom();
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottomInset);
                 return insets;
             }
         });
