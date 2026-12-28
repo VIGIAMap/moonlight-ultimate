@@ -961,7 +961,7 @@
     <message>
         <location filename="../gui/SettingsView.qml" line="1432"/>
         <source>Reverse mouse scrolling direction</source>
-        <translation>Inverta a diração da roda do rato</translation>
+        <translation>Inverta a direção da roda do rato</translation>
     </message>
     <message>
         <location filename="../gui/SettingsView.qml" line="1446"/>
