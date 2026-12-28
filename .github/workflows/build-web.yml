@@ -1,0 +1,38 @@
+---
+name: Build - Luar Play Web MVP
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - master
+      - 'feat/**'
+    paths:
+      - 'web/**'
+      - '.github/workflows/build-web.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - '.github/workflows/build-web.yml'
+
+jobs:
+  build-web:
+    name: Typecheck, test & build (web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run unit tests
+        run: npm test
+      - name: Typecheck and build
+        run: npm run build
