@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseInvite, isValidIpLiteral, sanitizeDeviceName } from "../.test-dist/invite.js";
 import { evaluateStreamFit } from "../.test-dist/stream-fit.js";
+import { defaultSignalingUrl } from "../.test-dist/signaling.js";
 
 test("parseInvite accepts valid LAN + Tailscale invite", () => {
   const res = parseInvite(
@@ -34,4 +35,20 @@ test("evaluateStreamFit classifies bitrate tiers", () => {
   assert.equal(evaluateStreamFit(8000).tier, "ok");
   assert.equal(evaluateStreamFit(20000).tier, "accent");
   assert.equal(evaluateStreamFit(45000).tier, "warn");
+});
+
+test("defaultSignalingUrl auto-detects bridge origin vs dev server", () => {
+  assert.equal(
+    defaultSignalingUrl({ protocol: "http:", host: "127.0.0.1:48000", port: "48000" }),
+    "ws://127.0.0.1:48000/ws",
+  );
+  assert.equal(
+    defaultSignalingUrl({ protocol: "https:", host: "play.example.com", port: "" }),
+    "wss://play.example.com/ws",
+  );
+  assert.equal(
+    defaultSignalingUrl({ protocol: "http:", host: "127.0.0.1:5173", port: "5173" }),
+    "ws://127.0.0.1:48000/ws",
+  );
+  assert.equal(defaultSignalingUrl(undefined), "ws://127.0.0.1:48000/ws");
 });

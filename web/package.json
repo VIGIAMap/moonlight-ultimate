@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "test": "tsc --outDir .test-dist --module esnext --target es2022 --declaration false src/invite.ts src/stream-fit.ts && node --test tests/*.test.mjs"
+    "test": "tsc --outDir .test-dist --module esnext --target es2022 --declaration false src/invite.ts src/stream-fit.ts src/signaling.ts && node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

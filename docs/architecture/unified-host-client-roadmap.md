@@ -41,7 +41,7 @@ O **Sunshine** corre como **processo/serviço sidecar gerido** em segundo plano,
   - ✅ **Desktop `v6.2.0-ultimate.4`–`.6`:** Biblioteca Local (Steam/Epic/GOG) + Sync Sunshine, Overlay Local sem injeção (`Ctrl + Shift + O`), **Otimizador PC & Modo Jogo Seguro** com deteção automática de hardware para a comunidade e correção definitiva do loop de atualizações (`version.txt` + `ultimate_version.txt`).
 - **Fase 3 — Cliente Web (Browser sem instalação):**
   - ✅ **3.1 (entregue):** MVP da UI Web em `web/` (TypeScript puro + Vite, zero frameworks pesados, mesmos **14 tokens** e **4 temas** do Desktop, parser `luar://pair`, indicador **Stream Fit**, Gamepad API ao vivo e cliente `LuarWebRtcClient` pronto para sinalização WebSocket).
-  - Pendente: serviço sidecar `webrtc-bridge` (Rust ou Go) no Host ligando vídeo/áudio/input a WebRTC + DataChannels.
+  - ✅ **3.2 (entregue — MVP funcional):** sidecar `webrtc-bridge/` em **Rust** (`axum` + `webrtc-rs` + `openh264`, captura desktop Windows GDI com *fallback* animado em Linux/CI, `/health`, servidor estático de `web/dist/` e DataChannel `luar-input` com `ping`/`pong`) + cliente `web/` atualizado com trickle ICE, estatísticas em tempo real (FPS/Mbps/RTT/Codec/DataChannel), Ecrã Inteiro, Pointer Lock e encaminhamento de input.
 
 ## 5. Principais Riscos Técnicos e Mitigações
 
