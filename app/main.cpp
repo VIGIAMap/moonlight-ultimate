@@ -64,6 +64,7 @@
 #include "backend/autoupdatechecker.h"
 #include "backend/localgamelibrary.h"
 #include "backend/localgameoverlay.h"
+#include "backend/qrcodeprovider.h"
 #include "backend/systemoptimizer.h"
 #include "backend/sunshinehostmanager.h"
 #include "backend/computermanager.h"
@@ -1111,6 +1112,7 @@ int main(int argc, char *argv[])
     }
 
     if (hasGUI) {
+        engine.addImageProvider(QStringLiteral("qrcode"), new QrCodeImageProvider());
         engine.rootContext()->setContextProperty("initialView", initialView);
         engine.rootContext()->setContextProperty("isGuiLaunch", commandLineParserResult == GlobalCommandLineParser::NormalStartRequested);
 
