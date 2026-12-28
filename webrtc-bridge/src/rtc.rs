@@ -8,7 +8,7 @@ use openh264::formats::YUVSlices;
 use tokio::sync::{mpsc, Mutex};
 use tracing::{debug, info, warn};
 use webrtc::api::interceptor_registry::register_default_interceptors;
-use webrtc::api::media_engine::{MediaEngine, MIME_TYPE_H264};
+use webrtc::api::media_engine::{MediaEngine, MIME_TYPE_H264, MIME_TYPE_OPUS};
 use webrtc::api::APIBuilder;
 use webrtc::data_channel::data_channel_message::DataChannelMessage;
 use webrtc::data_channel::RTCDataChannel;
@@ -19,11 +19,14 @@ use webrtc::peer_connection::configuration::RTCConfiguration;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
 use webrtc::peer_connection::RTCPeerConnection;
-use webrtc::rtp_transceiver::rtp_codec::RTCRtpCodecCapability;
+use webrtc::rtp_transceiver::rtp_codec::{
+    RTCRtpCodecCapability, RTCRtpCodecParameters, RTPCodecType,
+};
+use webrtc::rtp_transceiver::RTCPFeedback;
 use webrtc::track::track_local::track_local_static_sample::TrackLocalStaticSample;
 use webrtc::track::track_local::TrackLocal;
 
-use crate::capture::{capture_frame, even_dim, rgb_to_yuv420};
+use crate::capture::{capture_frame, even_dim, mean_luma, rgb_to_yuv420};
 use crate::protocol::{IceCandidatePayload, InputEvent, SignalMessage};
 
 #[derive(Clone)]
@@ -42,15 +45,90 @@ pub struct RtcSession {
     input_count: Arc<AtomicUsize>,
 }
 
+fn register_h264_only_codecs(media_engine: &mut MediaEngine) -> Result<(), String> {
+    let video_rtcp_feedback = vec![
+        RTCPFeedback {
+            typ: "nack".to_owned(),
+            parameter: "".to_owned(),
+        },
+        RTCPFeedback {
+            typ: "nack".to_owned(),
+            parameter: "pli".to_owned(),
+        },
+        RTCPFeedback {
+            typ: "ccm".to_owned(),
+            parameter: "fir".to_owned(),
+        },
+    ];
+
+    // Register H.264 ONLY as video codec so the browser NEVER picks VP8/VP9/AV1
+    // while OpenH264 emits H.264 Annex-B samples.
+    media_engine
+        .register_codec(
+            RTCRtpCodecParameters {
+                capability: RTCRtpCodecCapability {
+                    mime_type: MIME_TYPE_H264.to_owned(),
+                    clock_rate: 90000,
+                    channels: 0,
+                    sdp_fmtp_line:
+                        "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"
+                            .to_owned(),
+                    rtcp_feedback: video_rtcp_feedback.clone(),
+                },
+                payload_type: 102,
+                ..Default::default()
+            },
+            RTPCodecType::Video,
+        )
+        .map_err(|e| format!("register H264 42e01f failed: {e}"))?;
+
+    media_engine
+        .register_codec(
+            RTCRtpCodecParameters {
+                capability: RTCRtpCodecCapability {
+                    mime_type: MIME_TYPE_H264.to_owned(),
+                    clock_rate: 90000,
+                    channels: 0,
+                    sdp_fmtp_line:
+                        "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f"
+                            .to_owned(),
+                    rtcp_feedback: video_rtcp_feedback,
+                },
+                payload_type: 104,
+                ..Default::default()
+            },
+            RTPCodecType::Video,
+        )
+        .map_err(|e| format!("register H264 42001f failed: {e}"))?;
+
+    // Opus audio codec placeholder so recvonly audio transceivers negotiate cleanly.
+    media_engine
+        .register_codec(
+            RTCRtpCodecParameters {
+                capability: RTCRtpCodecCapability {
+                    mime_type: MIME_TYPE_OPUS.to_owned(),
+                    clock_rate: 48000,
+                    channels: 2,
+                    sdp_fmtp_line: "minptime=10;useinbandfec=1".to_owned(),
+                    rtcp_feedback: vec![],
+                },
+                payload_type: 111,
+                ..Default::default()
+            },
+            RTPCodecType::Audio,
+        )
+        .map_err(|e| format!("register Opus failed: {e}"))?;
+
+    Ok(())
+}
+
 impl RtcSession {
     pub async fn create(
         cfg: SessionConfig,
         signal_tx: mpsc::UnboundedSender<SignalMessage>,
     ) -> Result<Self, String> {
         let mut media_engine = MediaEngine::default();
-        media_engine
-            .register_default_codecs()
-            .map_err(|e| format!("register_default_codecs failed: {e}"))?;
+        register_h264_only_codecs(&mut media_engine)?;
 
         let mut registry = Registry::new();
         registry = register_default_interceptors(registry, &mut media_engine)
@@ -86,14 +164,18 @@ impl RtcSession {
             .await
             .map_err(|e| format!("add_track failed: {e}"))?;
 
-        // Drain incoming RTCP feedback so the sender stays healthy.
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let force_intra = Arc::new(AtomicBool::new(true));
+        let input_count = Arc::new(AtomicUsize::new(0));
+
+        // Drain incoming RTCP feedback (PLI/FIR/RR) and trigger an immediate IDR keyframe.
+        let rtcp_force_intra = Arc::clone(&force_intra);
         tokio::spawn(async move {
             let mut rtcp_buf = vec![0u8; 1500];
-            while rtp_sender.read(&mut rtcp_buf).await.is_ok() {}
+            while let Ok((_n, _attr)) = rtp_sender.read(&mut rtcp_buf).await {
+                rtcp_force_intra.store(true, Ordering::Relaxed);
+            }
         });
-
-        let stop_flag = Arc::new(AtomicBool::new(false));
-        let input_count = Arc::new(AtomicUsize::new(0));
 
         // Relay local ICE candidates to the browser over WebSocket.
         let tx_ice = signal_tx.clone();
@@ -114,11 +196,14 @@ impl RtcSession {
             })
         }));
 
-        // Stop capture/encoding cleanly if the peer disconnects.
+        // Trigger immediate IDR on Connected; stop capture cleanly on disconnect/close.
         let stop_state = Arc::clone(&stop_flag);
+        let state_force_intra = Arc::clone(&force_intra);
         pc.on_peer_connection_state_change(Box::new(move |state: RTCPeerConnectionState| {
             info!("WebRTC peer state: {state}");
-            if matches!(
+            if state == RTCPeerConnectionState::Connected {
+                state_force_intra.store(true, Ordering::Relaxed);
+            } else if matches!(
                 state,
                 RTCPeerConnectionState::Failed
                     | RTCPeerConnectionState::Closed
@@ -163,7 +248,7 @@ impl RtcSession {
         }));
 
         // Start H.264 encoder thread + async WebRTC sample writer.
-        spawn_video_pipeline(video_track, cfg, Arc::clone(&stop_flag));
+        spawn_video_pipeline(video_track, cfg, Arc::clone(&stop_flag), force_intra);
 
         Ok(Self {
             pc,
@@ -240,6 +325,7 @@ fn spawn_video_pipeline(
     video_track: Arc<TrackLocalStaticSample>,
     cfg: SessionConfig,
     stop_flag: Arc<AtomicBool>,
+    force_intra: Arc<AtomicBool>,
 ) {
     let w = even_dim(cfg.width);
     let h = even_dim(cfg.height);
@@ -263,10 +349,18 @@ fn spawn_video_pipeline(
 
         while !stop_flag.load(Ordering::Relaxed) {
             let started = Instant::now();
-            let (frame, _src) = capture_frame(w, h, frame_idx, cfg.force_test_pattern);
+            let (frame, src) = capture_frame(w, h, frame_idx, cfg.force_test_pattern);
+            let luma = if frame_idx == 0 || frame_idx == fps as u64 {
+                mean_luma(&frame.rgb)
+            } else {
+                0
+            };
             let yuv = rgb_to_yuv420(&frame.rgb, w, h);
 
-            if frame_idx == 0 || frame_idx % (fps as u64 * 2) == 0 {
+            if force_intra.swap(false, Ordering::Relaxed)
+                || frame_idx == 0
+                || frame_idx % (fps as u64) == 0
+            {
                 encoder.force_intra_frame();
             }
 
@@ -283,6 +377,12 @@ fn spawn_video_pipeline(
             match encoder.encode(&yuv_slices) {
                 Ok(bitstream) => {
                     let bytes = bitstream.to_vec();
+                    if frame_idx == 0 || frame_idx == fps as u64 {
+                        info!(
+                            "Video frame #{frame_idx} encoded: source={src}, mean_luma={luma}, h264_bytes={}",
+                            bytes.len()
+                        );
+                    }
                     if !bytes.is_empty() {
                         let _ = frame_tx.try_send(Bytes::from(bytes));
                     }
@@ -302,8 +402,10 @@ fn spawn_video_pipeline(
 
     // Async WebRTC RTP sample writer
     tokio::spawn(async move {
+        let mut logged_first = false;
         while let Some(data) = frame_rx.recv().await {
-            if let Err(e) = video_track
+            let len = data.len();
+            match video_track
                 .write_sample(&Sample {
                     data,
                     duration: frame_duration,
@@ -311,9 +413,51 @@ fn spawn_video_pipeline(
                 })
                 .await
             {
-                debug!("Video track write ended: {e}");
-                break;
+                Ok(()) => {
+                    if !logged_first {
+                        info!("First H.264 sample written to WebRTC track ({len} bytes)");
+                        logged_first = true;
+                    }
+                }
+                Err(e) => {
+                    warn!("Video track write_sample ended: {e}");
+                    break;
+                }
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::capture::generate_test_card_rgb;
+
+    #[test]
+    fn openh264_encodes_annex_b_keyframe() {
+        let w = 64usize;
+        let h = 48usize;
+        let frame = generate_test_card_rgb(w, h, 0);
+        let yuv = rgb_to_yuv420(&frame.rgb, w, h);
+        let y_len = w * h;
+        let uv_len = (w / 2) * (h / 2);
+
+        let mut encoder = Encoder::new().expect("OpenH264 Encoder::new");
+        encoder.force_intra_frame();
+        let slices = YUVSlices::new(
+            (
+                &yuv[..y_len],
+                &yuv[y_len..y_len + uv_len],
+                &yuv[y_len + uv_len..],
+            ),
+            (w, h),
+            (w, w / 2, w / 2),
+        );
+        let bs = encoder.encode(&slices).expect("OpenH264 encode");
+        let bytes = bs.to_vec();
+        assert!(!bytes.is_empty(), "encoded H.264 bitstream must not be empty");
+        let has_start_code = bytes.windows(4).any(|win| win == [0, 0, 0, 1])
+            || bytes.windows(3).any(|win| win == [0, 0, 1]);
+        assert!(has_start_code, "encoded H.264 must contain Annex-B start code");
+    }
 }

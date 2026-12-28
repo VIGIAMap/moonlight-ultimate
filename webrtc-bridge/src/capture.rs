@@ -9,6 +9,28 @@ pub fn even_dim(v: u32) -> usize {
     ((clamped / 2) * 2) as usize
 }
 
+/// Fast sampled mean brightness (0..255) for capture diagnostics.
+pub fn mean_luma(rgb: &[u8]) -> u8 {
+    let px_count = rgb.len() / 3;
+    if px_count == 0 {
+        return 0;
+    }
+    let step = (px_count / 1024).max(1);
+    let mut sum: u64 = 0;
+    let mut samples: u64 = 0;
+    let mut i = 0;
+    while i < px_count {
+        let p = i * 3;
+        let r = rgb[p] as u64;
+        let g = rgb[p + 1] as u64;
+        let b = rgb[p + 2] as u64;
+        sum += (r * 299 + g * 587 + b * 114) / 1000;
+        samples += 1;
+        i += step;
+    }
+    (sum / samples.max(1)) as u8
+}
+
 /// Returns the active video source label for diagnostics and `/health`.
 pub fn describe_video_source(force_test_pattern: bool) -> &'static str {
     if force_test_pattern {
@@ -22,7 +44,12 @@ pub fn describe_video_source(force_test_pattern: bool) -> &'static str {
 
 /// Captures a frame from the primary Windows desktop via GDI when available,
 /// falling back cleanly to the animated Luar Play test card on headless CI or Linux.
-pub fn capture_frame(width: usize, height: usize, frame_idx: u64, force_test_pattern: bool) -> (RgbFrame, &'static str) {
+pub fn capture_frame(
+    width: usize,
+    height: usize,
+    frame_idx: u64,
+    force_test_pattern: bool,
+) -> (RgbFrame, &'static str) {
     #[cfg(windows)]
     if !force_test_pattern {
         if let Some(frame) = capture_desktop_rgb(width, height) {
@@ -38,20 +65,28 @@ pub fn capture_frame(width: usize, height: usize, frame_idx: u64, force_test_pat
 fn capture_desktop_rgb(dst_w: usize, dst_h: usize) -> Option<RgbFrame> {
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
-        ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER,
-        BI_RGB, DIB_RGB_COLORS, HALFTONE, RGBQUAD, SRCCOPY,
+        GetDeviceCaps, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HALFTONE, RGBQUAD, SRCCOPY,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
+    const DESKTOPHORZRES: i32 = 118;
+    const DESKTOPVERTRES: i32 = 117;
+
     unsafe {
-        let src_w = GetSystemMetrics(SM_CXSCREEN);
-        let src_h = GetSystemMetrics(SM_CYSCREEN);
-        if src_w <= 0 || src_h <= 0 {
+        let screen_dc = GetDC(std::ptr::null_mut());
+        if screen_dc.is_null() {
             return None;
         }
 
-        let screen_dc = GetDC(std::ptr::null_mut());
-        if screen_dc.is_null() {
+        let mut src_w = GetDeviceCaps(screen_dc, DESKTOPHORZRES);
+        let mut src_h = GetDeviceCaps(screen_dc, DESKTOPVERTRES);
+        if src_w <= 0 || src_h <= 0 {
+            src_w = GetSystemMetrics(SM_CXSCREEN);
+            src_h = GetSystemMetrics(SM_CYSCREEN);
+        }
+        if src_w <= 0 || src_h <= 0 {
+            ReleaseDC(std::ptr::null_mut(), screen_dc);
             return None;
         }
 
@@ -83,6 +118,9 @@ fn capture_desktop_rgb(dst_w: usize, dst_h: usize) -> Option<RgbFrame> {
             src_h,
             SRCCOPY,
         );
+
+        // CRITICAL Win32 GDI rule: unselect the bitmap from mem_dc BEFORE calling GetDIBits!
+        SelectObject(mem_dc, old_obj);
 
         let mut bgra = vec![0u8; dst_w * dst_h * 4];
         let copied = if ok != 0 {
@@ -120,7 +158,6 @@ fn capture_desktop_rgb(dst_w: usize, dst_h: usize) -> Option<RgbFrame> {
             0
         };
 
-        SelectObject(mem_dc, old_obj);
         DeleteObject(bitmap);
         DeleteDC(mem_dc);
         ReleaseDC(std::ptr::null_mut(), screen_dc);
@@ -233,11 +270,13 @@ mod tests {
         assert_eq!(yuv_black.len(), w * h * 3 / 2);
         assert_eq!(yuv_black[0], 16);
         assert_eq!(yuv_black[w * h], 128);
+        assert_eq!(mean_luma(&black), 0);
 
         let white = vec![255u8; w * h * 3];
         let yuv_white = rgb_to_yuv420(&white, w, h);
         assert_eq!(yuv_white.len(), w * h * 3 / 2);
         assert_eq!(yuv_white[0], 235);
+        assert_eq!(mean_luma(&white), 255);
     }
 
     #[test]
@@ -246,5 +285,6 @@ mod tests {
         let f1 = generate_test_card_rgb(64, 48, 3);
         assert_eq!(f0.rgb.len(), 64 * 48 * 3);
         assert_ne!(f0.rgb, f1.rgb);
+        assert!(mean_luma(&f0.rgb) > 0);
     }
 }

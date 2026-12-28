@@ -235,7 +235,9 @@ async fn handle_ws_session(socket: WebSocket, state: AppState) {
     }
 
     session.close().await;
+    drop(session);
     drop(sig_tx);
+    writer_task.abort();
     let _ = writer_task.await;
     state.active_sessions.fetch_sub(1, Ordering::Relaxed);
     info!("WebSocket client disconnected");

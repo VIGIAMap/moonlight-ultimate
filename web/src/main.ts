@@ -81,6 +81,8 @@ function esc(value: string): string {
 function updateStatsInPlace(): void {
   const el = document.querySelector<HTMLDivElement>("#rtcStats");
   if (!el || !rtcStats) return;
+  const video = document.querySelector<HTMLVideoElement>("#rtcVideo");
+  const decodedDims = video && video.videoWidth > 0 ? `${video.videoWidth}×${video.videoHeight}` : "—";
   const rttLabel = rtcStats.dcRttMs !== null ? `${rtcStats.dcRttMs} ms` : rtcStats.rttMs !== null ? `${rtcStats.rttMs} ms` : "—";
   const srcLabel = rtcInfo ? `${rtcInfo.videoSource} · ${rtcInfo.width}×${rtcInfo.height}` : "—";
   el.innerHTML = `
@@ -88,6 +90,7 @@ function updateStatsInPlace(): void {
     <span class="badge">${(rtcStats.bitrateKbps / 1000).toFixed(2)} Mbps</span>
     <span class="badge">RTT: ${rttLabel}</span>
     <span class="badge">Codec: ${esc(rtcStats.codec)}</span>
+    <span class="badge">Vídeo: ${decodedDims}</span>
     <span class="badge ${rtcStats.dataChannelOpen ? "ok" : "warn"}">DataChannel: ${rtcStats.dataChannelOpen ? "ON" : "OFF"}</span>
     <span class="badge">${esc(srcLabel)}</span>
   `;
@@ -326,8 +329,11 @@ function render(): void {
 
   if (activeStream) {
     const video = document.querySelector<HTMLVideoElement>("#rtcVideo");
-    if (video && video.srcObject !== activeStream) {
-      video.srcObject = activeStream;
+    if (video) {
+      video.muted = isMuted;
+      if (video.srcObject !== activeStream) {
+        video.srcObject = activeStream;
+      }
       video.play().catch(() => {});
     }
   }
