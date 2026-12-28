@@ -1308,6 +1308,13 @@ ApplicationWindow {
                     enabled: !SunshineHostManager.pendingPairBusy
                     highlighted: true
                     Material.accent: luarTheme.ok
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? (luarTheme.isLight ? "#FFFFFF" : "#08141B") : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: SunshineHostManager.approvePendingPair(
                         pairUserField.text,
                         pairPassField.text,
@@ -1398,6 +1405,13 @@ ApplicationWindow {
                     enabled: !SunshineHostManager.joinBusy && inviteInput.text.trim().length > 0
                     highlighted: true
                     Material.accent: luarTheme.accent
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: SunshineHostManager.joinInvite(inviteInput.text, ComputerManager)
                 }
             }
@@ -1452,6 +1466,13 @@ ApplicationWindow {
                     visible: updateButton.downloadedPackagePath.length > 0
                     highlighted: true
                     Material.accent: luarTheme.ok
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? (luarTheme.isLight ? "#FFFFFF" : "#08141B") : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: AutoUpdateChecker.installDownloadedPackage(
                         updateButton.downloadedPackagePath,
                         updateButton.packageSha256)
@@ -1464,6 +1485,13 @@ ApplicationWindow {
                              !updateButton.downloadInProgress
                     highlighted: true
                     Material.accent: luarTheme.accent
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: {
                         updateButton.downloadInProgress = true
                         updateButton.statusMessage = qsTr("A transferir e verificar SHA-256…")
@@ -1602,6 +1630,13 @@ ApplicationWindow {
                 Button {
                     text: qsTr("Fechar")
                     highlighted: true
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: themeDialog.close()
                 }
             }
@@ -1647,6 +1682,13 @@ ApplicationWindow {
                 Button {
                     text: qsTr("Entendido")
                     highlighted: true
+                    contentItem: Label {
+                        text: parent.text
+                        color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: {
                         SunshineHostManager.markWhatsNewSeen()
                         whatsNewDialog.close()
