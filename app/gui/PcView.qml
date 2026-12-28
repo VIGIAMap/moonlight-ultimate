@@ -148,6 +148,13 @@ CenteredGridView {
                 Layout.alignment: Qt.AlignVCenter
                 text: qsTr("Entrar por Convite")
                 highlighted: true
+                contentItem: Label {
+                    text: parent.text
+                    color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
                 onClicked: window.openJoinInviteDialog("")
             }
 

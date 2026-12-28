@@ -1,4 +1,4 @@
-﻿import QtQuick 2.9
+import QtQuick 2.9
 import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.2
 import QtQuick.Controls.Material 2.2
@@ -58,7 +58,7 @@ Flickable {
         Rectangle {
             width: parent.width
             implicitHeight: statusLayout.implicitHeight + 32
-            radius: 14
+            radius: 12
             color: luarTheme.surface
             border.color: SunshineHostManager.running ? luarTheme.ok : luarTheme.border
             border.width: 1
@@ -87,7 +87,7 @@ Flickable {
                               ? qsTr("Partilha Ativa (Host Online)")
                               : (SunshineHostManager.installed
                                  ? qsTr("Host Parado")
-                                 : qsTr("Sunshine nÃ£o instalado"))
+                                 : qsTr("Sunshine não instalado"))
                         color: luarTheme.fg
                         font.pixelSize: 18
                         font.bold: true
@@ -107,7 +107,7 @@ Flickable {
                     width: parent.width
                     visible: SunshineHostManager.executablePath.length > 0
                     elide: Text.ElideMiddle
-                    text: qsTr("ExecutÃ¡vel: %1").arg(SunshineHostManager.executablePath)
+                    text: qsTr("Executável: %1").arg(SunshineHostManager.executablePath)
                     color: luarTheme.fgSubtle
                     font.pixelSize: 11
                 }
@@ -121,6 +121,13 @@ Flickable {
                         enabled: !SunshineHostManager.busy && SunshineHostManager.installed && !SunshineHostManager.running
                         highlighted: true
                         Material.accent: luarTheme.accent
+                        contentItem: Label {
+                            text: parent.text
+                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: SunshineHostManager.startHost()
                     }
 
@@ -143,7 +150,7 @@ Flickable {
                     }
 
                     Button {
-                        text: hostPage.hostDiagCopied ? qsTr("DiagnÃ³stico Copiado!") : qsTr("Copiar DiagnÃ³stico")
+                        text: hostPage.hostDiagCopied ? qsTr("Diagnóstico Copiado!") : qsTr("Copiar Diagnóstico")
                         onClicked: {
                             SunshineHostManager.copyText(SunshineHostManager.buildDiagnosticsReport())
                             hostPage.hostDiagCopied = true
@@ -156,6 +163,13 @@ Flickable {
                         visible: !SunshineHostManager.installed
                         highlighted: true
                         Material.accent: luarTheme.accent
+                        contentItem: Label {
+                            text: parent.text
+                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: SunshineHostManager.openInstallPage()
                     }
                 }
@@ -166,7 +180,7 @@ Flickable {
         Rectangle {
             width: parent.width
             implicitHeight: inviteLayout.implicitHeight + 32
-            radius: 14
+            radius: 12
             color: luarTheme.surface
             border.color: SunshineHostManager.inviteActive ? luarTheme.accent : luarTheme.border
             border.width: 1
@@ -182,7 +196,7 @@ Flickable {
                     spacing: 10
 
                     Label {
-                        text: qsTr("Convite RÃ¡pido (1 Clique â€” Estilo Parsec)")
+                        text: qsTr("Convite Rápido (1 Clique — Estilo Parsec)")
                         color: luarTheme.accent
                         font.pixelSize: 15
                         font.bold: true
@@ -213,7 +227,7 @@ Flickable {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Envie um link de uso Ãºnico para outra pessoa ligar-se sem digitar PIN de 4 dÃ­gitos. Quando ela colar o convite, aparece um pop-up para vocÃª clicar em Â«Aceitar LigaÃ§Ã£oÂ».")
+                    text: qsTr("Envie um link de uso único para outra pessoa ligar-se sem digitar PIN de 4 dígitos. Quando ela colar o convite, aparece um pop-up para você clicar em «Aceitar Ligação».")
                     color: luarTheme.fgMuted
                     font.pixelSize: 12
                 }
@@ -227,6 +241,13 @@ Flickable {
                         enabled: SunshineHostManager.running
                         highlighted: true
                         Material.accent: luarTheme.accent
+                        contentItem: Label {
+                            text: parent.text
+                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: SunshineHostManager.createInvite()
                     }
 
@@ -263,8 +284,8 @@ Flickable {
                     visible: SunshineHostManager.inviteActive
                     wrapMode: Text.WordWrap
                     text: SunshineHostManager.inviteHasTailscale
-                          ? qsTr("Alcance incluÃ­do: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
-                          : qsTr("Alcance incluÃ­do: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
+                          ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
+                          : qsTr("Alcance incluído: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
                     color: SunshineHostManager.inviteHasTailscale ? luarTheme.ok : luarTheme.fgMuted
                     font.pixelSize: 11
                 }
@@ -282,7 +303,7 @@ Flickable {
                     width: parent.width
                     visible: !SunshineHostManager.hasSavedCredentials
                     wrapMode: Text.WordWrap
-                    text: qsTr("Dica: guarde as credenciais do Sunshine no cartÃ£o abaixo para aceitar pedidos de ligaÃ§Ã£o com apenas 1 clique.")
+                    text: qsTr("Dica: guarde as credenciais do Sunshine no cartão abaixo para aceitar pedidos de ligação com apenas 1 clique.")
                     color: luarTheme.fgSubtle
                     font.pixelSize: 11
                 }
@@ -293,7 +314,7 @@ Flickable {
         Rectangle {
             width: parent.width
             implicitHeight: pinAppsLayout.implicitHeight + 32
-            radius: 14
+            radius: 12
             color: luarTheme.surface
             border.color: luarTheme.border
             border.width: 1
@@ -308,7 +329,7 @@ Flickable {
                     spacing: 10
 
                     Label {
-                        text: qsTr("Credenciais do Sunshine, PIN Manual e AplicaÃ§Ãµes")
+                        text: qsTr("Credenciais do Sunshine, PIN Manual e Aplicações")
                         color: luarTheme.accent
                         font.pixelSize: 15
                         font.bold: true
@@ -330,7 +351,7 @@ Flickable {
                             anchors.centerIn: parent
                             text: SunshineHostManager.savedCredentialsPersistent
                                   ? qsTr("Guardadas (Windows DPAPI)")
-                                  : qsTr("Guardadas nesta sessÃ£o")
+                                  : qsTr("Guardadas nesta sessão")
                             color: luarTheme.ok
                             font.pixelSize: 10
                             font.bold: true
@@ -342,8 +363,8 @@ Flickable {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     text: SunshineHostManager.savedCredentialsPersistent
-                          ? qsTr("No Windows, as credenciais do Sunshine sÃ£o cifradas com DPAPI para este utilizador (nunca guardadas em texto simples) e ativam o Â«Aceitar LigaÃ§Ã£oÂ» em 1 clique.")
-                          : qsTr("Nesta plataforma, as credenciais ficam guardadas apenas em memÃ³ria durante esta sessÃ£o (nunca escritas em disco).")
+                          ? qsTr("No Windows, as credenciais do Sunshine são cifradas com DPAPI para este utilizador (nunca guardadas em texto simples) e ativam o «Aceitar Ligação» em 1 clique.")
+                          : qsTr("Nesta plataforma, as credenciais ficam guardadas apenas em memória durante esta sessão (nunca escritas em disco).")
                     color: luarTheme.fgMuted
                     font.pixelSize: 12
                 }
@@ -363,7 +384,7 @@ Flickable {
                         id: sunshinePassField
                         width: (parent.width - 10) / 2
                         placeholderText: SunshineHostManager.hasSavedCredentials
-                                         ? qsTr("â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ (guardada)")
+                                         ? qsTr("•••••••• (guardada)")
                                          : qsTr("Palavra-passe do Sunshine")
                         echoMode: TextInput.Password
                         selectByMouse: true
@@ -384,8 +405,8 @@ Flickable {
                             if (ok) {
                                 sunshinePassField.text = ""
                                 hostPage.credsFeedback = SunshineHostManager.savedCredentialsPersistent
-                                    ? qsTr("Credenciais guardadas com seguranÃ§a (Windows DPAPI).")
-                                    : qsTr("Credenciais guardadas para esta sessÃ£o.")
+                                    ? qsTr("Credenciais guardadas com segurança (Windows DPAPI).")
+                                    : qsTr("Credenciais guardadas para esta sessão.")
                             } else {
                                 hostPage.credsFeedback = qsTr("Preencha o utilizador e a palavra-passe do Sunshine.")
                             }
@@ -427,7 +448,7 @@ Flickable {
                         id: pinField
                         width: 140
                         maximumLength: 4
-                        placeholderText: qsTr("PIN (4 dÃ­gitos)")
+                        placeholderText: qsTr("PIN (4 dígitos)")
                         selectByMouse: true
                     }
 
@@ -440,10 +461,17 @@ Flickable {
 
                     Button {
                         id: acceptPinBtn
-                        text: SunshineHostManager.pinBusy ? qsTr("A enviarâ€¦") : qsTr("Aceitar PIN")
+                        text: SunshineHostManager.pinBusy ? qsTr("A enviar…") : qsTr("Aceitar PIN")
                         enabled: !SunshineHostManager.pinBusy && SunshineHostManager.running
                         highlighted: true
                         Material.accent: luarTheme.accent
+                        contentItem: Label {
+                            text: parent.text
+                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                         onClicked: SunshineHostManager.submitPin(
                             pinField.text,
                             deviceNameField.text,
@@ -471,7 +499,7 @@ Flickable {
                     spacing: 12
 
                     Button {
-                        text: SunshineHostManager.appsBusy ? qsTr("A carregarâ€¦") : qsTr("Carregar Apps do Sunshine")
+                        text: SunshineHostManager.appsBusy ? qsTr("A carregar…") : qsTr("Carregar Apps do Sunshine")
                         enabled: !SunshineHostManager.appsBusy && SunshineHostManager.running
                         onClicked: SunshineHostManager.fetchSunshineApps(
                             sunshineUserField.text,
@@ -537,7 +565,7 @@ Flickable {
         Rectangle {
             width: parent.width
             implicitHeight: networkLayout.implicitHeight + 32
-            radius: 14
+            radius: 12
             color: luarTheme.surface
             border.color: luarTheme.border
             border.width: 1
@@ -549,7 +577,7 @@ Flickable {
                 spacing: 12
 
                 Label {
-                    text: qsTr("Ligar TelemÃ³vel (Luar Play Android) ou Outro PC")
+                    text: qsTr("Ligar Telemóvel (Luar Play Android) ou Outro PC")
                     color: luarTheme.accent
                     font.pixelSize: 15
                     font.bold: true
@@ -574,7 +602,7 @@ Flickable {
                         Label {
                             text: SunshineHostManager.localIp.length > 0
                                   ? SunshineHostManager.localIp
-                                  : qsTr("Sem endereÃ§o IPv4 detetado")
+                                  : qsTr("Sem endereço IPv4 detetado")
                             color: luarTheme.fg
                             font.pixelSize: 15
                             font.bold: true
@@ -622,7 +650,7 @@ Flickable {
                             wrapMode: Text.WordWrap
                             text: SunshineHostManager.tailscaleIp.length > 0
                                   ? SunshineHostManager.tailscaleIp
-                                  : qsTr("Instale o Tailscale (grÃ¡tis) neste PC e no telemÃ³vel para jogar fora de casa sem configurar o router nem pagar servidores relay.")
+                                  : qsTr("Instale o Tailscale (grátis) neste PC e no telemóvel para jogar fora de casa sem configurar o router nem pagar servidores relay.")
                             color: SunshineHostManager.tailscaleIp.length > 0 ? luarTheme.fg : luarTheme.fgMuted
                             font.pixelSize: SunshineHostManager.tailscaleIp.length > 0 ? 15 : 12
                             font.bold: SunshineHostManager.tailscaleIp.length > 0
@@ -633,7 +661,7 @@ Flickable {
                         id: tailscaleBtn
                         text: SunshineHostManager.tailscaleIp.length > 0
                               ? (hostPage.tailscaleCopied ? qsTr("Copiado!") : qsTr("Copiar IP Tailscale"))
-                              : qsTr("Instalar Tailscale (GrÃ¡tis)")
+                              : qsTr("Instalar Tailscale (Grátis)")
                         onClicked: {
                             if (SunshineHostManager.tailscaleIp.length > 0) {
                                 SunshineHostManager.copyText(SunshineHostManager.tailscaleIp)
@@ -654,7 +682,7 @@ Flickable {
         Rectangle {
             width: parent.width
             implicitHeight: communityLayout.implicitHeight + 32
-            radius: 14
+            radius: 12
             color: luarTheme.surface
             border.color: luarTheme.border
             border.width: 1
@@ -666,7 +694,7 @@ Flickable {
                 spacing: 10
 
                 Label {
-                    text: qsTr("Luar Play â€” 100% Gratuito, Open-Source (GPLv3)")
+                    text: qsTr("Luar Play — 100% Gratuito, Open-Source (GPLv3)")
                     color: luarTheme.fg
                     font.pixelSize: 15
                     font.bold: true
@@ -675,7 +703,7 @@ Flickable {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("ConstruÃ­do sobre os projetos open-source Moonlight e Sunshine sob licenÃ§a GPLv3 â€” sem planos pagos, sem anÃºncios e sem funcionalidades bloqueadas.")
+                    text: qsTr("Construído sobre os projetos open-source Moonlight e Sunshine sob licença GPLv3 — sem planos pagos, sem anúncios e sem funcionalidades bloqueadas.")
                     color: luarTheme.fgMuted
                     font.pixelSize: 12
                 }

@@ -104,7 +104,7 @@ Flickable {
             id: basicSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Basic Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Basic Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -874,7 +874,7 @@ Flickable {
             id: audioSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Audio Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Audio Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -967,7 +967,7 @@ Flickable {
             id: hostSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Host Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Host Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -1007,7 +1007,7 @@ Flickable {
             id: uiSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("UI Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("UI Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -1316,7 +1316,7 @@ Flickable {
             id: inputSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Input Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Input Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -1468,7 +1468,7 @@ Flickable {
             id: gamepadSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Gamepad Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Gamepad Settings") + "</font>"
             font.pointSize: 12
 
             Column {
@@ -1543,7 +1543,7 @@ Flickable {
             id: advancedSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#35D6E8\">" + qsTr("Advanced Settings") + "</font>"
+            title: "<font color=\"" + luarTheme.accent + "\">" + qsTr("Advanced Settings") + "</font>"
             font.pointSize: 12
 
             Column {
