@@ -39,7 +39,8 @@ O **Sunshine** corre como **processo/serviço sidecar gerido** em segundo plano,
   - ✅ **2.3 (entregue):** **Pareamento 1-Clique estilo Parsec** (`luar://pair?...` com servidor temporário de uso único em `47995`, pop-up global **Aceitar Ligação / Recusar**, sem digitar PIN), **credenciais seguras locais** (cifradas com **Windows DPAPI**; apenas em RAM noutras plataformas), **branding Luar Play Desktop** e **atualizações automáticas corrigidas** (filtrando tags `android-*`, suporte a sufixo `-ultimate.N`/`-luar.N` e diálogo de atualização visível).
   - Pendente: fluxo guiado de ligação rápida ao **Luar Play** no Android (QR code/convite `luar://pair`).
 - **Fase 3 — Cliente Web (Browser sem instalação):**
-  - Serviço sidecar `webrtc-bridge` (Rust ou Go) ligando o stream/input do Host a WebRTC + DataChannels para o cliente web em TypeScript.
+  - ✅ **3.1 (entregue):** MVP da UI Web em `web/` (TypeScript puro + Vite, zero frameworks pesados, mesmos **14 tokens** e **4 temas** do Desktop, parser `luar://pair`, indicador **Stream Fit**, Gamepad API ao vivo e cliente `LuarWebRtcClient` pronto para sinalização WebSocket).
+  - Pendente: serviço sidecar `webrtc-bridge` (Rust ou Go) no Host ligando vídeo/áudio/input a WebRTC + DataChannels.
 
 ## 5. Principais Riscos Técnicos e Mitigações
 

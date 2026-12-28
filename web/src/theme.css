@@ -1,0 +1,78 @@
+/* ============================================================================
+ * Luar Play — Unified 14-Token Design System
+ * Shared identically across Desktop (Qt/QML), Android, and Web.
+ * Inspired by vodka-continued's semantic token architecture (GPLv3).
+ * ============================================================================ */
+
+:root,
+:root[data-theme="luar"] {
+  color-scheme: dark;
+  --bg: #0b1118;
+  --bg-elevated: #0d1721;
+  --surface: #12202e;
+  --surface-hover: #173746;
+  --border: #1c3443;
+  --border-strong: #315365;
+  --fg: #eaf2f8;
+  --fg-muted: #9fb2c2;
+  --fg-subtle: #71899a;
+  --accent: #35d6e8;
+  --accent-fg: #08141b;
+  --ok: #27c58b;
+  --warn: #f5a623;
+  --danger: #ff6b7d;
+}
+
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg: #0c0c0c;
+  --bg-elevated: #121212;
+  --surface: #1a1a1a;
+  --surface-hover: #242424;
+  --border: #2b2b2b;
+  --border-strong: #454545;
+  --fg: #eaf2f8;
+  --fg-muted: #9fb2c2;
+  --fg-subtle: #71899a;
+  --accent: #e6edf3;
+  --accent-fg: #0c0c0c;
+  --ok: #27c58b;
+  --warn: #f5a623;
+  --danger: #ff6b7d;
+}
+
+:root[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #1b0d2a;
+  --bg-elevated: #241236;
+  --surface: #311847;
+  --surface-hover: #3f205a;
+  --border: #4e2a6e;
+  --border-strong: #7e4aa6;
+  --fg: #fff4e8;
+  --fg-muted: #d6b6dd;
+  --fg-subtle: #a686ba;
+  --accent: #ffb64d;
+  --accent-fg: #1b0d2a;
+  --ok: #6ee7b0;
+  --warn: #ffdf7a;
+  --danger: #ff6b7d;
+}
+
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f2f5f8;
+  --bg-elevated: #ffffff;
+  --surface: #e6ecf2;
+  --surface-hover: #d9e2ec;
+  --border: #c7d2de;
+  --border-strong: #9fb0c2;
+  --fg: #13202b;
+  --fg-muted: #4a5d6e;
+  --fg-subtle: #6e8294;
+  --accent: #0086a8;
+  --accent-fg: #ffffff;
+  --ok: #0e8a5f;
+  --warn: #b86e00;
+  --danger: #c6384b;
+}
