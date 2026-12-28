@@ -31,6 +31,7 @@ import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.LuarInviteHelper;
 import com.limelight.utils.LuarInviteParser;
+import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
@@ -214,6 +215,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Lift the bottom nav above the system navigation bar (edge-to-edge).
         applyBottomNavInsets();
+        applyActiveTheme();
 
         // Moonlight Ultimate bottom navigation: Games opens the app list of
         // the first online paired PC (the mockup's games section); Settings
@@ -402,6 +404,9 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         initializeViews();
 
         extractInviteFromIntent(getIntent());
+        if (pendingInviteUri == null) {
+            LuarTheme.showWhatsNewDialog(this, BuildConfig.VERSION_NAME, false);
+        }
         UltimateUpdateHelper.checkForUpdatesOnStartup(this);
     }
 
@@ -744,10 +749,28 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void applyActiveTheme() {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        LuarTheme.applyWindowChrome(this, p);
+        View scroll = findViewById(R.id.ultimateHomeScroll);
+        if (scroll != null) {
+            scroll.setBackgroundColor(p.bg);
+        }
+        View bottomNav = findViewById(R.id.ultimateBottomNav);
+        if (bottomNav != null) {
+            bottomNav.setBackgroundColor(p.bgElevated);
+        }
+        View inviteBtn = findViewById(R.id.ultimateJoinInviteButton);
+        if (inviteBtn instanceof TextView) {
+            ((TextView) inviteBtn).setTextColor(p.accent);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
 
+        applyActiveTheme();
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
         UltimateUpdateHelper.resumePendingInstallIfAllowed(this);

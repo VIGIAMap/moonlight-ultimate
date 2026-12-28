@@ -441,4 +441,17 @@ Internet available: %2$s
     <string name="ultimate_invite_expired">Invite expired or invalid. Generate a new invite on the Host PC.</string>
     <string name="ultimate_invite_send_failed">Could not deliver pairing request to the Host PC.</string>
     <string name="ultimate_invite_success">Paired successfully!</string>
+    <string name="ultimate_theme_title">Appearance &amp; theme</string>
+    <string name="ultimate_theme_luar">Luar Cyan</string>
+    <string name="ultimate_theme_obsidian">Obsidian</string>
+    <string name="ultimate_theme_ember">Ember</string>
+    <string name="ultimate_theme_paper">Paper (Light)</string>
+    <string name="ultimate_whats_new_pref_title">What\'s new</string>
+    <string name="ultimate_whats_new_pref_summary">View highlights of this release.</string>
+    <string name="ultimate_whats_new_title">What\'s new in Luar Play %1$s</string>
+    <string name="ultimate_whats_new_body">• Unified 14-token Design System with 4 themes (Luar Cyan, Obsidian, Ember, Paper).\n• 1-click Parsec-style invite pairing (luar://pair links, no manual PIN).\n• Safe 1-click diagnostics copy (no passwords or tokens).\n• In-app GitHub APK updater with SHA-256 verification.</string>
+    <string name="ultimate_whats_new_ok">Got it</string>
+    <string name="ultimate_diagnostics_pref_title">Copy diagnostics</string>
+    <string name="ultimate_diagnostics_pref_summary">Copy device, Android, network, and theme details (no secrets).</string>
+    <string name="ultimate_diagnostics_copied">Diagnostics copied to clipboard.</string>
 </resources>

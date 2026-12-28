@@ -25,6 +25,7 @@ import android.widget.TextView;
 
 import com.limelight.computers.ComputerDatabaseManager;
 import com.limelight.nvstream.http.ComputerDetails;
+import com.limelight.utils.LuarTheme;
 import com.limelight.utils.UiHelper;
 
 import java.net.InetSocketAddress;
@@ -49,13 +50,16 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         super.onCreate(savedInstanceState);
         setTitle(R.string.ultimate_tools_title);
 
+        LuarTheme.Palette palette = LuarTheme.current(this);
+        LuarTheme.applyWindowChrome(this, palette);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(getResources().getColor(R.color.ultimate_background));
+        root.setBackgroundColor(palette.bg);
 
         LinearLayout headerWrapper = new LinearLayout(this);
         headerWrapper.setOrientation(LinearLayout.VERTICAL);
-        headerWrapper.setBackgroundColor(getResources().getColor(R.color.ultimate_surface));
+        headerWrapper.setBackgroundColor(palette.bgElevated);
         UiHelper.applyStatusBarPadding(headerWrapper);
 
         LinearLayout headerRow = new LinearLayout(this);
@@ -65,7 +69,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
 
         ImageButton backButton = new ImageButton(this);
         backButton.setImageResource(android.R.drawable.ic_menu_revert);
-        backButton.setColorFilter(getResources().getColor(R.color.ultimate_accent));
+        backButton.setColorFilter(palette.accent);
         backButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         backButton.setContentDescription(getString(R.string.ultimate_nav_home));
         backButton.setOnClickListener(new View.OnClickListener() {
@@ -75,7 +79,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
 
         TextView headerTitle = new TextView(this);
         headerTitle.setText(R.string.ultimate_tools_title);
-        headerTitle.setTextColor(android.graphics.Color.WHITE);
+        headerTitle.setTextColor(palette.fg);
         headerTitle.setTextSize(16);
         headerTitle.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -84,7 +88,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
 
         headerWrapper.addView(headerRow, new LinearLayout.LayoutParams(-1, dp(56)));
         View divider = new View(this);
-        divider.setBackgroundColor(0xFF1C3443);
+        divider.setBackgroundColor(palette.border);
         headerWrapper.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
         root.addView(headerWrapper, new LinearLayout.LayoutParams(-1, -2));
 
@@ -142,6 +146,13 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
                 } else {
                     inputResult.setText(R.string.ultimate_controller_vibration_none);
                 }
+            }
+        });
+        addHeading(getString(R.string.ultimate_diagnostics_pref_title));
+        addBody(getString(R.string.ultimate_diagnostics_pref_summary));
+        addAction(getString(R.string.ultimate_diagnostics_pref_title), new Runnable() {
+            @Override public void run() {
+                LuarTheme.copyDiagnostics(UltimateToolsActivity.this, BuildConfig.VERSION_NAME);
             }
         });
         refreshControllers();
@@ -368,7 +379,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
     private TextView addHeading(String text) {
         TextView view = new TextView(this);
         view.setText(text);
-        view.setTextColor(getResources().getColor(R.color.ultimate_accent));
+        view.setTextColor(LuarTheme.current(this).accent);
         view.setTextSize(19);
         view.setTypeface(null, android.graphics.Typeface.BOLD);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -382,7 +393,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(15);
-        view.setTextColor(getResources().getColor(R.color.ultimate_muted));
+        view.setTextColor(LuarTheme.current(this).fgMuted);
         view.setPadding(0, dp(6), 0, dp(8));
         content.addView(view, new LinearLayout.LayoutParams(-1, -2));
         return view;
@@ -391,7 +402,7 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
     private void addAction(String text, final Runnable action) {
         TextView button = new TextView(this);
         button.setText(text);
-        button.setTextColor(getResources().getColor(R.color.ultimate_accent));
+        button.setTextColor(LuarTheme.current(this).accent);
         button.setTextSize(16);
         button.setFocusable(true);
         button.setClickable(true);

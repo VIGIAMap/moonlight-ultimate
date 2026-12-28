@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.18'
+        default: 'android-12.2-ultimate.19'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -186,6 +186,14 @@ jobs:
               Home (portrait & landscape), clipboard auto-fill dialog, direct
               `luar://pair` deep-link handler in `PcView`, and auto-detection
               when pasting an invite link inside **Add Computer Manually**.
+          New in ultimate.19:
+            - Unified 14-token Design System (`LuarTheme`, `LuarThemeTest`):
+              4 selectable themes (**Luar Cyan**, **Obsidian**, **Ember**,
+              **Paper**) in *Settings → About*, synced with **Luar Play Desktop**
+              and **Web**.
+            - What's New dialog (`ultimate_whats_new`, shown once per version)
+              and safe 1-click diagnostics copy (`ultimate_copy_diagnostics`,
+              also in Connection & Controller Tools).
 
           ### Install (sideload)
 
@@ -213,7 +221,7 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.18)"
+          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.19)"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; updating asset and notes."
             gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"

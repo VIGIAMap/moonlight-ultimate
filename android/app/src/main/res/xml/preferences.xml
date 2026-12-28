@@ -298,9 +298,21 @@
     <PreferenceCategory android:title="@string/category_about_settings"
         android:key="category_about_settings">
         <Preference
+            android:key="ultimate_theme_picker"
+            android:title="@string/ultimate_theme_title"
+            android:summary="@string/ultimate_theme_luar" />
+        <Preference
             android:key="ultimate_check_updates"
             android:title="@string/ultimate_check_updates_title"
             android:summary="@string/ultimate_check_updates_summary" />
+        <Preference
+            android:key="ultimate_whats_new"
+            android:title="@string/ultimate_whats_new_pref_title"
+            android:summary="@string/ultimate_whats_new_pref_summary" />
+        <Preference
+            android:key="ultimate_copy_diagnostics"
+            android:title="@string/ultimate_diagnostics_pref_title"
+            android:summary="@string/ultimate_diagnostics_pref_summary" />
         <Preference
             android:key="ultimate_open_help"
             android:title="@string/title_setup_guide"
