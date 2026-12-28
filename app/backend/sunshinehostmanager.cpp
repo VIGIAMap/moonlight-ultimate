@@ -7,18 +7,30 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
 #include <QNetworkAddressEntry>
 #include <QNetworkInterface>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantMap>
+
+#ifndef QT_NO_SSL
+#include <QSslError>
+#endif
 
 namespace {
 constexpr quint16 kSunshineHttpPort = 47989;
 constexpr quint16 kSunshineWebUiPort = 47990;
 constexpr int kProbeTimeoutMs = 800;
+constexpr int kApiTimeoutMs = 5000;
 constexpr int kActionRefreshDelayMs = 1500;
 constexpr quint32 kTailscaleNetMask = 0xFFC00000U;
 constexpr quint32 kTailscaleNetBase = 0x64400000U; // 100.64.0.0/10
@@ -26,6 +38,7 @@ constexpr quint32 kTailscaleNetBase = 0x64400000U; // 100.64.0.0/10
 
 SunshineHostManager::SunshineHostManager(QObject* parent)
     : QObject(parent)
+    , m_nam(new QNetworkAccessManager(this))
     , m_statusText(tr("A verificar estado do Host…"))
 {
 }
@@ -236,6 +249,211 @@ void SunshineHostManager::setBusy(bool busy)
         m_busy = busy;
         emit busyChanged();
     }
+}
+
+void SunshineHostManager::setPinFeedback(const QString& text)
+{
+    if (m_pinFeedback != text) {
+        m_pinFeedback = text;
+        emit pinFeedbackChanged();
+    }
+}
+
+void SunshineHostManager::setPinBusy(bool busy)
+{
+    if (m_pinBusy != busy) {
+        m_pinBusy = busy;
+        emit pinBusyChanged();
+    }
+}
+
+void SunshineHostManager::setAppsFeedback(const QString& text)
+{
+    if (m_appsFeedback != text) {
+        m_appsFeedback = text;
+        emit appsFeedbackChanged();
+    }
+}
+
+void SunshineHostManager::setAppsBusy(bool busy)
+{
+    if (m_appsBusy != busy) {
+        m_appsBusy = busy;
+        emit appsBusyChanged();
+    }
+}
+
+QNetworkRequest SunshineHostManager::createLocalApiRequest(const QString& path,
+                                                           const QString& username,
+                                                           const QString& password) const
+{
+    QUrl url(QStringLiteral("https://127.0.0.1:47990") + path);
+    QNetworkRequest request(url);
+    const QByteArray auth = (username + QLatin1Char(':') + password).toUtf8().toBase64();
+    request.setRawHeader("Authorization", QByteArrayLiteral("Basic ") + auth);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    request.setRawHeader("Accept", "application/json");
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    request.setTransferTimeout(kApiTimeoutMs);
+#endif
+    return request;
+}
+
+void SunshineHostManager::attachLocalSelfSignedSslHandler(QNetworkReply* reply)
+{
+#ifndef QT_NO_SSL
+    connect(reply, &QNetworkReply::sslErrors, this, [reply](const QList<QSslError>&) {
+        // Sunshine serves a self-signed TLS certificate on loopback only.
+        // Never bypass TLS verification for non-loopback hosts.
+        if (reply->url().host() == QLatin1String("127.0.0.1")) {
+            reply->ignoreSslErrors();
+        }
+    });
+#else
+    Q_UNUSED(reply);
+#endif
+}
+
+void SunshineHostManager::submitPin(const QString& pin, const QString& deviceName,
+                                    const QString& username, const QString& password)
+{
+    if (m_pinBusy) {
+        return;
+    }
+
+    const QString trimmedPin = pin.trimmed();
+    if (trimmedPin.length() != 4) {
+        setPinFeedback(tr("Introduza um PIN válido de 4 dígitos."));
+        return;
+    }
+    for (int i = 0; i < trimmedPin.length(); ++i) {
+        if (!trimmedPin.at(i).isDigit()) {
+            setPinFeedback(tr("O PIN deve conter apenas dígitos (0–9)."));
+            return;
+        }
+    }
+
+    if (username.trimmed().isEmpty() || password.isEmpty()) {
+        setPinFeedback(tr("Preencha o utilizador e a palavra-passe do Sunshine."));
+        return;
+    }
+
+    const QString effectiveName = deviceName.trimmed().isEmpty()
+                                  ? QStringLiteral("Luar Play")
+                                  : deviceName.trimmed();
+
+    QJsonObject payload;
+    payload.insert(QStringLiteral("pin"), trimmedPin);
+    payload.insert(QStringLiteral("name"), effectiveName);
+    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+
+    setPinBusy(true);
+    setPinFeedback(tr("A enviar PIN para o Sunshine local…"));
+
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/pin"),
+                                                    username.trimmed(), password);
+    QNetworkReply* reply = m_nam->post(request, body);
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = reply->readAll();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+        setPinBusy(false);
+
+        if (httpStatus == 401 || httpStatus == 403) {
+            setPinFeedback(tr("Credenciais do Sunshine inválidas (HTTP %1).").arg(httpStatus));
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            setPinFeedback(tr("Falha ao contactar a API local do Sunshine (porta 47990)."));
+            return;
+        }
+
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (doc.isObject()) {
+            const QJsonObject obj = doc.object();
+            if (obj.contains(QStringLiteral("status")) && !obj.value(QStringLiteral("status")).toBool()) {
+                setPinFeedback(tr("O Sunshine recusou o PIN. Verifique o código e tente novamente."));
+                return;
+            }
+        }
+        setPinFeedback(tr("PIN aceite! Dispositivo pareado com sucesso."));
+    });
+}
+
+void SunshineHostManager::fetchSunshineApps(const QString& username, const QString& password)
+{
+    if (m_appsBusy) {
+        return;
+    }
+    if (username.trimmed().isEmpty() || password.isEmpty()) {
+        setAppsFeedback(tr("Preencha o utilizador e a palavra-passe do Sunshine."));
+        return;
+    }
+
+    setAppsBusy(true);
+    setAppsFeedback(tr("A carregar aplicações do Sunshine…"));
+
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps"),
+                                                    username.trimmed(), password);
+    QNetworkReply* reply = m_nam->get(request);
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = reply->readAll();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+        setAppsBusy(false);
+
+        if (httpStatus == 401 || httpStatus == 403) {
+            setAppsFeedback(tr("Credenciais do Sunshine inválidas (HTTP %1).").arg(httpStatus));
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            setAppsFeedback(tr("Não foi possível ler as apps do Sunshine (porta 47990)."));
+            return;
+        }
+
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (!doc.isObject()) {
+            setAppsFeedback(tr("Resposta inesperada da API do Sunshine."));
+            return;
+        }
+
+        const QJsonArray arr = doc.object().value(QStringLiteral("apps")).toArray();
+        QVariantList parsed;
+        parsed.reserve(arr.size());
+        for (const QJsonValue& val : arr) {
+            if (!val.isObject()) {
+                continue;
+            }
+            const QJsonObject appObj = val.toObject();
+            const QString name = appObj.value(QStringLiteral("name")).toString();
+            QString cmd = appObj.value(QStringLiteral("cmd")).toString();
+            if (cmd.isEmpty()) {
+                const QJsonArray detached = appObj.value(QStringLiteral("detached")).toArray();
+                QStringList parts;
+                for (const QJsonValue& d : detached) {
+                    const QString s = d.toString();
+                    if (!s.isEmpty()) {
+                        parts.append(s);
+                    }
+                }
+                cmd = parts.join(QLatin1String(" · "));
+            }
+            QVariantMap entry;
+            entry.insert(QStringLiteral("name"), name);
+            entry.insert(QStringLiteral("cmd"), cmd);
+            parsed.append(entry);
+        }
+
+        m_hostApps = parsed;
+        emit hostAppsChanged();
+        setAppsFeedback(tr("%1 aplicação(ões) partilhada(s) no Host.").arg(parsed.size()));
+    });
 }
 
 void SunshineHostManager::startHost()
