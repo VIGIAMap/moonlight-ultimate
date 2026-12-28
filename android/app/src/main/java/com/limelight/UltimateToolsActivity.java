@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.hardware.input.InputManager;
 import android.view.Gravity;
@@ -141,7 +142,11 @@ public class UltimateToolsActivity extends Activity implements InputManager.Inpu
             @Override public void run() {
                 Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (vibrator != null && vibrator.hasVibrator()) {
-                    vibrator.vibrate(180);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        vibrator.vibrate(180);
+                    }
                     inputResult.setText(R.string.ultimate_controller_vibration_ok);
                 } else {
                     inputResult.setText(R.string.ultimate_controller_vibration_none);

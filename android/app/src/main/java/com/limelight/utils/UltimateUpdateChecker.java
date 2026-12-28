@@ -1,6 +1,7 @@
 package com.limelight.utils;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.SystemClock;
 
 import com.limelight.UpdateApkProvider;
@@ -210,9 +211,12 @@ public class UltimateUpdateChecker {
                             continue;
                         }
                         String tag = rel.optString("tag_name", "");
+                        if (rel.optBoolean("draft", false)) {
+                            continue;
+                        }
                         if (tag.toLowerCase(Locale.ROOT).startsWith(ANDROID_TAG_PREFIX)) {
                             String htmlUrl = rel.optString("html_url", RELEASES_WEB_URL);
-                            if (htmlUrl == null || htmlUrl.trim().isEmpty()) {
+                            if (htmlUrl == null || htmlUrl.trim().isEmpty() || !isAllowedDownloadUrl(htmlUrl)) {
                                 htmlUrl = RELEASES_WEB_URL;
                             }
                             String name = rel.optString("name", tag);
@@ -302,7 +306,9 @@ public class UltimateUpdateChecker {
                         return;
                     }
 
-                    long contentLength = conn.getContentLengthLong();
+                    long contentLength = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                            ? conn.getContentLengthLong()
+                            : conn.getContentLength();
                     long totalBytes = contentLength > 0 ? contentLength : info.apkSizeBytes;
                     if (totalBytes > MAX_APK_BYTES) {
                         callback.onError("APK exceeds maximum allowed size");

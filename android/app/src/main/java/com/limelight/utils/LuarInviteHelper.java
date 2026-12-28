@@ -123,6 +123,19 @@ public final class LuarInviteHelper {
                                   final ComputerManagerService.ComputerManagerBinder managerBinder,
                                   final String rawInvite,
                                   final Listener listener) {
+        if (activity == null || activity.isFinishing()) {
+            if (listener != null) {
+                listener.onFinishedOrFailed();
+            }
+            return;
+        }
+        if (managerBinder == null) {
+            Toast.makeText(activity, R.string.error_manager_not_running, Toast.LENGTH_LONG).show();
+            if (listener != null) {
+                listener.onFinishedOrFailed();
+            }
+            return;
+        }
         final LuarInviteParser.Invite invite = LuarInviteParser.parse(rawInvite);
         if (!invite.valid) {
             Toast.makeText(activity, R.string.ultimate_invite_invalid, Toast.LENGTH_LONG).show();
