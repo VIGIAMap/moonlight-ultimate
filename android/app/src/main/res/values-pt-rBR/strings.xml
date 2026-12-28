@@ -382,7 +382,7 @@ Internet disponível: %2$s
     <string name="ultimate_whats_new_pref_title">Ver novidades</string>
     <string name="ultimate_whats_new_pref_summary">Ver o que mudou nesta versão.</string>
     <string name="ultimate_whats_new_title">Novidades do Luar Play %1$s</string>
-    <string name="ultimate_whats_new_body">• Design System de 14 tokens com 4 temas (Luar Cyan, Obsidian, Ember, Paper).\n• Pareamento 1-clique estilo Parsec (links luar://pair, sem digitar PIN).\n• Diagnóstico rápido em 1 clique (sem senhas ou tokens).\n• Atualizador in-app via GitHub com verificação SHA-256.</string>
+    <string name="ultimate_whats_new_body">• Compatibilidade total com o Luar Play Desktop v6.2.0-ultimate.6/.7 (QR Code luar://pair + capas PNG dos jogos e lojas sincronizadas via Sunshine).\n• Atualizador GitHub reforçado (per_page=50) para que releases Desktop nunca escondam atualizações Android.\n• Design System de 14 tokens com 4 temas (Luar Cyan, Obsidian, Ember, Paper).\n• Diagnóstico rápido em 1 clique (sem senhas ou tokens).</string>
     <string name="ultimate_whats_new_ok">Entendi</string>
     <string name="ultimate_diagnostics_pref_title">Copiar diagnóstico</string>
     <string name="ultimate_diagnostics_pref_summary">Copiar versão, dispositivo, rede e tema (sem segredos).</string>
