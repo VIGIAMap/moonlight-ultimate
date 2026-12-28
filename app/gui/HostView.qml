@@ -270,24 +270,64 @@ Flickable {
                     }
                 }
 
-                TextField {
+                RowLayout {
                     width: parent.width
                     visible: SunshineHostManager.inviteActive
-                    readOnly: true
-                    selectByMouse: true
-                    text: SunshineHostManager.inviteCode
-                    font.pixelSize: 11
-                }
+                    spacing: 16
 
-                Label {
-                    width: parent.width
-                    visible: SunshineHostManager.inviteActive
-                    wrapMode: Text.WordWrap
-                    text: SunshineHostManager.inviteHasTailscale
-                          ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
-                          : qsTr("Alcance incluído: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
-                    color: SunshineHostManager.inviteHasTailscale ? luarTheme.ok : luarTheme.fgMuted
-                    font.pixelSize: 11
+                    // Pure white high-contrast QR code container (works in dark & light themes)
+                    Rectangle {
+                        Layout.preferredWidth: 176
+                        Layout.preferredHeight: 176
+                        Layout.alignment: Qt.AlignTop
+                        radius: 10
+                        color: "#FFFFFF"
+                        border.color: luarTheme.borderStrong
+                        border.width: 1
+
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            fillMode: Image.PreserveAspectFit
+                            smooth: false
+                            cache: false
+                            source: (SunshineHostManager.inviteActive && SunshineHostManager.inviteCode.length > 0)
+                                    ? ("image://qrcode/" + encodeURIComponent(SunshineHostManager.inviteCode))
+                                    : ""
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 8
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("No telemóvel, aponte a câmara para o QR Code para abrir o Luar Play Android em 1 toque (ou cole o link abaixo no botão CONVITE).")
+                            color: luarTheme.fg
+                            font.pixelSize: 12
+                        }
+
+                        TextField {
+                            Layout.fillWidth: true
+                            readOnly: true
+                            selectByMouse: true
+                            text: SunshineHostManager.inviteCode
+                            font.pixelSize: 11
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: SunshineHostManager.inviteHasTailscale
+                                  ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
+                                  : qsTr("Alcance incluído: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
+                            color: SunshineHostManager.inviteHasTailscale ? luarTheme.ok : luarTheme.fgMuted
+                            font.pixelSize: 11
+                        }
+                    }
                 }
 
                 Label {

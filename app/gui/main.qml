@@ -1672,7 +1672,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Otimizador PC & Modo Jogo Seguro: deteção automática do hardware de cada PC da comunidade (GPU, CPU, RAM, bateria, plano de energia, rede e DNS) — 100% seguro e reversível.\n• Biblioteca Local (Steam, Epic & GOG) + sincronização com Sunshine e Overlay Local (Ctrl + Shift + O).\n• Correção do loop de atualizações e versão sempre visível no menu.\n• Pareamento 1-Clique estilo Parsec (luar://pair) com Windows DPAPI.\n• Design System de 14 tokens com 4 temas ao vivo (Luar Cyan, Obsidian, Ember, Paper).")
+                text: qsTr("• QR Code offline para convites luar://pair em Partilhar PC (Host): aponte a câmara do telemóvel para ligar o Luar Play Android em 1 toque.\n• Otimizador PC & Modo Jogo Seguro: deteção automática do hardware de cada PC da comunidade (GPU, CPU, RAM, bateria, plano de energia, rede e DNS) — 100% seguro e reversível.\n• Biblioteca Local (Steam, Epic & GOG) + sincronização com Sunshine e Overlay Local (Ctrl + Shift + O).\n• Correção do loop de atualizações e versão sempre visível no menu.")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
