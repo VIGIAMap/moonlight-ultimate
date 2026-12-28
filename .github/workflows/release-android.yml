@@ -1,20 +1,20 @@
 ---
 name: Release Android APK (Ultimate)
-# Manual workflow: builds the nonRoot debug APK from the vendored
-# android/ tree and attaches it to a GitHub Release (prerelease by
-# default) so it can be downloaded and sideload-installed for testing.
-# Artifact downloads from regular CI runs expire and require sign-in;
-# a Release asset does not.
+# Builds the nonRoot debug APK from the vendored android/ tree and attaches it
+# (alongside SHA256SUMS.txt) to a GitHub Release (prerelease by default) so it
+# can be downloaded and sideload-installed for testing. Triggered only by
+# pushing android-* tags or manual workflow_dispatch (never Desktop v* releases).
 
 on:
-  release:
-    types: [published, prereleased]
+  push:
+    tags:
+      - 'android-*'
   workflow_dispatch:
     inputs:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.19'
+        default: 'android-12.2-ultimate.22'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'
@@ -27,8 +27,6 @@ permissions:
 
 concurrency:
   group: release-android-${{ github.ref }}
-  # A prerelease can fire both published and prereleased; let the
-  # later run supersede the earlier duplicate.
   cancel-in-progress: true
 
 jobs:
@@ -101,14 +99,15 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk \
              dist/Luar-Play.apk
+          (cd dist && sha256sum Luar-Play.apk > SHA256SUMS.txt)
           ls -lh dist/
+          cat dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release with APK asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
-          ASSET: dist/Luar-Play.apk
         run: |
           cat > release-notes.md <<'EOF'
           ## Luar Play (Moonlight Ultimate — Android test release)
@@ -194,6 +193,26 @@ jobs:
             - What's New dialog (`ultimate_whats_new`, shown once per version)
               and safe 1-click diagnostics copy (`ultimate_copy_diagnostics`,
               also in Connection & Controller Tools).
+          New in ultimate.20:
+            - Compatibility update: expanded GitHub updater fetch (`per_page=50`)
+              and aligned EN/PT/PT-BR strings with Desktop `.6/.7` (QR code
+              pairing + game cover sync).
+          New in ultimate.21:
+            - Official **Luar Play** adaptive launcher icons, Android TV banner
+              (`320×180`), and updated `android/README.md` (preserving all
+              upstream Moonlight authorship & GPLv3 license notices).
+          New in ultimate.22:
+            - Deep audit fixes:
+              - Fixed API 21–28 startup crash in `PcView` bottom `WindowInsets`
+                handling.
+              - Fixed API 21–23 updater crash (`getContentLengthLong` guarded)
+                and hardened `UltimateUpdateChecker` to skip draft releases and
+                validate `html_url`.
+              - Fixed **Paper (Light)** theme status/navigation bar icons and
+                text contrast (`LuarTheme`, `PcView`).
+              - Added null guards in `LuarInviteHelper.joinInvite()`.
+              - Updated `UltimateToolsActivity` to use `VibrationEffect` on
+                API 26+.
 
           ### Install (sideload)
 
@@ -221,19 +240,19 @@ jobs:
           - Desktop (Windows/macOS/Linux) Ultimate builds are not part of this
             release; they are produced by the regular CI workflow.
           EOF
-          TITLE="Luar Play (Moonlight Ultimate Android 12.2-ultimate.19)"
+          TITLE="Luar Play Android (${RELEASE_TAG})"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; updating asset and notes."
-            gh release upload "$RELEASE_TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+            echo "Release $RELEASE_TAG already exists; updating assets and notes."
+            gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-notes.md
-            if [ "$RELEASE_PRERELEASE" = "true" ]; then
+            if [ "${RELEASE_PRERELEASE:-true}" = "true" ]; then
               gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease
             fi
           else
             ARGS=(--title "$TITLE" --notes-file release-notes.md --target "$GITHUB_SHA")
-            if [ "$RELEASE_PRERELEASE" = "true" ]; then
+            if [ "${RELEASE_PRERELEASE:-true}" = "true" ]; then
               ARGS+=(--prerelease)
             fi
-            gh release create "$RELEASE_TAG" "$ASSET" "${ARGS[@]}" --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" dist/* "${ARGS[@]}" --repo "$GITHUB_REPOSITORY"
           fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,name --jq .
