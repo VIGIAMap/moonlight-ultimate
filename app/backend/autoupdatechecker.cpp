@@ -17,6 +17,14 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
 namespace {
 
 // Normalizes release tags ("v6.2.0", "v6.2.0-ultimate.1", "6.2.0-luar.2+build")
@@ -60,6 +68,68 @@ bool isNewerRelease(const QVersionNumber& currentBase, int currentSuffix,
         return false;
     return currentSuffix < latestSuffix;
 }
+
+#ifdef Q_OS_WIN
+bool isDirectoryWritable(const QString& dirPath)
+{
+    const QString probePath = QDir(dirPath).filePath(
+        QStringLiteral(".luarplay-write-test-%1.tmp").arg(QCoreApplication::applicationPid()));
+    QFile probe(probePath);
+    if (!probe.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return false;
+    }
+    const bool wrote = (probe.write("1", 1) == 1);
+    probe.close();
+    QFile::remove(probePath);
+    return wrote;
+}
+
+QString quoteWindowsArgument(const QString& arg)
+{
+    if (!arg.isEmpty() && !arg.contains(QLatin1Char(' ')) &&
+        !arg.contains(QLatin1Char('\t')) && !arg.contains(QLatin1Char('"'))) {
+        return arg;
+    }
+    QString out;
+    out.reserve(arg.size() + 8);
+    out.append(QLatin1Char('"'));
+    int backslashes = 0;
+    for (int i = 0; i < arg.size(); ++i) {
+        const QChar ch = arg.at(i);
+        if (ch == QLatin1Char('\\')) {
+            ++backslashes;
+        } else if (ch == QLatin1Char('"')) {
+            out.append(QString(backslashes * 2 + 1, QLatin1Char('\\')));
+            out.append(QLatin1Char('"'));
+            backslashes = 0;
+        } else {
+            if (backslashes > 0) {
+                out.append(QString(backslashes, QLatin1Char('\\')));
+                backslashes = 0;
+            }
+            out.append(ch);
+        }
+    }
+    if (backslashes > 0) {
+        out.append(QString(backslashes * 2, QLatin1Char('\\')));
+    }
+    out.append(QLatin1Char('"'));
+    return out;
+}
+
+QString resolvePowerShellPath()
+{
+    const QString systemRoot = qEnvironmentVariable("SystemRoot");
+    if (!systemRoot.isEmpty()) {
+        const QString full = QDir::toNativeSeparators(
+            QDir::cleanPath(systemRoot + QStringLiteral("/System32/WindowsPowerShell/v1.0/powershell.exe")));
+        if (QFileInfo::exists(full)) {
+            return full;
+        }
+    }
+    return QStringLiteral("powershell.exe");
+}
+#endif
 
 } // namespace
 
@@ -331,17 +401,23 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
         return false;
     }
 
-    const QString installDirectory = QCoreApplication::applicationDirPath();
+    const QString installDirectory = QDir::toNativeSeparators(QDir::cleanPath(QCoreApplication::applicationDirPath()));
+    const QString nativePackagePath = QDir::toNativeSeparators(QFileInfo(packagePath).absoluteFilePath());
+    const QString nativeHelperPath = QDir::toNativeSeparators(QFileInfo(helperPath).absoluteFilePath());
+    const QString nativeTempDir = QDir::toNativeSeparators(QDir::cleanPath(QDir::tempPath()));
     const QString processId = QString::number(QCoreApplication::applicationPid());
+    const QString psExe = resolvePowerShellPath();
     const QStringList arguments = {
         QStringLiteral("-NoProfile"),
         QStringLiteral("-NonInteractive"),
+        QStringLiteral("-WindowStyle"),
+        QStringLiteral("Hidden"),
         QStringLiteral("-ExecutionPolicy"),
         QStringLiteral("Bypass"),
         QStringLiteral("-File"),
-        helperPath,
+        nativeHelperPath,
         QStringLiteral("-PackagePath"),
-        QFileInfo(packagePath).absoluteFilePath(),
+        nativePackagePath,
         QStringLiteral("-ExpectedSha256"),
         expectedSha256,
         QStringLiteral("-InstallDirectory"),
@@ -350,13 +426,52 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
         processId
     };
 
-    qint64 helperProcessId = 0;
-    const bool started = QProcess::startDetached(
-        QStringLiteral("powershell.exe"), arguments, QDir::tempPath(), &helperProcessId);
-    if (!started) {
-        QFile::remove(helperPath);
-        emit onUpdateInstallFailed(QStringLiteral("Could not start the Windows update helper."));
-        return false;
+    const bool needsElevation = !isDirectoryWritable(installDirectory);
+    if (!needsElevation) {
+        qint64 helperProcessId = 0;
+        const bool started = QProcess::startDetached(psExe, arguments, nativeTempDir, &helperProcessId);
+        if (!started) {
+            QFile::remove(helperPath);
+            emit onUpdateInstallFailed(tr("Não foi possível iniciar o atualizador do Windows."));
+            return false;
+        }
+    } else {
+        QStringList quotedArgs;
+        quotedArgs.reserve(arguments.size());
+        for (const QString& arg : arguments) {
+            quotedArgs.append(quoteWindowsArgument(arg));
+        }
+        const QString params = quotedArgs.join(QLatin1Char(' '));
+        const std::wstring psExeW = psExe.toStdWString();
+        const std::wstring paramsW = params.toStdWString();
+        const std::wstring tempDirW = nativeTempDir.toStdWString();
+
+        SHELLEXECUTEINFOW sei;
+        ZeroMemory(&sei, sizeof(sei));
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+        sei.hwnd = nullptr;
+        sei.lpVerb = L"runas";
+        sei.lpFile = psExeW.c_str();
+        sei.lpParameters = paramsW.c_str();
+        sei.lpDirectory = tempDirW.c_str();
+        sei.nShow = SW_HIDE;
+
+        if (!ShellExecuteExW(&sei)) {
+            const DWORD err = GetLastError();
+            QFile::remove(helperPath);
+            if (err == ERROR_CANCELLED) {
+                emit onUpdateInstallFailed(
+                    tr("Atualização cancelada: é necessária permissão de Administrador para atualizar em Program Files."));
+            } else {
+                emit onUpdateInstallFailed(
+                    tr("Não foi possível iniciar o atualizador com privilégios de Administrador (erro %1).").arg(err));
+            }
+            return false;
+        }
+        if (sei.hProcess) {
+            CloseHandle(sei.hProcess);
+        }
     }
 
     emit onUpdateInstallStarted();
