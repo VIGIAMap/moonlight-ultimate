@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.text.InputType;
 import android.widget.EditText;
@@ -60,6 +61,12 @@ public final class LuarInviteHelper {
 
     public static void showJoinInviteDialog(final Activity activity, String prefill,
                                             final InviteSubmitCallback onSubmit) {
+        showJoinInviteDialog(activity, prefill, onSubmit, null);
+    }
+
+    public static void showJoinInviteDialog(final Activity activity, String prefill,
+                                            final InviteSubmitCallback onSubmit,
+                                            final Runnable onScanQr) {
         if (activity == null || activity.isFinishing()) {
             return;
         }
@@ -99,7 +106,7 @@ public final class LuarInviteHelper {
         }
         container.addView(input);
 
-        new AlertDialog.Builder(activity)
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(R.string.ultimate_invite_title)
                 .setView(container)
                 .setPositiveButton(R.string.ultimate_invite_connect_button, new DialogInterface.OnClickListener() {
@@ -115,8 +122,19 @@ public final class LuarInviteHelper {
                         }
                     }
                 })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .setNegativeButton(android.R.string.cancel, null);
+
+        boolean hasCamera = activity.getPackageManager() != null
+                && activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+        if (onScanQr != null && hasCamera) {
+            builder.setNeutralButton(R.string.ultimate_invite_scan_qr, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    onScanQr.run();
+                }
+            });
+        }
+        builder.show();
     }
 
     public static void joinInvite(final Activity activity,
@@ -313,13 +331,7 @@ public final class LuarInviteHelper {
     }
 
     private static String probeBestTarget(final LuarInviteParser.Invite invite) {
-        List<String> candidates = new ArrayList<>(2);
-        if (!invite.lanIp.isEmpty()) {
-            candidates.add(invite.lanIp);
-        }
-        if (!invite.tailscaleIp.isEmpty() && !candidates.contains(invite.tailscaleIp)) {
-            candidates.add(invite.tailscaleIp);
-        }
+        List<String> candidates = invite.getCandidateHosts();
         if (candidates.isEmpty()) {
             return null;
         }
@@ -327,14 +339,15 @@ public final class LuarInviteHelper {
         final AtomicReference<String> winner = new AtomicReference<>(null);
         final CountDownLatch latch = new CountDownLatch(candidates.size());
 
-        for (final String ip : candidates) {
+        for (final String candidate : candidates) {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     Socket socket = new Socket();
                     try {
-                        socket.connect(new InetSocketAddress(ip, invite.port), PROBE_TIMEOUT_MS);
-                        winner.compareAndSet(null, ip);
+                        socket.connect(new InetSocketAddress(LuarInviteParser.stripBrackets(candidate), invite.port),
+                                PROBE_TIMEOUT_MS);
+                        winner.compareAndSet(null, LuarInviteParser.stripBrackets(candidate));
                     } catch (IOException ignored) {
                     } finally {
                         try {
@@ -363,7 +376,7 @@ public final class LuarInviteHelper {
                                           String token, String pin, String clientName) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL("http", host, port, "/pair-request");
+            URL url = new URL("http", LuarInviteParser.formatHostForUrl(host), port, "/pair-request");
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(PAIR_REQUEST_CONNECT_TIMEOUT_MS);
