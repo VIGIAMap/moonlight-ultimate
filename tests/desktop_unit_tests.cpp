@@ -115,7 +115,7 @@ static void testVersionUtils()
 {
     CHECK(LuarVersionUtils::parseVersionNumber(QStringLiteral("v6.2.0-ultimate.18")) == QVersionNumber(6, 2, 0));
     CHECK(LuarVersionUtils::parseVersionNumber(QStringLiteral("6.2.0")) == QVersionNumber(6, 2, 0));
-    CHECK(LuarVersionUtils::parseVersionNumber(QStringLiteral("6.2.18.0")) == QVersionNumber(6, 2, 18, 0));
+    CHECK(LuarVersionUtils::parseVersionNumber(QStringLiteral("6.2.18.0")) == QVersionNumber({6, 2, 18, 0}));
 
     CHECK(LuarVersionUtils::extractBuildSuffix(QStringLiteral("v6.2.0-ultimate.18")) == 18);
     CHECK(LuarVersionUtils::extractBuildSuffix(QStringLiteral("v6.2.0-luar.3")) == 3);
