@@ -1668,7 +1668,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Sincronização automática de capas no Sunshine: jogos já existentes (incluindo entradas manuais) agora recebem capas PNG 600×900 reais ao sincronizar.\n• Atualização inteligente de capas: placeholders antigos (130×180) em cache são detetados e atualizados automaticamente em segundo plano.\n• Compatível com o Luar Play Android 12.2-ultimate.23 (sincronização ao vivo de jogos e capas do Host).\n• Inclui todas as correções da auditoria v6.2.0-ultimate.9 (zero avisos QML, ícone oficial e auto-atualizador reforçado).")
+                text: qsTr("• Auto-atualizador Windows corrigido: «Instalar e Reiniciar» agora pede permissão de Administrador (UAC) em Program Files, grava log de diagnóstico (%TEMP%\\LuarPlay-update-last.log) e reinicia a aplicação automaticamente.\n• Sincronização automática de capas no Sunshine: jogos já existentes recebem capas PNG 600×900 reais.\n• Atualização inteligente de capas: placeholders antigos (130×180) em cache são atualizados automaticamente.\n• Compatível com o Luar Play Android 12.2-ultimate.23.")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
