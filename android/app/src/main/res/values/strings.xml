@@ -457,7 +457,10 @@ Internet available: %2$s
     <string name="ultimate_whats_new_pref_title">What\'s new</string>
     <string name="ultimate_whats_new_pref_summary">View highlights of this release.</string>
     <string name="ultimate_whats_new_title">What\'s new in Luar Play %1$s</string>
-    <string name="ultimate_whats_new_body">• Built-in offline QR Code scanner inside the Invite dialog (with torch support, camera permission on demand, and Android TV compatibility).\n• Multi-address invites aligned with Desktop v6.2.0-ultimate.15: LAN, Tailscale, ZeroTier/VPN, and optional ISP public IP / DDNS probed in parallel.\n• 4 Quick 1-tap streaming presets on Home and dynamic controller prompts (Xbox / PlayStation / Switch / Touch).</string>
+    <string name="ultimate_hero_title">READY TO PLAY</string>
+    <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
+    <string name="ultimate_section_presets">QUICK PRESETS</string>
+    <string name="ultimate_whats_new_body">• New Launcher visual refresh: \"READY TO PLAY\" Hero Card with live streaming specs, 1-tap Scan QR &amp; Invite buttons, and accent section ticks.\n• Theme-synced Settings header &amp; pill tabs across all 4 themes (Luar Cyan, Obsidian, Ember, Paper).\n• Includes offline QR Code scanner and multi-address invites (LAN / Tailscale / VPN / WAN &amp; DDNS).</string>
     <string name="ultimate_preset_mobile_chip">Mobile 4G · 720p</string>
     <string name="ultimate_preset_portable_chip">Wi-Fi · 1080p60</string>
     <string name="ultimate_preset_tv4k_chip">TV 4K HDR</string>

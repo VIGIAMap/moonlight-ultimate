@@ -47,6 +47,7 @@ import android.content.DialogInterface;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -231,23 +232,38 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             joinInviteButton.setOnClickListener(new OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    LuarInviteHelper.showJoinInviteDialog(PcView.this, "",
-                            new LuarInviteHelper.InviteSubmitCallback() {
-                                @Override
-                                public void onSubmit(String inviteCode) {
-                                    startInviteJoin(inviteCode);
-                                }
-                            },
-                            new Runnable() {
-                                @Override
-                                public void run() {
-                                    startActivityForResult(
-                                            new Intent(PcView.this, QrScannerActivity.class),
-                                            REQUEST_SCAN_QR);
-                                }
-                            });
+                    openJoinInviteDialogWithQr();
                 }
             });
+        }
+
+        View heroInviteButton = findViewById(R.id.ultimateHeroInviteButton);
+        if (heroInviteButton != null) {
+            heroInviteButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openJoinInviteDialogWithQr();
+                }
+            });
+        }
+
+        View heroScanQrButton = findViewById(R.id.ultimateHeroScanQrButton);
+        if (heroScanQrButton != null) {
+            boolean hasCamera = getPackageManager() != null
+                    && getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+            if (hasCamera) {
+                heroScanQrButton.setVisibility(View.VISIBLE);
+                heroScanQrButton.setOnClickListener(new OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivityForResult(
+                                new Intent(PcView.this, QrScannerActivity.class),
+                                REQUEST_SCAN_QR);
+                    }
+                });
+            } else {
+                heroScanQrButton.setVisibility(View.GONE);
+            }
         }
 
         View promptPill = findViewById(R.id.ultimatePromptPill);
@@ -889,12 +905,86 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void openJoinInviteDialogWithQr() {
+        LuarInviteHelper.showJoinInviteDialog(PcView.this, "",
+                new LuarInviteHelper.InviteSubmitCallback() {
+                    @Override
+                    public void onSubmit(String inviteCode) {
+                        startInviteJoin(inviteCode);
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        startActivityForResult(
+                                new Intent(PcView.this, QrScannerActivity.class),
+                                REQUEST_SCAN_QR);
+                    }
+                });
+    }
+
+    private void updateHeroCard() {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        View card = findViewById(R.id.ultimateHeroCard);
+        if (card != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.RECTANGLE);
+            bg.setCornerRadius(dpToPx(12));
+            bg.setColor(p.surface);
+            bg.setStroke(Math.max(1, dpToPx(1)), p.borderStrong);
+            card.setBackground(bg);
+        }
+        View accentBar = findViewById(R.id.ultimateHeroAccentBar);
+        if (accentBar != null) {
+            accentBar.setBackgroundColor(p.accent);
+        }
+        int[] tickIds = new int[] {
+                R.id.ultimateComputersTick,
+                R.id.ultimatePresetsTick,
+                R.id.ultimateGamesTick
+        };
+        for (int tickId : tickIds) {
+            View tick = findViewById(tickId);
+            if (tick != null) {
+                tick.setBackgroundColor(p.accent);
+            }
+        }
+        TextView heroTitle = findViewById(R.id.ultimateHeroTitle);
+        if (heroTitle != null) {
+            heroTitle.setTextColor(p.fg);
+        }
+        TextView heroSpec = findViewById(R.id.ultimateHeroSpecText);
+        if (heroSpec != null) {
+            PreferenceConfiguration cfg = PreferenceConfiguration.readPreferences(this);
+            String resShort = cfg.height >= 2160 ? "4K"
+                    : (cfg.height >= 1440 ? "1440p"
+                    : (cfg.height >= 1080 ? "1080p" : cfg.width + "×" + cfg.height));
+            int mbps = Math.max(1, Math.round(cfg.bitrate / 1000.0f));
+            String promptLabel = LuarControllerPrompts.formatPillLabel(
+                    this, LuarControllerPrompts.getEffectiveStyle(this));
+            heroSpec.setText(getString(R.string.ultimate_hero_spec_format,
+                    resShort, cfg.fps, mbps, promptLabel));
+            heroSpec.setTextColor(p.fgMuted);
+        }
+        TextView scanBtn = findViewById(R.id.ultimateHeroScanQrButton);
+        if (scanBtn != null) {
+            scanBtn.setBackground(createThemePill(p.accent, p.accent));
+            scanBtn.setTextColor(p.accentFg);
+        }
+        TextView invBtn = findViewById(R.id.ultimateHeroInviteButton);
+        if (invBtn != null) {
+            invBtn.setBackground(createThemePill(Color.TRANSPARENT, p.borderStrong));
+            invBtn.setTextColor(p.fg);
+        }
+    }
+
     private void applyQuickPreset(String presetId) {
         LuarQuickPresets.ApplyResult result = LuarQuickPresets.applyPreset(this, presetId);
         if (result == null) {
             return;
         }
         updateQuickPresetChips();
+        updateHeroCard();
         String label = getPresetDisplayName(result.preset.id);
         int mbps = result.preset.bitrateKbps / 1000;
         String resShort = result.preset.resolution.equals(PreferenceConfiguration.RES_4K)
@@ -993,7 +1083,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     R.id.ultimatePresetMobile,
                     R.id.ultimatePresetPortable,
                     R.id.ultimatePresetTv4k,
-                    R.id.ultimatePresetCompetitive);
+                    R.id.ultimatePresetCompetitive,
+                    R.id.ultimateHeroTitle,
+                    R.id.ultimateHeroSpecText,
+                    R.id.ultimateHeroScanQrButton,
+                    R.id.ultimateHeroInviteButton);
         }
         View bottomNav = findViewById(R.id.ultimateBottomNav);
         if (bottomNav != null) {
@@ -1010,6 +1104,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
         updateQuickPresetChips();
         updateControllerPromptPill();
+        updateHeroCard();
     }
 
     @Override
