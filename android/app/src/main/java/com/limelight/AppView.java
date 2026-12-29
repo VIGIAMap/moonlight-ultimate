@@ -8,6 +8,7 @@ import java.util.List;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.grid.AppGridAdapter;
+import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
@@ -317,6 +318,27 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        View appRefreshButton = findViewById(R.id.ultimateAppRefreshButton);
+        if (appRefreshButton != null) {
+            appRefreshButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (computer == null || appGridAdapter == null) {
+                        return;
+                    }
+                    new DiskAssetLoader(AppView.this).deleteAssetsForComputer(uuidString);
+                    CacheHelper.deleteCacheFile(getCacheDir(), "applist", uuidString);
+                    lastRawApplist = null;
+                    appGridAdapter.updateLayoutWithPreferences(AppView.this,
+                            PreferenceConfiguration.readPreferences(AppView.this));
+                    if (poller != null) {
+                        poller.pollNow();
+                    }
+                    Toast.makeText(AppView.this, R.string.ultimate_syncing_pc_data, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         android.widget.EditText searchInput = findViewById(R.id.appSearchInput);
         if (searchInput != null) {
             searchInput.addTextChangedListener(new TextWatcher() {
@@ -438,8 +460,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         bottomNav.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
-                        insets.getSystemWindowInsets().bottom);
+                int bottomInset = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                        ? insets.getInsets(WindowInsets.Type.systemBars()).bottom
+                        : insets.getSystemWindowInsetBottom();
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottomInset);
                 return insets;
             }
         });

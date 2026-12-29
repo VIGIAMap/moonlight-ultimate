@@ -449,7 +449,10 @@ Internet available: %2$s
     <string name="ultimate_whats_new_pref_title">What\'s new</string>
     <string name="ultimate_whats_new_pref_summary">View highlights of this release.</string>
     <string name="ultimate_whats_new_title">What\'s new in Luar Play %1$s</string>
-    <string name="ultimate_whats_new_body">• Full compatibility with Luar Play Desktop v6.2.0-ultimate.6/.7 (QR Code luar://pair pairing + synced PNG game &amp; store covers via Sunshine).\n• Hardened in-app GitHub updater (per_page=50) so Desktop releases never hide Android updates.\n• Unified 14-token Design System with 4 themes (Luar Cyan, Obsidian, Ember, Paper).\n• Safe 1-click diagnostics copy (no passwords or tokens).</string>
+    <string name="ultimate_whats_new_body">• Live Host sync on Home: games and covers added or updated on the Host PC now sync automatically even after caching.\n• Automatic placeholder refresh (130×180 box.png) + new 1-tap Sync button on Home and App List.\n• API 21–28 WindowInsets fix in App List + full compatibility with Desktop v6.2.0-ultimate.10.\n• Unified 14-token Design System (Luar Cyan, Obsidian, Ember, Paper) and hardened updater (per_page=50).</string>
+    <string name="ultimate_sync_short">Sync</string>
+    <string name="ultimate_sync_pc_data">Sync games &amp; covers</string>
+    <string name="ultimate_syncing_pc_data">Syncing games and covers from Host…</string>
     <string name="ultimate_whats_new_ok">Got it</string>
     <string name="ultimate_diagnostics_pref_title">Copy diagnostics</string>
     <string name="ultimate_diagnostics_pref_summary">Copy device, Android, network, and theme details (no secrets).</string>
