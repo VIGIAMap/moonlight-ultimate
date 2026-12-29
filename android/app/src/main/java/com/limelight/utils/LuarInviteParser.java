@@ -4,12 +4,15 @@ import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLDecoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
  * Pure-Java parser and serializer for Parsec-style 1-click pairing invites
- * ({@code luar://pair?lan=...&ts=...&port=47995&token=...&name=...}).
+ * ({@code luar://pair?lan=...&ts=...&vpn=...&wan=...&port=47995&token=...&name=...}).
  *
  * Kept free of {@code android.*} imports so it can be exercised directly by JVM unit tests.
  */
@@ -17,34 +20,60 @@ public final class LuarInviteParser {
     private static final Pattern TOKEN_PATTERN = Pattern.compile("^[A-Fa-f0-9]{16,64}$");
     private static final Pattern IPV4_PATTERN = Pattern.compile("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$");
     private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9A-Fa-f:]{2,45}$");
+    private static final Pattern HOST_LABEL_PATTERN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$");
+    private static final Pattern NUMERIC_TLD_PATTERN = Pattern.compile("^\\d+$");
     private static final int MAX_DEVICE_NAME_LEN = 48;
 
     public static final class Invite {
         public final boolean valid;
         public final String lanIp;
         public final String tailscaleIp;
+        public final String vpnIp;
+        public final String wanHost;
         public final int port;
         public final String token;
         public final String hostName;
         public final String errorMessage;
 
-        private Invite(boolean valid, String lanIp, String tailscaleIp, int port,
-                       String token, String hostName, String errorMessage) {
+        private Invite(boolean valid, String lanIp, String tailscaleIp, String vpnIp, String wanHost,
+                       int port, String token, String hostName, String errorMessage) {
             this.valid = valid;
             this.lanIp = lanIp == null ? "" : lanIp;
             this.tailscaleIp = tailscaleIp == null ? "" : tailscaleIp;
+            this.vpnIp = vpnIp == null ? "" : vpnIp;
+            this.wanHost = wanHost == null ? "" : wanHost;
             this.port = port;
             this.token = token == null ? "" : token;
             this.hostName = hostName == null ? "" : hostName;
             this.errorMessage = errorMessage == null ? "" : errorMessage;
         }
 
-        static Invite ok(String lanIp, String tailscaleIp, int port, String token, String hostName) {
-            return new Invite(true, lanIp, tailscaleIp, port, token, hostName, "");
+        static Invite ok(String lanIp, String tailscaleIp, String vpnIp, String wanHost,
+                         int port, String token, String hostName) {
+            return new Invite(true, lanIp, tailscaleIp, vpnIp, wanHost, port, token, hostName, "");
         }
 
         static Invite error(String message) {
-            return new Invite(false, "", "", 0, "", "", message);
+            return new Invite(false, "", "", "", "", 0, "", "", message);
+        }
+
+        /** Deduplicated candidate addresses ordered from local/private to external. */
+        public List<String> getCandidateHosts() {
+            if (!valid) {
+                return Collections.emptyList();
+            }
+            List<String> list = new ArrayList<>(4);
+            addUnique(list, lanIp);
+            addUnique(list, tailscaleIp);
+            addUnique(list, vpnIp);
+            addUnique(list, wanHost);
+            return list;
+        }
+
+        private static void addUnique(List<String> target, String value) {
+            if (value != null && !value.isEmpty() && !target.contains(value)) {
+                target.add(value);
+            }
         }
     }
 
@@ -84,6 +113,8 @@ public final class LuarInviteParser {
 
         String lan = "";
         String ts = "";
+        String vpn = "";
+        String wan = "";
         String portStr = "";
         String token = "";
         String name = "";
@@ -103,6 +134,10 @@ public final class LuarInviteParser {
                 lan = value;
             } else if ("ts".equals(key)) {
                 ts = value;
+            } else if ("vpn".equals(key)) {
+                vpn = value;
+            } else if ("wan".equals(key)) {
+                wan = value;
             } else if ("port".equals(key)) {
                 portStr = value;
             } else if ("token".equals(key)) {
@@ -126,15 +161,24 @@ public final class LuarInviteParser {
             return Invite.error("Invite port is out of range.");
         }
 
-        boolean lanOk = isValidIpLiteral(lan);
-        boolean tsOk = isValidIpLiteral(ts);
-        if (!lanOk && !tsOk) {
-            return Invite.error("Invite does not contain a valid IP address.");
+        String cleanLan = stripBrackets(lan);
+        String cleanTs = stripBrackets(ts);
+        String cleanVpn = stripBrackets(vpn);
+        String cleanWan = stripBrackets(wan);
+
+        boolean lanOk = isValidIpLiteral(cleanLan);
+        boolean tsOk = isValidIpLiteral(cleanTs);
+        boolean vpnOk = isValidIpLiteral(cleanVpn);
+        boolean wanOk = isValidExternalHost(cleanWan);
+        if (!lanOk && !tsOk && !vpnOk && !wanOk) {
+            return Invite.error("Invite does not contain a valid IP address or hostname.");
         }
 
         return Invite.ok(
-                lanOk ? lan : "",
-                tsOk ? ts : "",
+                lanOk ? cleanLan : "",
+                tsOk ? cleanTs : "",
+                vpnOk ? cleanVpn : "",
+                wanOk ? cleanWan : "",
                 port,
                 token.toLowerCase(Locale.ROOT),
                 sanitizeDeviceName(name, "PC Host"));
@@ -155,14 +199,22 @@ public final class LuarInviteParser {
         return cleaned.isEmpty() ? fallback : cleaned;
     }
 
+    public static String stripBrackets(String value) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (trimmed.startsWith("[") && trimmed.endsWith("]") && trimmed.length() > 2) {
+            return trimmed.substring(1, trimmed.length() - 1);
+        }
+        return trimmed;
+    }
+
     public static boolean isValidIpLiteral(String value) {
         if (value == null || value.isEmpty()) {
             return false;
         }
-        String candidate = value;
-        if (candidate.startsWith("[") && candidate.endsWith("]") && candidate.length() > 2) {
-            candidate = candidate.substring(1, candidate.length() - 1);
-        }
+        String candidate = stripBrackets(value);
         java.util.regex.Matcher v4 = IPV4_PATTERN.matcher(candidate);
         if (v4.matches()) {
             for (int i = 1; i <= 4; i++) {
@@ -175,6 +227,38 @@ public final class LuarInviteParser {
         }
         return candidate.contains(":") && IPV6_PATTERN.matcher(candidate).matches() &&
                 !candidate.contains(":::");
+    }
+
+    public static boolean isValidHostname(String value) {
+        if (value == null) {
+            return false;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 253 || !trimmed.contains(".")) {
+            return false;
+        }
+        String[] labels = trimmed.split("\\.", -1);
+        if (labels.length < 2) {
+            return false;
+        }
+        for (String label : labels) {
+            if (!HOST_LABEL_PATTERN.matcher(label).matches()) {
+                return false;
+            }
+        }
+        return !NUMERIC_TLD_PATTERN.matcher(labels[labels.length - 1]).matches();
+    }
+
+    public static boolean isValidExternalHost(String value) {
+        return isValidIpLiteral(value) || isValidHostname(value);
+    }
+
+    public static String formatHostForUrl(String host) {
+        String clean = stripBrackets(host);
+        if (clean.contains(":")) {
+            return "[" + clean + "]";
+        }
+        return clean;
     }
 
     public static String buildPairRequestJson(String token, String pin, String clientName) {

@@ -177,6 +177,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
     private final static int REFRESH_GAMES_ID = 12;
+    private final static int REQUEST_SCAN_QR = 4101;
 
     private void initializeViews() {
         setContentView(R.layout.activity_pc_view);
@@ -235,6 +236,14 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                                 @Override
                                 public void onSubmit(String inviteCode) {
                                     startInviteJoin(inviteCode);
+                                }
+                            },
+                            new Runnable() {
+                                @Override
+                                public void run() {
+                                    startActivityForResult(
+                                            new Intent(PcView.this, QrScannerActivity.class),
+                                            REQUEST_SCAN_QR);
                                 }
                             });
                 }
@@ -470,6 +479,17 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             LuarTheme.showWhatsNewDialog(this, BuildConfig.VERSION_NAME, false);
         }
         UltimateUpdateHelper.checkForUpdatesOnStartup(this);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SCAN_QR && resultCode == RESULT_OK && data != null) {
+            String code = data.getStringExtra(QrScannerActivity.EXTRA_QR_RESULT);
+            if (code != null && !code.trim().isEmpty()) {
+                startInviteJoin(code.trim());
+            }
+        }
     }
 
     @Override
