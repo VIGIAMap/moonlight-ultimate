@@ -563,6 +563,27 @@ Flickable {
 
                             Button {
                                 implicitHeight: 32
+                                Layout.preferredWidth: 44
+                                leftPadding: 4
+                                rightPadding: 4
+                                text: qsTr("Capa")
+                                font.pixelSize: 10
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Escolher imagem PNG/JPG personalizada (Desktop e APK)")
+                                onClicked: {
+                                    var chosen = SunshineHostManager.pickCoverImageFile()
+                                    if (chosen.length > 0) {
+                                        SunshineHostManager.setCustomAppCover(modelData.name || "", chosen)
+                                        LocalGameLibrary.scanGames()
+                                    }
+                                }
+                            }
+
+                            Button {
+                                implicitHeight: 32
+                                Layout.preferredWidth: 32
+                                leftPadding: 4
+                                rightPadding: 4
                                 text: "+"
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Adicionar ao Sunshine (com capa PNG)")
@@ -672,6 +693,19 @@ Flickable {
                                 text: modelData.installDir || modelData.launchTarget || ""
                                 color: luarTheme.fgSubtle
                                 font.pixelSize: 10
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("Capa")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Escolher imagem PNG/JPG personalizada (Desktop e APK)")
+                            onClicked: {
+                                var chosen = SunshineHostManager.pickCoverImageFile()
+                                if (chosen.length > 0) {
+                                    SunshineHostManager.setCustomAppCover(modelData.name || "", chosen)
+                                    LocalGameLibrary.scanGames()
+                                }
                             }
                         }
 

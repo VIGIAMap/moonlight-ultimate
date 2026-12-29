@@ -515,6 +515,92 @@ ApplicationWindow {
 
             Rectangle { width: parent.width; height: 1; color: luarTheme.border }
 
+            Label {
+                text: qsTr("PRESETS RÁPIDOS")
+                color: luarTheme.fgSubtle
+                font.pixelSize: 9
+                font.bold: true
+                font.letterSpacing: 1
+            }
+
+            Grid {
+                id: devicePresetsGrid
+                width: parent.width
+                columns: 2
+                columnSpacing: 6
+                rowSpacing: 6
+
+                Repeater {
+                    model: [
+                        { id: "mobile", title: qsTr("Telemóvel"), spec: "720p · 60 · 10M", w: 1280, h: 720, fps: 60, kbps: 10000, hdr: false, vsync: true, pacing: true },
+                        { id: "deck", title: qsTr("Portátil / Deck"), spec: "1080p · 60 · 20M", w: 1920, h: 1080, fps: 60, kbps: 20000, hdr: false, vsync: true, pacing: true },
+                        { id: "tv4k", title: qsTr("TV 4K HDR"), spec: "2160p · 60 · 50M", w: 3840, h: 2160, fps: 60, kbps: 50000, hdr: true, vsync: true, pacing: true },
+                        { id: "comp", title: qsTr("Competitivo"), spec: "1080p · 120 · 35M", w: 1920, h: 1080, fps: 120, kbps: 35000, hdr: false, vsync: false, pacing: false }
+                    ]
+
+                    delegate: Rectangle {
+                        property bool isActive: StreamingPreferences.width === modelData.w &&
+                                                StreamingPreferences.height === modelData.h &&
+                                                StreamingPreferences.fps === modelData.fps &&
+                                                StreamingPreferences.bitrateKbps === modelData.kbps &&
+                                                StreamingPreferences.enableHdr === modelData.hdr
+                        width: (devicePresetsGrid.width - 6) / 2
+                        implicitHeight: presetCol.implicitHeight + 12
+                        radius: 8
+                        color: isActive ? luarTheme.surfaceHover : (presetArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface)
+                        border.color: isActive ? luarTheme.accent : luarTheme.border
+                        border.width: 1
+
+                        Column {
+                            id: presetCol
+                            x: 8
+                            y: 6
+                            width: parent.width - 16
+                            spacing: 2
+
+                            Label {
+                                width: parent.width
+                                text: modelData.title
+                                color: isActive ? luarTheme.accent : luarTheme.fg
+                                font.pixelSize: 10
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            Label {
+                                width: parent.width
+                                text: modelData.spec
+                                color: luarTheme.fgMuted
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        MouseArea {
+                            id: presetArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                StreamingPreferences.width = modelData.w
+                                StreamingPreferences.height = modelData.h
+                                StreamingPreferences.fps = modelData.fps
+                                StreamingPreferences.bitrateKbps = modelData.kbps
+                                StreamingPreferences.enableHdr = modelData.hdr
+                                StreamingPreferences.enableVsync = modelData.vsync
+                                StreamingPreferences.framePacing = modelData.pacing
+                                if (modelData.id === "tv4k") {
+                                    StreamingPreferences.videoCodecConfig = StreamingPreferences.VCC_AUTO
+                                }
+                                StreamingPreferences.save()
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
             Label { text: "Resolução"; color: luarTheme.fgMuted; font.pixelSize: 11 }
             Label {
                 text: StreamingPreferences.width + " × " + StreamingPreferences.height
@@ -570,6 +656,40 @@ ApplicationWindow {
                     StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
                     StreamingPreferences.save()
                 }
+            }
+
+            Row {
+                width: parent.width
+                spacing: 6
+
+                Button {
+                    width: (parent.width - 6) / 2
+                    leftPadding: 4
+                    rightPadding: 4
+                    text: qsTr("Backup Perfil")
+                    font.pixelSize: 10
+                    onClicked: SunshineHostManager.exportProfileBackup()
+                }
+
+                Button {
+                    width: (parent.width - 6) / 2
+                    leftPadding: 4
+                    rightPadding: 4
+                    text: qsTr("Restaurar")
+                    font.pixelSize: 10
+                    onClicked: SunshineHostManager.importProfileBackup()
+                }
+            }
+
+            Label {
+                width: parent.width
+                visible: SunshineHostManager.profileFeedback.length > 0
+                wrapMode: Text.WordWrap
+                text: SunshineHostManager.profileFeedback
+                color: SunshineHostManager.profileFeedback.indexOf("guardado") >= 0 ||
+                       SunshineHostManager.profileFeedback.indexOf("restaurado") >= 0
+                       ? luarTheme.ok : luarTheme.warn
+                font.pixelSize: 10
             }
             }
         }
@@ -1668,7 +1788,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Auto-atualizador Windows corrigido: «Instalar e Reiniciar» agora pede permissão de Administrador (UAC) em Program Files, grava log de diagnóstico (%TEMP%\\LuarPlay-update-last.log) e reinicia a aplicação automaticamente.\n• Sincronização automática de capas no Sunshine: jogos já existentes recebem capas PNG 600×900 reais.\n• Atualização inteligente de capas: placeholders antigos (130×180) em cache são atualizados automaticamente.\n• Compatível com o Luar Play Android 12.2-ultimate.23.")
+                text: qsTr("• Launcher Pro (Fase 1): 4 presets rápidos de dispositivo (Telemóvel, Portátil/Deck, TV 4K HDR e Competitivo) em 1 clique.\n• Checklist guiado do Host (4 passos) com barra de progresso em «Partilhar PC».\n• Capa personalizada por jogo/app do Sunshine (PNG/JPG) guardada e sincronizada para Desktop e APK.\n• Backup e Restauro de perfil em JSON (sem palavras-passe ou credenciais).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

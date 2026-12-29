@@ -27,6 +27,20 @@ Flickable {
         if (SunshineHostManager.savedUsername.length > 0) {
             sunshineUserField.text = SunshineHostManager.savedUsername
         }
+        if (SunshineHostManager.running && SunshineHostManager.hasSavedCredentials &&
+            SunshineHostManager.hostApps.length === 0) {
+            SunshineHostManager.fetchSunshineApps("", "")
+        }
+    }
+
+    Connections {
+        target: SunshineHostManager
+        onRunningChanged: {
+            if (SunshineHostManager.running && SunshineHostManager.hasSavedCredentials &&
+                SunshineHostManager.hostApps.length === 0) {
+                SunshineHostManager.fetchSunshineApps("", "")
+            }
+        }
     }
 
     Timer {
@@ -53,6 +67,111 @@ Flickable {
         x: 20
         y: 16
         spacing: 16
+
+        // Card 0: Guided 4-step Host Setup Checklist
+        Rectangle {
+            id: checklistCard
+            width: parent.width
+            implicitHeight: checklistLayout.implicitHeight + 28
+            radius: 12
+            color: luarTheme.bgElevated
+            border.color: readyCount === 4 ? luarTheme.ok : luarTheme.border
+            border.width: 1
+
+            property bool step1Ok: SunshineHostManager.running
+            property bool step2Ok: SunshineHostManager.hasSavedCredentials
+            property bool step3Ok: SunshineHostManager.hostApps.length > 0
+            property bool step4Ok: SunshineHostManager.localIp.length > 0 || SunshineHostManager.tailscaleIp.length > 0
+            property int readyCount: (step1Ok ? 1 : 0) + (step2Ok ? 1 : 0) + (step3Ok ? 1 : 0) + (step4Ok ? 1 : 0)
+
+            Column {
+                id: checklistLayout
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Checklist do Host")
+                        color: luarTheme.accent
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+
+                    Rectangle {
+                        radius: 10
+                        color: luarTheme.surface
+                        border.color: checklistCard.readyCount === 4 ? luarTheme.ok : luarTheme.borderStrong
+                        border.width: 1
+                        implicitWidth: readyLabel.implicitWidth + 16
+                        implicitHeight: 24
+
+                        Label {
+                            id: readyLabel
+                            anchors.centerIn: parent
+                            text: qsTr("%1/4 prontos").arg(checklistCard.readyCount)
+                            color: checklistCard.readyCount === 4 ? luarTheme.ok : luarTheme.fg
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 6
+                    radius: 3
+                    color: luarTheme.border
+
+                    Rectangle {
+                        height: parent.height
+                        radius: 3
+                        width: parent.width * (checklistCard.readyCount / 4.0)
+                        color: checklistCard.readyCount === 4 ? luarTheme.ok : luarTheme.accent
+                    }
+                }
+
+                Repeater {
+                    model: [
+                        { ok: checklistCard.step1Ok, title: qsTr("1. Sunshine ativo (porta 47989)"), status: checklistCard.step1Ok ? qsTr("Online") : qsTr("Parado") },
+                        { ok: checklistCard.step2Ok, title: qsTr("2. Credenciais guardadas (DPAPI)"), status: checklistCard.step2Ok ? qsTr("OK") : qsTr("Configurar") },
+                        { ok: checklistCard.step3Ok, title: qsTr("3. Apps e capas sincronizadas"), status: checklistCard.step3Ok ? qsTr("%1 app(s)").arg(SunshineHostManager.hostApps.length) : qsTr("Carregar") },
+                        { ok: checklistCard.step4Ok, title: qsTr("4. Rede pronta (LAN / Tailscale)"), status: SunshineHostManager.tailscaleIp.length > 0 ? qsTr("LAN + Tailscale") : (SunshineHostManager.localIp.length > 0 ? qsTr("LAN") : qsTr("Sem IP")) }
+                    ]
+
+                    delegate: RowLayout {
+                        width: checklistLayout.width
+                        spacing: 8
+
+                        Rectangle {
+                            Layout.preferredWidth: 10
+                            Layout.preferredHeight: 10
+                            radius: 5
+                            color: modelData.ok ? luarTheme.ok : luarTheme.warn
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.title
+                            color: modelData.ok ? luarTheme.fg : luarTheme.fgMuted
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            text: modelData.status
+                            color: modelData.ok ? luarTheme.ok : luarTheme.fgSubtle
+                            font.pixelSize: 11
+                            font.bold: modelData.ok
+                        }
+                    }
+                }
+            }
+        }
 
         // Card 1: Sunshine sidecar host status and controls
         Rectangle {
@@ -571,28 +690,46 @@ Flickable {
                             border.color: luarTheme.border
                             border.width: 1
 
-                            Column {
+                            RowLayout {
                                 id: appRow
                                 anchors.fill: parent
                                 anchors.margins: 8
-                                spacing: 2
+                                spacing: 10
 
-                                Label {
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                    text: modelData.name || ""
-                                    color: luarTheme.fg
-                                    font.pixelSize: 13
-                                    font.bold: true
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: modelData.name || ""
+                                        color: luarTheme.fg
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: (modelData.cmd || "").length > 0
+                                        elide: Text.ElideMiddle
+                                        text: modelData.cmd || ""
+                                        color: luarTheme.fgSubtle
+                                        font.pixelSize: 11
+                                    }
                                 }
 
-                                Label {
-                                    width: parent.width
-                                    visible: (modelData.cmd || "").length > 0
-                                    elide: Text.ElideMiddle
-                                    text: modelData.cmd || ""
-                                    color: luarTheme.fgSubtle
-                                    font.pixelSize: 11
+                                Button {
+                                    text: qsTr("Capa")
+                                    implicitHeight: 30
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: qsTr("Escolher imagem PNG/JPG personalizada para este jogo (Desktop e APK)")
+                                    onClicked: {
+                                        var chosen = SunshineHostManager.pickCoverImageFile()
+                                        if (chosen.length > 0) {
+                                            SunshineHostManager.setCustomAppCover(modelData.name || "", chosen)
+                                        }
+                                    }
                                 }
                             }
                         }

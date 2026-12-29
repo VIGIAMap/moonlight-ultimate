@@ -136,6 +136,16 @@ void addGameIfUnique(QVariantList& out, QSet<QString>& seenIds,
     if (id.isEmpty() || name.isEmpty() || launchTarget.isEmpty() || seenIds.contains(id)) {
         return;
     }
+    QString effectiveCoverPath = coverPath;
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("LuarPlayCustomCovers"));
+        const QString customPath = settings.value(name.trimmed().toLower()).toString().trimmed();
+        settings.endGroup();
+        if (!customPath.isEmpty() && QFileInfo::exists(customPath)) {
+            effectiveCoverPath = customPath;
+        }
+    }
     seenIds.insert(id);
     QVariantMap item;
     item.insert(QStringLiteral("id"), id);
@@ -143,8 +153,8 @@ void addGameIfUnique(QVariantList& out, QSet<QString>& seenIds,
     item.insert(QStringLiteral("source"), source);
     item.insert(QStringLiteral("launchTarget"), launchTarget);
     item.insert(QStringLiteral("installDir"), installDir);
-    item.insert(QStringLiteral("coverPath"), coverPath);
-    item.insert(QStringLiteral("coverUrl"), coverPath.isEmpty() ? QString() : QUrl::fromLocalFile(coverPath).toString());
+    item.insert(QStringLiteral("coverPath"), effectiveCoverPath);
+    item.insert(QStringLiteral("coverUrl"), effectiveCoverPath.isEmpty() ? QString() : QUrl::fromLocalFile(effectiveCoverPath).toString());
     item.insert(QStringLiteral("fallbackCoverUrl"), fallbackCoverUrl);
     item.insert(QStringLiteral("headerCoverUrl"), headerCoverUrl);
     out.append(item);
