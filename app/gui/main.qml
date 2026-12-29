@@ -1860,7 +1860,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Instalador Windows (MSI/WiX) corrigido: o Setup agora atualiza sempre o executável em Program Files (6.2.14.0 > 6.2.0.9) e permite atualizações futuras limpas.\n• Inclui todas as novidades da Fase 1 e Fase 2: Presets rápidos de dispositivo, Checklist do Host, Capa personalizada, Backup/Restauro JSON, Overlay v2 (Ctrl + Shift + M) e prompts dinâmicos Xbox/PS/Deck/PC via SDL.")
+                text: qsTr("• Convites multi-endereço: agora suporta LAN, Tailscale, ZeroTier/VPN e (opcional) IP público da operadora ou DDNS — testados em paralelo.\n• Botão «Detetar IP Público» opt-in no Host com aviso sobre encaminhamento de portas e CGNAT.\n• Compatibilidade total com o novo leitor de QR Code integrado no Luar Play Android (12.2-ultimate.25).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

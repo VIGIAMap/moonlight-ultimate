@@ -78,6 +78,8 @@ const QString kOverlayAutoShowKey = QStringLiteral("overlayAutoShow");
 const QString kOverlayCornerKey = QStringLiteral("overlayCorner");
 const QString kOverlayCompactKey = QStringLiteral("overlayCompact");
 const QString kOverlayOpacityKey = QStringLiteral("overlayOpacity");
+const QString kCustomExternalHostKey = QStringLiteral("customExternalHost");
+const QString kIncludeExternalInInviteKey = QStringLiteral("includeExternalInInvite");
 const QString kCustomCoversGroup = QStringLiteral("LuarPlayCustomCovers");
 
 QString customCoverForName(const QString& appName)
@@ -177,11 +179,53 @@ struct ParsedInvite
     bool valid = false;
     QString lanIp;
     QString tailscaleIp;
+    QString vpnIp;
+    QString wanHost;
     quint16 port = 0;
     QString token;
     QString name;
     QString error;
 };
+
+QString stripIpv6Brackets(const QString& value)
+{
+    QString trimmed = value.trimmed();
+    if (trimmed.startsWith(QLatin1Char('[')) && trimmed.endsWith(QLatin1Char(']')) && trimmed.size() > 2) {
+        return trimmed.mid(1, trimmed.size() - 2);
+    }
+    return trimmed;
+}
+
+bool isValidIpLiteral(const QString& value)
+{
+    const QString cleaned = stripIpv6Brackets(value);
+    return !cleaned.isEmpty() && !QHostAddress(cleaned).isNull();
+}
+
+bool isValidHostname(const QString& value)
+{
+    const QString trimmed = value.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 253 || !trimmed.contains(QLatin1Char('.'))) {
+        return false;
+    }
+    const QStringList labels = trimmed.split(QLatin1Char('.'));
+    if (labels.size() < 2) {
+        return false;
+    }
+    const QRegularExpression labelPattern(QStringLiteral("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"));
+    const QRegularExpression numericTldPattern(QStringLiteral("^\\d+$"));
+    for (const QString& label : labels) {
+        if (!labelPattern.match(label).hasMatch()) {
+            return false;
+        }
+    }
+    return !numericTldPattern.match(labels.last()).hasMatch();
+}
+
+bool isValidExternalEndpoint(const QString& value)
+{
+    return isValidIpLiteral(value) || isValidHostname(value);
+}
 
 ParsedInvite parseInviteUrl(const QString& rawInput)
 {
@@ -210,18 +254,24 @@ ParsedInvite parseInviteUrl(const QString& rawInput)
         return result;
     }
 
-    const QString lan = query.queryItemValue(QStringLiteral("lan"), QUrl::FullyDecoded).trimmed();
-    const QString ts = query.queryItemValue(QStringLiteral("ts"), QUrl::FullyDecoded).trimmed();
-    const bool lanOk = !lan.isEmpty() && !QHostAddress(lan).isNull();
-    const bool tsOk = !ts.isEmpty() && !QHostAddress(ts).isNull();
-    if (!lanOk && !tsOk) {
-        result.error = QObject::tr("O convite não contém nenhum endereço IP válido.");
+    const QString lan = stripIpv6Brackets(query.queryItemValue(QStringLiteral("lan"), QUrl::FullyDecoded));
+    const QString ts = stripIpv6Brackets(query.queryItemValue(QStringLiteral("ts"), QUrl::FullyDecoded));
+    const QString vpn = stripIpv6Brackets(query.queryItemValue(QStringLiteral("vpn"), QUrl::FullyDecoded));
+    const QString wan = stripIpv6Brackets(query.queryItemValue(QStringLiteral("wan"), QUrl::FullyDecoded));
+    const bool lanOk = isValidIpLiteral(lan);
+    const bool tsOk = isValidIpLiteral(ts);
+    const bool vpnOk = isValidIpLiteral(vpn);
+    const bool wanOk = isValidExternalEndpoint(wan);
+    if (!lanOk && !tsOk && !vpnOk && !wanOk) {
+        result.error = QObject::tr("O convite não contém nenhum endereço IP ou DDNS válido.");
         return result;
     }
 
     result.valid = true;
     result.lanIp = lanOk ? lan : QString();
     result.tailscaleIp = tsOk ? ts : QString();
+    result.vpnIp = vpnOk ? vpn : QString();
+    result.wanHost = wanOk ? wan : QString();
     result.port = static_cast<quint16>(portVal);
     result.token = token.toLower();
     result.name = sanitizeDeviceName(query.queryItemValue(QStringLiteral("name"), QUrl::FullyDecoded));
@@ -278,6 +328,8 @@ SunshineHostManager::SunshineHostManager(QObject* parent)
     QSettings uiSettings;
     uiSettings.beginGroup(kUiGroup);
     m_themeId = normalizeThemeId(uiSettings.value(kThemeKey, QStringLiteral("luar")).toString());
+    m_customExternalHost = uiSettings.value(kCustomExternalHostKey).toString().trimmed();
+    m_includeExternalInInvite = uiSettings.value(kIncludeExternalInInviteKey, false).toBool();
     const QString lastSeenVersion = uiSettings.value(kLastSeenVersionKey).toString();
     uiSettings.endGroup();
     m_hasUnseenWhatsNew = (lastSeenVersion != QStringLiteral(VERSION_STR));
@@ -463,22 +515,25 @@ void SunshineHostManager::refreshNetworkAddresses()
     QStringList preferredLanIps;
     QStringList otherLanIps;
     QString detectedTailscale;
+    QString detectedVpn;
 
-    const QStringList virtualHints = QStringList()
+    const QStringList vpnHints = QStringList()
+        << QStringLiteral("zerotier")
         << QStringLiteral("nordlynx")
         << QStringLiteral("wireguard")
         << QStringLiteral("openvpn")
         << QStringLiteral("wintun")
         << QStringLiteral("tap-")
         << QStringLiteral("tun")
+        << QStringLiteral("hamachi");
+
+    const QStringList containerHints = QStringList()
         << QStringLiteral("vethernet")
         << QStringLiteral("wsl")
         << QStringLiteral("docker")
         << QStringLiteral("vmware")
         << QStringLiteral("virtualbox")
-        << QStringLiteral("vbox")
-        << QStringLiteral("zerotier")
-        << QStringLiteral("hamachi");
+        << QStringLiteral("vbox");
 
     const QList<QNetworkInterface> interfaces = QNetworkInterface::allInterfaces();
     for (const QNetworkInterface& iface : interfaces) {
@@ -490,10 +545,17 @@ void SunshineHostManager::refreshNetworkAddresses()
         }
 
         const QString ifaceName = (iface.humanReadableName() + QLatin1Char(' ') + iface.name()).toLower();
-        bool isVirtual = false;
-        for (const QString& hint : virtualHints) {
+        bool isVpn = false;
+        for (const QString& hint : vpnHints) {
             if (ifaceName.contains(hint)) {
-                isVirtual = true;
+                isVpn = true;
+                break;
+            }
+        }
+        bool isContainer = false;
+        for (const QString& hint : containerHints) {
+            if (ifaceName.contains(hint)) {
+                isContainer = true;
                 break;
             }
         }
@@ -506,11 +568,21 @@ void SunshineHostManager::refreshNetworkAddresses()
             }
             const quint32 ipv4 = addr.toIPv4Address();
             const QString ipStr = addr.toString();
+            if (ipStr.startsWith(QLatin1String("169.254."))) {
+                continue;
+            }
             if ((ipv4 & kTailscaleNetMask) == kTailscaleNetBase) {
                 if (detectedTailscale.isEmpty()) {
                     detectedTailscale = ipStr;
                 }
-            } else if (!isVirtual && !ipStr.startsWith(QLatin1String("169.254."))) {
+            } else if (isVpn) {
+                if (detectedVpn.isEmpty()) {
+                    detectedVpn = ipStr;
+                }
+                if (!otherLanIps.contains(ipStr)) {
+                    otherLanIps.append(ipStr);
+                }
+            } else if (!isContainer) {
                 if (ipStr.startsWith(QLatin1String("192.168."))) {
                     if (!preferredLanIps.contains(ipStr)) {
                         preferredLanIps.prepend(ipStr);
@@ -518,7 +590,7 @@ void SunshineHostManager::refreshNetworkAddresses()
                 } else if (!preferredLanIps.contains(ipStr)) {
                     preferredLanIps.append(ipStr);
                 }
-            } else if (!otherLanIps.contains(ipStr) && !ipStr.startsWith(QLatin1String("169.254."))) {
+            } else if (!otherLanIps.contains(ipStr)) {
                 otherLanIps.append(ipStr);
             }
         }
@@ -543,6 +615,10 @@ void SunshineHostManager::refreshNetworkAddresses()
     if (m_tailscaleIp != detectedTailscale) {
         m_tailscaleIp = detectedTailscale;
         emit tailscaleIpChanged();
+    }
+    if (m_vpnIp != detectedVpn) {
+        m_vpnIp = detectedVpn;
+        emit vpnIpChanged();
     }
 }
 
@@ -1245,11 +1321,117 @@ void SunshineHostManager::fetchSunshineApps(const QString& username, const QStri
     });
 }
 
+void SunshineHostManager::setCustomExternalHost(const QString& host)
+{
+    const QString cleaned = stripIpv6Brackets(host);
+    if (m_customExternalHost == cleaned) {
+        return;
+    }
+    m_customExternalHost = cleaned;
+    QSettings uiSettings;
+    uiSettings.beginGroup(kUiGroup);
+    uiSettings.setValue(kCustomExternalHostKey, m_customExternalHost);
+    uiSettings.endGroup();
+    uiSettings.sync();
+    emit customExternalHostChanged();
+}
+
+void SunshineHostManager::setIncludeExternalInInvite(bool include)
+{
+    if (m_includeExternalInInvite == include) {
+        return;
+    }
+    m_includeExternalInInvite = include;
+    QSettings uiSettings;
+    uiSettings.beginGroup(kUiGroup);
+    uiSettings.setValue(kIncludeExternalInInviteKey, m_includeExternalInInvite);
+    uiSettings.endGroup();
+    uiSettings.sync();
+    emit includeExternalInInviteChanged();
+}
+
+void SunshineHostManager::detectPublicIp()
+{
+    if (m_publicIpBusy) {
+        return;
+    }
+    m_publicIpBusy = true;
+    emit publicIpBusyChanged();
+    fetchPublicIpFromUrl(QUrl(QStringLiteral("https://api.ipify.org?format=text")),
+                         QUrl(QStringLiteral("https://ifconfig.me/ip")));
+}
+
+void SunshineHostManager::fetchPublicIpFromUrl(const QUrl& url, const QUrl& fallbackUrl)
+{
+    QNetworkRequest request(url);
+    request.setRawHeader("User-Agent", "LuarPlay");
+    QNetworkReply* reply = m_nam->get(request);
+
+    QTimer* timeoutTimer = new QTimer(reply);
+    timeoutTimer->setSingleShot(true);
+    connect(timeoutTimer, &QTimer::timeout, reply, [reply]() {
+        if (reply->isRunning()) {
+            reply->abort();
+        }
+    });
+    timeoutTimer->start(4000);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, timeoutTimer, fallbackUrl]() {
+        timeoutTimer->stop();
+        const QString body = QString::fromUtf8(reply->readAll()).trimmed();
+        const bool ok = (reply->error() == QNetworkReply::NoError) && isValidIpLiteral(body);
+        reply->deleteLater();
+
+        if (ok) {
+            const QString cleaned = stripIpv6Brackets(body);
+            if (m_publicIp != cleaned) {
+                m_publicIp = cleaned;
+                emit publicIpChanged();
+            }
+            if (m_customExternalHost.trimmed().isEmpty()) {
+                setCustomExternalHost(cleaned);
+            }
+            m_publicIpBusy = false;
+            emit publicIpBusyChanged();
+            setInviteFeedback(tr("IP público detetado: %1. Marque «Incluir IP da operadora / externo» para adicioná-lo ao convite.").arg(cleaned));
+            return;
+        }
+
+        if (fallbackUrl.isValid()) {
+            fetchPublicIpFromUrl(fallbackUrl, QUrl());
+            return;
+        }
+
+        m_publicIpBusy = false;
+        emit publicIpBusyChanged();
+        setInviteFeedback(tr("Não foi possível detetar o IP público agora. Pode escrevê-lo manualmente ou usar um DDNS."));
+    });
+}
+
 void SunshineHostManager::createInvite()
 {
     refreshNetworkAddresses();
-    if (m_localIp.isEmpty() && m_tailscaleIp.isEmpty()) {
-        setInviteFeedback(tr("Sem endereço LAN ou Tailscale disponível para gerar convite."));
+
+    QString externalTarget;
+    if (m_includeExternalInInvite) {
+        const QString candidate = !m_customExternalHost.trimmed().isEmpty()
+                ? m_customExternalHost.trimmed()
+                : m_publicIp.trimmed();
+        if (!candidate.isEmpty()) {
+            if (!isValidExternalEndpoint(candidate)) {
+                setInviteFeedback(tr("O IP público ou DDNS indicado é inválido."));
+                return;
+            }
+            externalTarget = stripIpv6Brackets(candidate);
+        }
+    }
+
+    const QString vpnCandidate = (!m_vpnIp.isEmpty() && m_vpnIp != m_localIp && m_vpnIp != m_tailscaleIp)
+            ? m_vpnIp
+            : QString();
+
+    if (m_localIp.isEmpty() && m_tailscaleIp.isEmpty() && vpnCandidate.isEmpty() && externalTarget.isEmpty()) {
+        setInviteFeedback(tr("Sem endereço LAN, Tailscale, VPN ou IP externo disponível para gerar convite."));
         return;
     }
 
@@ -1277,11 +1459,22 @@ void SunshineHostManager::createInvite()
     url.setHost(QStringLiteral("pair"));
 
     QUrlQuery query;
+    QStringList scopeParts;
     if (!m_localIp.isEmpty()) {
         query.addQueryItem(QStringLiteral("lan"), m_localIp);
+        scopeParts.append(tr("LAN"));
     }
     if (!m_tailscaleIp.isEmpty()) {
         query.addQueryItem(QStringLiteral("ts"), m_tailscaleIp);
+        scopeParts.append(tr("Tailscale"));
+    }
+    if (!vpnCandidate.isEmpty()) {
+        query.addQueryItem(QStringLiteral("vpn"), vpnCandidate);
+        scopeParts.append(tr("VPN"));
+    }
+    if (!externalTarget.isEmpty()) {
+        query.addQueryItem(QStringLiteral("wan"), externalTarget);
+        scopeParts.append(tr("Operadora/DDNS"));
     }
     query.addQueryItem(QStringLiteral("port"), QString::number(invitePort));
     query.addQueryItem(QStringLiteral("token"), QString::fromLatin1(m_inviteToken));
@@ -1291,12 +1484,11 @@ void SunshineHostManager::createInvite()
     m_inviteCode = url.toString(QUrl::FullyEncoded);
     m_inviteRemainingSeconds = kInviteDurationSeconds;
     m_inviteHasTailscale = !m_tailscaleIp.isEmpty();
+    m_inviteScopeSummary = tr("Alcance incluído: %1 — uso único por 120s.").arg(scopeParts.join(QStringLiteral(" + ")));
     m_inviteActive = true;
     m_inviteTimer->start();
 
-    setInviteFeedback(m_inviteHasTailscale
-                      ? tr("Convite pronto (LAN + Tailscale) — uso único por 120s.")
-                      : tr("Convite pronto (rede local LAN) — uso único por 120s."));
+    setInviteFeedback(m_inviteScopeSummary);
     emit inviteChanged();
 }
 
@@ -1315,6 +1507,7 @@ void SunshineHostManager::cancelInvite()
     m_inviteToken.clear();
     m_inviteRemainingSeconds = 0;
     m_inviteHasTailscale = false;
+    m_inviteScopeSummary.clear();
     m_inviteFailedAttempts = 0;
 
     if (wasActive) {
@@ -1608,6 +1801,12 @@ void SunshineHostManager::joinInvite(const QString& inviteCode, QObject* compute
     if (!parsed.tailscaleIp.isEmpty() && !candidates.contains(parsed.tailscaleIp)) {
         candidates.append(parsed.tailscaleIp);
     }
+    if (!parsed.vpnIp.isEmpty() && !candidates.contains(parsed.vpnIp)) {
+        candidates.append(parsed.vpnIp);
+    }
+    if (!parsed.wanHost.isEmpty() && !candidates.contains(parsed.wanHost)) {
+        candidates.append(parsed.wanHost);
+    }
 
     setJoinState(true, false, tr("A procurar «%1»…").arg(parsed.name));
 
@@ -1644,7 +1843,7 @@ void SunshineHostManager::joinInvite(const QString& inviteCode, QObject* compute
                 *settled = true;
                 cleanupJoinSession();
                 setJoinState(false, false,
-                             tr("Não foi possível alcançar «%1». Verifique se estão na mesma rede ou no Tailscale e se o convite não expirou.")
+                             tr("Não foi possível alcançar «%1». Verifique LAN, Tailscale, VPN ou o IP público/portas do router e se o convite não expirou.")
                              .arg(m_joinHostName));
             }
         };

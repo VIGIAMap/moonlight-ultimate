@@ -30,6 +30,11 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QString localIp READ localIp NOTIFY localIpChanged)
     Q_PROPERTY(QStringList localIps READ localIps NOTIFY localIpsChanged)
     Q_PROPERTY(QString tailscaleIp READ tailscaleIp NOTIFY tailscaleIpChanged)
+    Q_PROPERTY(QString vpnIp READ vpnIp NOTIFY vpnIpChanged)
+    Q_PROPERTY(QString publicIp READ publicIp NOTIFY publicIpChanged)
+    Q_PROPERTY(bool publicIpBusy READ isPublicIpBusy NOTIFY publicIpBusyChanged)
+    Q_PROPERTY(QString customExternalHost READ customExternalHost WRITE setCustomExternalHost NOTIFY customExternalHostChanged)
+    Q_PROPERTY(bool includeExternalInInvite READ includeExternalInInvite WRITE setIncludeExternalInInvite NOTIFY includeExternalInInviteChanged)
 
     Q_PROPERTY(QString pinFeedback READ pinFeedback NOTIFY pinFeedbackChanged)
     Q_PROPERTY(bool pinBusy READ isPinBusy NOTIFY pinBusyChanged)
@@ -49,6 +54,7 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QString inviteCode READ inviteCode NOTIFY inviteChanged)
     Q_PROPERTY(int inviteRemainingSeconds READ inviteRemainingSeconds NOTIFY inviteChanged)
     Q_PROPERTY(bool inviteHasTailscale READ inviteHasTailscale NOTIFY inviteChanged)
+    Q_PROPERTY(QString inviteScopeSummary READ inviteScopeSummary NOTIFY inviteChanged)
     Q_PROPERTY(QString inviteFeedback READ inviteFeedback NOTIFY inviteFeedbackChanged)
 
     Q_PROPERTY(bool hasPendingPairRequest READ hasPendingPairRequest NOTIFY pendingPairChanged)
@@ -79,6 +85,13 @@ public:
     QString localIp() const { return m_localIp; }
     QStringList localIps() const { return m_localIps; }
     QString tailscaleIp() const { return m_tailscaleIp; }
+    QString vpnIp() const { return m_vpnIp; }
+    QString publicIp() const { return m_publicIp; }
+    bool isPublicIpBusy() const { return m_publicIpBusy; }
+    QString customExternalHost() const { return m_customExternalHost; }
+    void setCustomExternalHost(const QString& host);
+    bool includeExternalInInvite() const { return m_includeExternalInInvite; }
+    void setIncludeExternalInInvite(bool include);
 
     QString pinFeedback() const { return m_pinFeedback; }
     bool isPinBusy() const { return m_pinBusy; }
@@ -96,6 +109,7 @@ public:
     QString inviteCode() const { return m_inviteCode; }
     int inviteRemainingSeconds() const { return m_inviteRemainingSeconds; }
     bool inviteHasTailscale() const { return m_inviteHasTailscale; }
+    QString inviteScopeSummary() const { return m_inviteScopeSummary; }
     QString inviteFeedback() const { return m_inviteFeedback; }
 
     bool hasPendingPairRequest() const { return m_hasPendingPairRequest; }
@@ -133,6 +147,7 @@ public:
     Q_INVOKABLE void syncGamesToSunshine(const QVariantList& games);
     Q_INVOKABLE void createInvite();
     Q_INVOKABLE void cancelInvite();
+    Q_INVOKABLE void detectPublicIp();
     Q_INVOKABLE void approvePendingPair(const QString& username = QString(),
                                         const QString& password = QString(),
                                         bool rememberCredentials = false);
@@ -155,6 +170,11 @@ signals:
     void localIpChanged();
     void localIpsChanged();
     void tailscaleIpChanged();
+    void vpnIpChanged();
+    void publicIpChanged();
+    void publicIpBusyChanged();
+    void customExternalHostChanged();
+    void includeExternalInInviteChanged();
 
     void pinFeedbackChanged();
     void pinBusyChanged();
@@ -206,6 +226,7 @@ private:
     void beginJoinPairing(const QSharedPointer<NvComputer>& computer, int generation);
     void sendJoinPairRequest(const QString& targetHost, const QString& pin, int generation);
     void cleanupJoinSession();
+    void fetchPublicIpFromUrl(const QUrl& url, const QUrl& fallbackUrl);
 
     QNetworkRequest createLocalApiRequest(const QString& path,
                                           const QString& username,
@@ -222,6 +243,11 @@ private:
     QString m_localIp;
     QStringList m_localIps;
     QString m_tailscaleIp;
+    QString m_vpnIp;
+    QString m_publicIp;
+    bool m_publicIpBusy = false;
+    QString m_customExternalHost;
+    bool m_includeExternalInInvite = false;
 
     QString m_pinFeedback;
     bool m_pinBusy = false;
@@ -241,6 +267,7 @@ private:
     QByteArray m_inviteToken;
     int m_inviteRemainingSeconds = 0;
     bool m_inviteHasTailscale = false;
+    QString m_inviteScopeSummary;
     QString m_inviteFeedback;
     int m_inviteFailedAttempts = 0;
 
