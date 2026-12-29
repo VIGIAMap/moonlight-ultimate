@@ -14,7 +14,21 @@
   <a href="https://github.com/VIGIAMap/moonlight-ultimate/actions/workflows/build-android.yml"><img src="https://img.shields.io/github/actions/workflow/status/VIGIAMap/moonlight-ultimate/build-android.yml?branch=master&label=Android%20APK" alt="Android Build" /></a>
   <a href="https://github.com/VIGIAMap/moonlight-ultimate/actions/workflows/build-web.yml"><img src="https://img.shields.io/github/actions/workflow/status/VIGIAMap/moonlight-ultimate/build-web.yml?branch=master&label=Web%20(Experimental)" alt="Web Build" /></a>
   <a href="https://github.com/VIGIAMap/moonlight-ultimate/releases"><img src="https://img.shields.io/github/v/release/VIGIAMap/moonlight-ultimate?label=Release" alt="Latest Release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-35D6E8" alt="GPLv3 License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-E52535" alt="GPLv3 License" /></a>
+</p>
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/launcher-home.png" width="49%" alt="Luar Play Desktop — Início (tema Crimson, layout 2 colunas)" />
+  <img src="docs/images/launcher-graphics.png" width="49%" alt="Luar Play Desktop — Gráficos e Streaming (coluna única, stepper de FPS e switches)" />
+</p>
+
+<p align="center">
+  <sub><strong>Esquerda:</strong> Início (<code>v6.2.0-ultimate.17</code>) — layout 2 colunas, tema padrão <strong>Crimson</strong>, Hero Banner <em>PRONTO A JOGAR</em>, prompts dinâmicos e botão <code>▶ JOGAR</code>.<br/>
+  <strong>Direita:</strong> Gráficos e Streaming — botões segmentados, switches modernos, stepper de FPS (<code>30 | 60 | − FPS + | 120</code>) e <em>Opções Avançadas</em> expansíveis.</sub>
 </p>
 
 ---
@@ -37,20 +51,21 @@ Todas as versões oficiais do **Luar Play** estão em **[GitHub Releases](https:
 
 ## Funcionalidades / Features
 
-### Luar Play Desktop (Windows · Linux · macOS)
-- **Host + Cliente num só launcher:** gere o [Sunshine](https://github.com/LizardByte/Sunshine) local como *sidecar* (iniciar/parar, IPs LAN e Tailscale, API local `127.0.0.1:47990`).
-- **Pareamento 1-Clique estilo Parsec (`luar://pair`):** gera link de uso único e **QR Code offline ISO/IEC 18004** (sem dependências externas) para ligar outro PC ou telemóvel em 1 toque, com credenciais cifradas via **Windows DPAPI**.
-- **Biblioteca Local com capas reais (`Steam`, `Epic` & `GOG`):** grelha de posters e vista de lista, cartões visuais das Lojas instaladas (`Steam Big Picture`, `Steam`, `Epic Games`, `GOG Galaxy`) e sincronização de **capas PNG** para o Sunshine (visíveis também no APK Android).
-- **Overlay Local sem injeção (`Ctrl + Shift + O`):** CPU %, RAM GB, Hz e cronómetro da sessão sem injetar DLLs em jogos com anti-cheat.
-- **Otimizador PC & Modo Jogo Seguro:** deteta automaticamente o hardware de **qualquer PC da comunidade** (OS, CPU, RAM, GPU NVIDIA/AMD/Intel + encoder, Desktop vs. Portátil/Bateria, plano de energia, Ethernet/Wi-Fi, Game Mode, Game DVR, HAGS e `%TEMP%`), oferece benchmark DNS nativo e **zero executáveis de terceiros**.
-- **Design System unificado (14 tokens):** 4 temas ao vivo (*Luar Cyan*, *Obsidian*, *Ember*, *Paper*), indicador *Stream Fit*, *What's New* e diagnóstico seguro sem expor palavras-passe ou tokens.
-- **Auto-atualizador via GitHub Releases:** separa automaticamente releases Desktop (`v6.2.0-ultimate.*`) e Android (`android-12.2-ultimate.*`).
+### Luar Play Desktop (Windows · Linux · macOS) — `v6.2.0-ultimate.17`
+- **Novo Launcher de 2 colunas & Design System (14 tokens / 5 temas):** sidebar limpa sem barra superior, Hero Banner *PRONTO A JOGAR* com degradê escuro, painel **Gráficos e Streaming** em coluna única com botões segmentados, switches e stepper de FPS (`30 | 60 | − FPS + | 120`), barra fixa `▶ JOGAR` e **5 temas ao vivo** (*Crimson* padrão, *Luar Cyan*, *Obsidian*, *Ember*, *Paper*).
+- **Host + Cliente num só launcher:** gere o [Sunshine](https://github.com/LizardByte/Sunshine) local como *sidecar* (iniciar/parar, Checklist do Host `4/4`, API local `127.0.0.1:47990`).
+- **Pareamento 1-Clique multi-endereço (`luar://pair`):** gera link de uso único e **QR Code offline ISO/IEC 18004** suportando **LAN**, **Tailscale**, **VPN secundária (ZeroTier/WireGuard)** e (opcional/opt-in) **IP público da operadora ou DDNS** com aviso sobre portas/CGNAT; credenciais cifradas via **Windows DPAPI**.
+- **4 Presets Rápidos & Prompts dinâmicos SDL:** *Telemóvel (720p60)*, *Portátil/Deck (1080p60)*, *TV 4K HDR (2160p60)* e *Competitivo (1080p120)*, mais deteção automática de comandos **Xbox / PlayStation / Steam Deck / Nintendo / PC**.
+- **Biblioteca Local com capas reais e capas personalizadas:** grelha/lista de jogos `Steam`, `Epic` & `GOG`, seleção manual de capa PNG e sincronização live para o Sunshine (visível também no APK Android).
+- **Overlay Local v2 sem injeção (`Ctrl + Shift + O` / Menu rápido `Ctrl + Shift + M`):** CPU %, RAM GB, Hz, cronómetro, modo compacto/completo, opacidade ajustável e 4 temas sem injetar DLLs.
+- **Backup/Restauro JSON seguro** (exclui credenciais), **Otimizador PC & Modo Jogo Seguro** para qualquer hardware da comunidade e **Instalador Windows MSI/WiX + auto-atualizador com UAC**.
 - **Motor de streaming Moonlight completo:** descodificação acelerada por hardware (H.264, HEVC, AV1), YUV 4:4:4, HDR, som surround 7.1, multitouch e suporte até 16 comandos.
 
-### Luar Play Android (`Luar-Play.apk`)
-- Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV).
-- Emparelhamento 1-clique via links e **QR Code `luar://pair`** do Desktop.
-- 4 temas unificados, Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico TCP e atualizador in-app com verificação **SHA-256** (`per_page=50`).
+### Luar Play Android (`Luar-Play.apk`) — `android-12.2-ultimate.27`
+- **Novo visual alinhado com o Desktop:** Hero Card *PRONTO A JOGAR* com degradê carmesim → grafite, specs ao vivo, marcadores de acento nas secções e abas em pílula nas Definições sincronizadas com os **5 temas** (*Crimson* padrão, *Luar Cyan*, *Obsidian*, *Ember*, *Paper*).
+- **Leitor de QR Code offline integrado** no diálogo `CONVITE` (permissão de câmara pedida apenas ao usar, lanterna e compatibilidade com Android TV) + suporte completo a **convites multi-endereço (`lan`, `ts`, `vpn`, `wan`/DDNS)** testados em paralelo.
+- **4 Presets Rápidos de 1 toque** + **prompts dinâmicos Bluetooth/USB** (*Xbox / PlayStation / Switch / Toque*) com deteção hot-plug em tempo real.
+- Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV), sincronização ao vivo de jogos e capas placeholder (`Sinc.`), Menu Rápido nos controlos virtuais, pesquisa, Wake-on-LAN direto, diagnóstico TCP e atualizador in-app com verificação **SHA-256**.
 - Documentação dedicada: [android/README.md](android/README.md) · [android/ULTIMATE.md](android/ULTIMATE.md).
 
 ### Luar Play Web & WebRTC Bridge *(Experimental — MVP)*
