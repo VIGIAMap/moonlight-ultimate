@@ -927,10 +927,13 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         LuarTheme.Palette p = LuarTheme.current(this);
         View card = findViewById(R.id.ultimateHeroCard);
         if (card != null) {
-            GradientDrawable bg = new GradientDrawable();
+            int heroStart = LuarTheme.THEME_CRIMSON.equals(p.id) ? 0xFF2B1115
+                    : (LuarTheme.THEME_EMBER.equals(p.id) ? 0xFF3B1C54 : p.surfaceHover);
+            GradientDrawable bg = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[] { heroStart, p.surface });
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dpToPx(12));
-            bg.setColor(p.surface);
             bg.setStroke(Math.max(1, dpToPx(1)), p.borderStrong);
             card.setBackground(bg);
         }
