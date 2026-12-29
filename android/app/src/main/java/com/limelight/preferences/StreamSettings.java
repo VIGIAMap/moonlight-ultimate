@@ -14,6 +14,7 @@ import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Vibrator;
@@ -89,12 +90,29 @@ public class StreamSettings extends Activity {
         ).commitAllowingStateLoss();
     }
 
+    private GradientDrawable createTabDrawable(int fillColor, int strokeColor) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setCornerRadius(14f * getResources().getDisplayMetrics().density);
+        d.setColor(fillColor);
+        d.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), strokeColor);
+        return d;
+    }
+
     private void applyActiveTheme() {
         LuarTheme.Palette p = LuarTheme.current(this);
         LuarTheme.applyWindowChrome(this, p);
         View header = findViewById(R.id.settingsHeader);
         if (header != null) {
             header.setBackgroundColor(p.bgElevated);
+        }
+        View accentBar = findViewById(R.id.settingsHeaderAccentBar);
+        if (accentBar != null) {
+            accentBar.setBackgroundColor(p.accent);
+        }
+        View tabsContainer = findViewById(R.id.settingsTabsContainer);
+        if (tabsContainer != null) {
+            tabsContainer.setBackgroundColor(p.bgElevated);
         }
         updateTabStyles();
     }
@@ -107,11 +125,11 @@ public class StreamSettings extends Activity {
                 continue;
             }
             if (i == currentTabIndex) {
-                tab.setBackgroundResource(R.drawable.ultimate_nav_pill);
-                tab.setTextColor(Color.WHITE);
+                tab.setBackground(createTabDrawable(p.accent, p.accent));
+                tab.setTextColor(p.accentFg);
                 tab.setTypeface(null, Typeface.BOLD);
             } else {
-                tab.setBackgroundResource(R.drawable.ultimate_pill_outline);
+                tab.setBackground(createTabDrawable(p.surface, p.border));
                 tab.setTextColor(p.fgMuted);
                 tab.setTypeface(null, Typeface.NORMAL);
             }

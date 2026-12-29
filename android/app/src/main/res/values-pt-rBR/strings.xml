@@ -390,7 +390,10 @@ Internet disponível: %2$s
     <string name="ultimate_whats_new_pref_title">Ver novidades</string>
     <string name="ultimate_whats_new_pref_summary">Ver o que mudou nesta versão.</string>
     <string name="ultimate_whats_new_title">Novidades do Luar Play %1$s</string>
-    <string name="ultimate_whats_new_body">• Leitor de QR Code offline integrado no diálogo CONVITE (com lanterna, permissão sob demanda e compatibilidade com Android TV).\n• Convites multi-endereço alinhados com o Desktop v6.2.0-ultimate.15: LAN, Tailscale, ZeroTier/VPN e IP público da operadora / DDNS testados em paralelo.\n• 4 Presets Rápidos de 1 toque na Home e prompts dinâmicos de controle (Xbox / PlayStation / Switch / Toque).</string>
+    <string name="ultimate_hero_title">PRONTO PARA JOGAR</string>
+    <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
+    <string name="ultimate_section_presets">PRESETS RÁPIDOS</string>
+    <string name="ultimate_whats_new_body">• Novo visual do Launcher: Hero Card «PRONTO PARA JOGAR» com specs ao vivo, botões rápidos Ler QR Code e Convite, e marcadores de destaque nas seções.\n• Cabeçalho e abas em pílula nas Definições sincronizados com os 4 temas (Luar Cyan, Obsidian, Ember, Paper).\n• Inclui leitor de QR Code offline e convites multi-endereço (LAN / Tailscale / VPN / WAN e DDNS).</string>
     <string name="ultimate_preset_mobile_chip">Celular · 720p</string>
     <string name="ultimate_preset_portable_chip">Wi-Fi · 1080p60</string>
     <string name="ultimate_preset_tv4k_chip">TV 4K HDR</string>
