@@ -175,14 +175,14 @@ ApplicationWindow {
         }
     }
 
-    // Moonlight Ultimate launcher shell. The existing StackView remains the
-    // owner of host, game, settings and streaming navigation.
+    // Luar Play launcher shell inspired by Clancy Launcher: clean sidebar with
+    // left accent bar, "READY TO PLAY" hero banner, and fixed bottom action bar.
     Rectangle {
         id: ultimateSidebar
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: Math.max(204, Math.min(255, window.width * 0.166))
+        width: Math.max(210, Math.min(248, window.width * 0.165))
         color: luarTheme.bgElevated
         border.color: luarTheme.border
         border.width: 1
@@ -190,13 +190,13 @@ ApplicationWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: 14
             spacing: 4
 
             Row {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 60
-                spacing: 10
+                Layout.preferredHeight: 62
+                spacing: 12
                 Image {
                     width: 40
                     height: 40
@@ -208,18 +208,18 @@ ApplicationWindow {
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
                     Label {
                         text: "LUAR PLAY"
                         color: luarTheme.fg
-                        font.pixelSize: 16
+                        font.pixelSize: 17
                         font.bold: true
+                        font.letterSpacing: 0.6
                     }
                     Label {
-                        text: "HOST & CLIENTE"
-                        color: luarTheme.accent
-                        font.pixelSize: 10
-                        font.letterSpacing: 2
-                        font.bold: true
+                        text: "v" + SystemProperties.versionString
+                        color: luarTheme.fgSubtle
+                        font.pixelSize: 11
                     }
                 }
             }
@@ -227,19 +227,8 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
+                Layout.bottomMargin: 8
                 color: luarTheme.border
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: "MENU PRINCIPAL"
-                color: luarTheme.fgSubtle
-                font.pixelSize: 10
-                font.bold: true
-                font.letterSpacing: 1.5
-                leftPadding: 8
-                topPadding: 10
-                bottomPadding: 4
             }
 
             Repeater {
@@ -255,31 +244,43 @@ ApplicationWindow {
 
                 delegate: ItemDelegate {
                     Layout.fillWidth: true
-                    implicitHeight: 40
+                    implicitHeight: 42
+                    leftPadding: 14
                     highlighted: (modelData.page === "home" && stackView.currentItem instanceof PcView) ||
                                  (modelData.page === "games" && (stackView.currentItem instanceof AppView || stackView.currentItem instanceof LocalGamesView)) ||
                                  (modelData.page === "host" && stackView.currentItem instanceof HostView) ||
                                  (modelData.page === "optimizer" && stackView.currentItem instanceof OptimizerView) ||
                                  (modelData.page === "settings" && stackView.currentItem instanceof SettingsView)
                     background: Rectangle {
-                        radius: 9
+                        radius: 10
                         color: parent.highlighted ? luarTheme.surfaceHover : (parent.hovered ? luarTheme.surface : "transparent")
-                        border.width: parent.highlighted ? 1 : 0
-                        border.color: luarTheme.accent
+
+                        Rectangle {
+                            width: 3
+                            height: 22
+                            radius: 2
+                            color: luarTheme.accent
+                            anchors.left: parent.left
+                            anchors.leftMargin: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: parent.parent.highlighted
+                        }
                     }
                     contentItem: Row {
                         spacing: 12
                         Label {
                             text: modelData.glyph
                             color: parent.parent.highlighted ? luarTheme.accent : luarTheme.fgMuted
-                            font.pixelSize: 18
+                            font.pixelSize: 17
                             width: 22
+                            horizontalAlignment: Text.AlignHCenter
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Label {
                             text: modelData.title
-                            color: luarTheme.fg
+                            color: parent.parent.highlighted ? luarTheme.fg : luarTheme.fgMuted
                             font.pixelSize: 13
+                            font.bold: parent.parent.highlighted
                             elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -309,163 +310,367 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: luarTheme.border
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                implicitHeight: 46
-                radius: 10
-                color: sidebarBrandMouse.containsMouse ? luarTheme.surface : "transparent"
+                Layout.preferredHeight: 38
+                radius: 9
+                color: themeBtnArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface
+                border.color: luarTheme.borderStrong
+                border.width: 1
 
                 Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
-                    spacing: 10
-                    Image {
-                        width: 34
-                        height: 34
-                        source: "qrc:/res/moonlight.svg"
-                        sourceSize.width: 68
-                        sourceSize.height: 68
-                        smooth: true
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Label {
+                        text: "◐"
+                        color: luarTheme.accent
+                        font.pixelSize: 13
                         anchors.verticalCenter: parent.verticalCenter
                     }
-                    Column {
+                    Label {
+                        text: qsTr("Aparência / Tema")
+                        color: luarTheme.fg
+                        font.pixelSize: 12
+                        font.bold: true
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        Label {
-                            text: "LUAR PLAY"
-                            color: luarTheme.fg
-                            font.pixelSize: 11
-                            font.bold: true
-                        }
-                        Label {
-                            text: "v" + SystemProperties.versionString + " · " + qsTr("Tema")
-                            color: luarTheme.fgSubtle
-                            font.pixelSize: 10
-                        }
                     }
                 }
 
                 MouseArea {
-                    id: sidebarBrandMouse
+                    id: themeBtnArea
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: window.openThemeDialog()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                Layout.preferredHeight: 38
+                radius: 9
+                color: supportBtnArea.containsMouse ? luarTheme.surfaceHover : "transparent"
+                border.color: luarTheme.borderStrong
+                border.width: 1
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Label {
+                        text: "♡"
+                        color: luarTheme.accent
+                        font.pixelSize: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Label {
+                        text: qsTr("Apoiar / GitHub")
+                        color: luarTheme.fg
+                        font.pixelSize: 12
+                        font.bold: true
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id: supportBtnArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: SunshineHostManager.openSupportPage()
                 }
             }
         }
     }
 
-    // Dashboard title, context, and dynamic SDL controller prompt pill
-    RowLayout {
+    // Clancy-style "READY TO PLAY" Hero Banner with live specs & quick actions
+    Rectangle {
         id: ultimateHeader
         anchors.left: ultimateSidebar.right
-        anchors.leftMargin: 28
+        anchors.leftMargin: 16
         anchors.top: parent.top
-        anchors.topMargin: 18
-        anchors.right: ultimateRightPanel.left
-        anchors.rightMargin: 20
-        spacing: 12
+        anchors.topMargin: 12
+        anchors.right: (window.width > 1100) ? ultimateRightPanel.left : parent.right
+        anchors.rightMargin: 16
+        height: 128
+        radius: 12
+        color: luarTheme.surface
+        border.color: luarTheme.border
+        border.width: 1
+        clip: true
         visible: window.isDashboardPage
         z: 1
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            Label {
-                text: "Bem-vindo ao Luar Play"
-                color: luarTheme.fg
-                font.pixelSize: 25
-                font.bold: true
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-            Label {
-                text: "O teu centro tudo-em-um de streaming de jogos — cliente e host."
-                color: luarTheme.fgMuted
-                font.pixelSize: 12
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
+        // Left vertical accent bar
+        Rectangle {
+            width: 4
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            color: luarTheme.accent
         }
 
-        Rectangle {
-            id: promptPill
-            radius: 10
-            color: promptArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
-            border.color: SdlGamepadKeyNavigation.connectedGamepadCount > 0 ? luarTheme.accent : luarTheme.border
-            border.width: 1
-            implicitWidth: promptRow.implicitWidth + 20
-            implicitHeight: 34
+        // Subtle brand watermark on the right
+        Image {
+            width: 148
+            height: 148
+            source: "qrc:/res/moonlight.svg"
+            sourceSize.width: 256
+            sourceSize.height: 256
+            opacity: 0.08
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            smooth: true
+        }
 
-            property string activeStyle: SdlGamepadKeyNavigation.promptStyle
-            property string styleTag: activeStyle === "playstation" ? "PS"
-                                    : (activeStyle === "xbox" ? "XBOX"
-                                    : (activeStyle === "steamdeck" ? "DECK"
-                                    : (activeStyle === "nintendo" ? "SWITCH" : "PC")))
-            property string hintsText: activeStyle === "playstation" ? qsTr("✕ Abrir · ○ Voltar · △ Def.")
-                                     : (activeStyle === "xbox" || activeStyle === "steamdeck" ? qsTr("A Abrir · B Voltar · Y Def.")
-                                     : (activeStyle === "nintendo" ? qsTr("B Abrir · A Voltar · X Def.")
-                                     : qsTr("Enter Abrir · Ctrl+Shift+M Overlay")))
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 22
+            anchors.rightMargin: 16
+            anchors.topMargin: 12
+            anchors.bottomMargin: 12
+            spacing: 4
 
-            Row {
-                id: promptRow
-                anchors.centerIn: parent
-                spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
 
-                Rectangle {
-                    radius: 5
-                    color: luarTheme.accent
-                    implicitWidth: styleTagLbl.implicitWidth + 10
-                    implicitHeight: 18
-                    anchors.verticalCenter: parent.verticalCenter
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
 
                     Label {
-                        id: styleTagLbl
-                        anchors.centerIn: parent
-                        text: promptPill.styleTag + (SdlGamepadKeyNavigation.manualPromptStyle === "auto" ? " · AUTO" : "")
-                        color: luarTheme.accentFg
-                        font.pixelSize: 9
+                        text: qsTr("PRONTO A JOGAR")
+                        color: luarTheme.fg
+                        font.pixelSize: 21
                         font.bold: true
+                        font.letterSpacing: 0.5
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: "Luar Play v" + SystemProperties.versionString + " · " + qsTr("Streaming Host & Cliente de baixa latência")
+                        color: luarTheme.fgMuted
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
                     }
                 }
 
-                Label {
-                    text: promptPill.hintsText
-                    color: luarTheme.fgMuted
-                    font.pixelSize: 10
-                    anchors.verticalCenter: parent.verticalCenter
+                Rectangle {
+                    id: promptPill
+                    radius: 10
+                    color: promptArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+                    border.color: SdlGamepadKeyNavigation.connectedGamepadCount > 0 ? luarTheme.accent : luarTheme.borderStrong
+                    border.width: 1
+                    implicitWidth: promptRow.implicitWidth + 18
+                    implicitHeight: 30
+
+                    property string activeStyle: SdlGamepadKeyNavigation.promptStyle
+                    property string styleTag: activeStyle === "playstation" ? "PS"
+                                            : (activeStyle === "xbox" ? "XBOX"
+                                            : (activeStyle === "steamdeck" ? "DECK"
+                                            : (activeStyle === "nintendo" ? "SWITCH" : "PC")))
+                    property string hintsText: activeStyle === "playstation" ? qsTr("✕ Abrir · ○ Voltar")
+                                             : (activeStyle === "xbox" || activeStyle === "steamdeck" ? qsTr("A Abrir · B Voltar")
+                                             : (activeStyle === "nintendo" ? qsTr("B Abrir · A Voltar")
+                                             : qsTr("Enter Abrir")))
+
+                    Row {
+                        id: promptRow
+                        anchors.centerIn: parent
+                        spacing: 7
+
+                        Rectangle {
+                            radius: 5
+                            color: luarTheme.accent
+                            implicitWidth: styleTagLbl.implicitWidth + 8
+                            implicitHeight: 17
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Label {
+                                id: styleTagLbl
+                                anchors.centerIn: parent
+                                text: promptPill.styleTag + (SdlGamepadKeyNavigation.manualPromptStyle === "auto" ? " · AUTO" : "")
+                                color: luarTheme.accentFg
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+
+                        Label {
+                            text: promptPill.hintsText
+                            color: luarTheme.fgMuted
+                            font.pixelSize: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: promptArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: SdlGamepadKeyNavigation.cycleManualPromptStyle()
+                    }
+
+                    ToolTip.visible: promptArea.containsMouse
+                    ToolTip.text: (SdlGamepadKeyNavigation.activeControllerName.length > 0
+                                   ? SdlGamepadKeyNavigation.activeControllerName + " — "
+                                   : "") + qsTr("Clique para alternar ícones (Auto / Xbox / PS / Deck / PC)")
                 }
             }
 
-            MouseArea {
-                id: promptArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: SdlGamepadKeyNavigation.cycleManualPromptStyle()
+            // Live hardware / stream specs row
+            Row {
+                Layout.fillWidth: true
+                spacing: 12
+                clip: true
+
+                Label {
+                    text: "● " + StreamingPreferences.width + "×" + StreamingPreferences.height + " · " + StreamingPreferences.fps + " FPS"
+                    color: luarTheme.ok
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                Label {
+                    text: "● " + (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + " Mbps"
+                    color: luarTheme.accent
+                    font.pixelSize: 11
+                }
+                Label {
+                    visible: SunshineHostManager.localIp.length > 0
+                    text: "● LAN " + SunshineHostManager.localIp
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 11
+                }
+                Label {
+                    visible: SunshineHostManager.tailscaleIp.length > 0
+                    text: "● Tailscale"
+                    color: luarTheme.ok
+                    font.pixelSize: 11
+                }
+                Label {
+                    text: SunshineHostManager.running ? qsTr("● Host Ativo") : qsTr("● Host Parado")
+                    color: SunshineHostManager.running ? luarTheme.ok : luarTheme.fgSubtle
+                    font.pixelSize: 11
+                }
             }
 
-            ToolTip.visible: promptArea.containsMouse
-            ToolTip.text: (SdlGamepadKeyNavigation.activeControllerName.length > 0
-                           ? SdlGamepadKeyNavigation.activeControllerName + " — "
-                           : "") + qsTr("Clique para alternar ícones (Auto / Xbox / PS / Deck / PC)")
+            // Compact Hero quick action buttons
+            Row {
+                Layout.topMargin: 2
+                spacing: 8
+
+                Rectangle {
+                    implicitWidth: inviteQuickLbl.implicitWidth + 22
+                    implicitHeight: 28
+                    radius: 7
+                    color: inviteQuickArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+                    border.color: luarTheme.borderStrong
+                    border.width: 1
+                    Label {
+                        id: inviteQuickLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Entrar por Convite")
+                        color: luarTheme.fg
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: inviteQuickArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.openJoinInviteDialog("")
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: addPcQuickLbl.implicitWidth + 22
+                    implicitHeight: 28
+                    radius: 7
+                    color: addPcQuickArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+                    border.color: luarTheme.borderStrong
+                    border.width: 1
+                    Label {
+                        id: addPcQuickLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Adicionar PC")
+                        color: luarTheme.fg
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: addPcQuickArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: addPcDialog.open()
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: ovlQuickLbl.implicitWidth + 22
+                    implicitHeight: 28
+                    radius: 7
+                    color: ovlQuickArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+                    border.color: LocalGameOverlay.visible ? luarTheme.accent : luarTheme.borderStrong
+                    border.width: 1
+                    Label {
+                        id: ovlQuickLbl
+                        anchors.centerIn: parent
+                        text: LocalGameOverlay.visible ? qsTr("Overlay (ON)") : qsTr("Overlay Local")
+                        color: LocalGameOverlay.visible ? luarTheme.accent : luarTheme.fg
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: ovlQuickArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: LocalGameOverlay.toggle()
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: diagQuickLbl.implicitWidth + 22
+                    implicitHeight: 28
+                    radius: 7
+                    color: diagQuickArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+                    border.color: luarTheme.borderStrong
+                    border.width: 1
+                    Label {
+                        id: diagQuickLbl
+                        anchors.centerIn: parent
+                        text: window.diagCopied ? qsTr("Copiado!") : qsTr("Diagnóstico")
+                        color: window.diagCopied ? luarTheme.ok : luarTheme.fgMuted
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: diagQuickArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            SunshineHostManager.copyText(SunshineHostManager.buildDiagnosticsReport())
+                            window.diagCopied = true
+                            diagResetTimer.restart()
+                        }
+                    }
+                }
+            }
         }
     }
 
     // Launcher search (mockup): filters PcView/AppView delegates by name via
-    // their `searchFilter` property. No-op on pages without that property
-    // (e.g. Settings). The underlying models are untouched, so item indices
-    // used by pairing/stream actions stay valid.
+    // their `searchFilter` property.
     TextField {
         id: ultimateSearch
         anchors.top: parent.top
-        anchors.topMargin: 18
+        anchors.topMargin: 12
         anchors.right: parent.right
         anchors.rightMargin: 16
         width: 266
@@ -480,17 +685,16 @@ ApplicationWindow {
         }
     }
 
-    // Live client-side stream preferences. Values come from the existing
-    // StreamingPreferences object; no host or performance metrics are fabricated.
+    // Live client-side stream preferences.
     Rectangle {
         id: ultimateRightPanel
         width: 266
         anchors.top: parent.top
-        anchors.topMargin: 82
+        anchors.topMargin: 62
         anchors.right: parent.right
         anchors.rightMargin: 16
         anchors.bottom: ultimateFooter.top
-        anchors.bottomMargin: 14
+        anchors.bottomMargin: 10
         radius: 14
         color: luarTheme.bgElevated
         border.color: luarTheme.border
@@ -767,82 +971,109 @@ ApplicationWindow {
         }
     }
 
-    // Shortcuts stay connected to existing Moonlight settings and controls.
+    // Fixed Clancy-style bottom action bar across main pages
     Rectangle {
         id: ultimateFooter
-        height: 76
+        height: 58
         anchors.left: ultimateSidebar.right
-        anchors.leftMargin: 16
         anchors.right: parent.right
-        anchors.rightMargin: 16
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
-        color: "transparent"
-        visible: window.isDashboardPage
-        z: 1
+        color: luarTheme.bgElevated
+        visible: true
+        z: 2
 
-        Row {
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: luarTheme.border
+        }
+
+        RowLayout {
             anchors.fill: parent
-            spacing: 10
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            spacing: 12
 
-            Repeater {
-                model: [
-                    { title: "Desempenho", subtitle: "Overlay de stream", glyph: "▥", action: "performance" },
-                    { title: LocalGameOverlay.visible ? "Overlay Local (ON)" : "Overlay Local", subtitle: LocalGameOverlay.hotkeyLabel, glyph: "◩", action: "localOverlay" },
-                    { title: "Perfis", subtitle: "Resolução e qualidade", glyph: "▰", action: "settings" },
-                    { title: "Jogos Locais", subtitle: "Steam, Epic e GOG", glyph: "♧", action: "localGames" },
-                    { title: "Partilhar PC", subtitle: "Host & Convite", glyph: "◎", action: "host" }
-                ]
+            Rectangle {
+                width: 9
+                height: 9
+                radius: 5
+                color: (stackView.currentItem instanceof HostView && !SunshineHostManager.running)
+                       ? luarTheme.warn : luarTheme.ok
+            }
 
-                delegate: Rectangle {
-                    width: (ultimateFooter.width - 40) / 5
-                    height: ultimateFooter.height
-                    radius: 12
-                    color: luarTheme.bgElevated
-                    border.color: luarTheme.border
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 8
-                        Label {
-                            text: modelData.glyph
-                            color: luarTheme.accent
-                            font.pixelSize: 24
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 38
-                            Label {
-                                text: modelData.title
-                                color: luarTheme.fg
-                                font.pixelSize: 11
-                                font.bold: true
-                                elide: Text.ElideRight
-                            }
-                            Label {
-                                text: modelData.subtitle
-                                color: luarTheme.fgMuted
-                                font.pixelSize: 9
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            if (modelData.action === "performance") {
-                                StreamingPreferences.showPerformanceOverlay = !StreamingPreferences.showPerformanceOverlay
-                                StreamingPreferences.save()
-                            } else if (modelData.action === "localOverlay") {
-                                LocalGameOverlay.toggle()
-                            } else if (modelData.action === "settings") {
-                                navigateTo("qrc:/gui/SettingsView.qml", SettingsView)
-                            } else if (modelData.action === "localGames") {
-                                navigateTo("qrc:/gui/LocalGamesView.qml", LocalGamesView)
-                            } else if (modelData.action === "host") {
-                                navigateTo("qrc:/gui/HostView.qml", HostView)
-                            }
+            Label {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: (stackView.currentItem instanceof HostView)
+                      ? SunshineHostManager.statusText
+                      : (qsTr("Pronto a jogar · %1×%2 · %3 FPS · %4 Mbps")
+                         .arg(StreamingPreferences.width)
+                         .arg(StreamingPreferences.height)
+                         .arg(StreamingPreferences.fps)
+                         .arg((StreamingPreferences.bitrateKbps / 1000).toFixed(0)))
+                color: luarTheme.fgMuted
+                font.pixelSize: 12
+            }
+
+            Rectangle {
+                radius: 6
+                color: luarTheme.surface
+                border.color: luarTheme.borderStrong
+                border.width: 1
+                implicitWidth: keyHintLbl.implicitWidth + 16
+                implicitHeight: 26
+
+                Label {
+                    id: keyHintLbl
+                    anchors.centerIn: parent
+                    text: (stackView.currentItem instanceof SettingsView) ? "Esc" : "Enter"
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+            }
+
+            Rectangle {
+                width: 184
+                height: 38
+                radius: 10
+                color: ctaArea.containsMouse ? Qt.lighter(luarTheme.accent, 1.08) : luarTheme.accent
+                opacity: ctaArea.enabled ? 1.0 : 0.5
+
+                Label {
+                    anchors.centerIn: parent
+                    text: (stackView.currentItem instanceof HostView)
+                          ? qsTr("▶ CRIAR CONVITE")
+                          : ((stackView.currentItem instanceof SettingsView)
+                             ? qsTr("✓ GUARDAR E VOLTAR")
+                             : ((stackView.currentItem instanceof LocalGamesView)
+                                ? qsTr("▶ VER PCS")
+                                : qsTr("▶ JOGAR")))
+                    color: luarTheme.accentFg
+                    font.pixelSize: 13
+                    font.bold: true
+                    font.letterSpacing: 0.4
+                }
+
+                MouseArea {
+                    id: ctaArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: !(stackView.currentItem instanceof HostView) || SunshineHostManager.running
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (stackView.currentItem instanceof HostView) {
+                            SunshineHostManager.createInvite()
+                        } else if (stackView.currentItem instanceof SettingsView) {
+                            StreamingPreferences.save()
+                            goBack()
+                        } else if (stackView.currentItem instanceof LocalGamesView) {
+                            navigateTo(initialView, PcView)
+                        } else {
+                            navigateTo("qrc:/gui/LocalGamesView.qml", LocalGamesView)
                         }
                     }
                 }
@@ -854,9 +1085,9 @@ ApplicationWindow {
         id: stackView
         anchors.fill: parent
         anchors.leftMargin: ultimateSidebar.width + 16
-        anchors.topMargin: window.isDashboardPage ? 82 : 12
+        anchors.topMargin: window.isDashboardPage ? 152 : 10
         anchors.rightMargin: (window.isDashboardPage && window.width > 1100) ? 298 : 16
-        anchors.bottomMargin: window.isDashboardPage ? 96 : 12
+        anchors.bottomMargin: 68
         clip: true
         focus: true
 
@@ -1008,9 +1239,9 @@ ApplicationWindow {
 
     header: ToolBar {
         id: toolBar
-        height: 60
-        anchors.topMargin: 5
-        anchors.bottomMargin: 5
+        height: 44
+        anchors.topMargin: 2
+        anchors.bottomMargin: 2
         Material.background: luarTheme.bgElevated
 
         Label {
@@ -1860,7 +2091,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Convites multi-endereço: agora suporta LAN, Tailscale, ZeroTier/VPN e (opcional) IP público da operadora ou DDNS — testados em paralelo.\n• Botão «Detetar IP Público» opt-in no Host com aviso sobre encaminhamento de portas e CGNAT.\n• Compatibilidade total com o novo leitor de QR Code integrado no Luar Play Android (12.2-ultimate.25).")
+                text: qsTr("• Novo visual do Launcher (estilo painel moderno): Sidebar limpa com barra vertical de acento, Hero Banner «PRONTO A JOGAR» com especificações ao vivo e barra fixa de ação «▶ JOGAR» no rodapé.\n• Novo painel de Perfil Rápido e Imagem no topo das Definições com botões segmentados de Perfil, Modo de Janela e FPS.\n• Inclui convites multi-endereço (LAN, Tailscale, VPN e IP da operadora/DDNS) e compatibilidade com o leitor de QR Code do Luar Play Android.")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
