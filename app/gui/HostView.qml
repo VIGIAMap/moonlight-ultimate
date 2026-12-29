@@ -17,6 +17,8 @@ Flickable {
 
     property bool lanCopied: false
     property bool tailscaleCopied: false
+    property bool vpnCopied: false
+    property bool publicIpCopied: false
     property bool inviteCopied: false
     property bool hostDiagCopied: false
     property string credsFeedback: ""
@@ -29,17 +31,28 @@ Flickable {
         }
     }
 
+    function syncExternalHostField() {
+        if (typeof externalHostField !== "undefined" && externalHostField &&
+            !externalHostField.activeFocus &&
+            externalHostField.text !== SunshineHostManager.customExternalHost) {
+            externalHostField.text = SunshineHostManager.customExternalHost
+        }
+    }
+
     Component.onCompleted: {
         SunshineHostManager.refreshStatus()
         if (SunshineHostManager.savedUsername.length > 0) {
             sunshineUserField.text = SunshineHostManager.savedUsername
         }
+        externalHostField.text = SunshineHostManager.customExternalHost
         SunshineHostManager.runningChanged.connect(hostPage.maybeAutoFetchApps)
+        SunshineHostManager.customExternalHostChanged.connect(hostPage.syncExternalHostField)
         hostPage.maybeAutoFetchApps()
     }
 
     Component.onDestruction: {
         SunshineHostManager.runningChanged.disconnect(hostPage.maybeAutoFetchApps)
+        SunshineHostManager.customExternalHostChanged.disconnect(hostPage.syncExternalHostField)
     }
 
     Timer {
@@ -48,6 +61,8 @@ Flickable {
         onTriggered: {
             hostPage.lanCopied = false
             hostPage.tailscaleCopied = false
+            hostPage.vpnCopied = false
+            hostPage.publicIpCopied = false
             hostPage.inviteCopied = false
             hostPage.hostDiagCopied = false
         }
@@ -345,9 +360,49 @@ Flickable {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Envie um link de uso único para outra pessoa ligar-se sem digitar PIN de 4 dígitos. Quando ela colar o convite, aparece um pop-up para você clicar em «Aceitar Ligação».")
+                    text: qsTr("Envie um link ou QR Code de uso único para outra pessoa ligar-se sem digitar PIN de 4 dígitos. Suporta LAN, Tailscale, ZeroTier/VPN e (opcional) IP público da operadora ou DDNS.")
                     color: luarTheme.fgMuted
                     font.pixelSize: 12
+                }
+
+                CheckBox {
+                    id: includeExternalCheck
+                    checked: SunshineHostManager.includeExternalInInvite
+                    text: qsTr("Incluir IP da operadora / externo (WAN / DDNS)")
+                    onToggled: SunshineHostManager.includeExternalInInvite = checked
+                }
+
+                Column {
+                    width: parent.width
+                    visible: SunshineHostManager.includeExternalInInvite
+                    spacing: 6
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+
+                        TextField {
+                            id: externalHostField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("IP público ou DDNS (ex.: casa.duckdns.org)")
+                            selectByMouse: true
+                            onTextEdited: SunshineHostManager.customExternalHost = text
+                        }
+
+                        Button {
+                            text: SunshineHostManager.publicIpBusy ? qsTr("A detetar…") : qsTr("Detetar IP Público")
+                            enabled: !SunshineHostManager.publicIpBusy
+                            onClicked: SunshineHostManager.detectPublicIp()
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Nota: usar o IP da operadora sem Tailscale/VPN exige encaminhamento de portas no router (TCP 47984, 47989, 47990, 47995, 48010 + UDP 47998–48000) e operadora sem CGNAT.")
+                        color: luarTheme.warn
+                        font.pixelSize: 11
+                    }
                 }
 
                 Flow {
@@ -439,9 +494,11 @@ Flickable {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            text: SunshineHostManager.inviteHasTailscale
-                                  ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale (Internet sem abrir portas).")
-                                  : qsTr("Alcance incluído: Rede local (LAN). Instale o Tailscale para jogar pela Internet sem abrir portas.")
+                            text: SunshineHostManager.inviteScopeSummary.length > 0
+                                  ? SunshineHostManager.inviteScopeSummary
+                                  : (SunshineHostManager.inviteHasTailscale
+                                     ? qsTr("Alcance incluído: Rede local (LAN) + Tailscale.")
+                                     : qsTr("Alcance incluído: Rede local (LAN)."))
                             color: SunshineHostManager.inviteHasTailscale ? luarTheme.ok : luarTheme.fgMuted
                             font.pixelSize: 11
                         }
@@ -847,6 +904,111 @@ Flickable {
                                 copyResetTimer.restart()
                             } else {
                                 SunshineHostManager.openTailscalePage()
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    visible: SunshineHostManager.vpnIp.length > 0
+                    color: luarTheme.border
+                }
+
+                // Secondary VPN (ZeroTier / WireGuard) row
+                Row {
+                    width: parent.width
+                    spacing: 12
+                    visible: SunshineHostManager.vpnIp.length > 0
+
+                    Column {
+                        width: parent.width - copyVpnBtn.width - 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        Label {
+                            text: qsTr("Outra VPN detetada (ZeroTier / WireGuard)")
+                            color: luarTheme.ok
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Label {
+                            text: SunshineHostManager.vpnIp
+                            color: luarTheme.fg
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+                    }
+
+                    Button {
+                        id: copyVpnBtn
+                        text: hostPage.vpnCopied ? qsTr("Copiado!") : qsTr("Copiar IP VPN")
+                        onClicked: {
+                            SunshineHostManager.copyText(SunshineHostManager.vpnIp)
+                            hostPage.vpnCopied = true
+                            hostPage.lanCopied = false
+                            hostPage.tailscaleCopied = false
+                            hostPage.publicIpCopied = false
+                            hostPage.inviteCopied = false
+                            copyResetTimer.restart()
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: luarTheme.border
+                }
+
+                // Opt-in public ISP IP row
+                Row {
+                    width: parent.width
+                    spacing: 12
+
+                    Column {
+                        width: parent.width - publicIpBtn.width - 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        Label {
+                            text: qsTr("IP Público da Operadora (opcional / portas no router)")
+                            color: SunshineHostManager.publicIp.length > 0 ? luarTheme.accent : luarTheme.fgSubtle
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: SunshineHostManager.publicIp.length > 0
+                                  ? SunshineHostManager.publicIp
+                                  : qsTr("Por privacidade, só é consultado quando clicar em «Detetar IP Público». Exige portas abertas e sem CGNAT.")
+                            color: SunshineHostManager.publicIp.length > 0 ? luarTheme.fg : luarTheme.fgMuted
+                            font.pixelSize: SunshineHostManager.publicIp.length > 0 ? 15 : 12
+                            font.bold: SunshineHostManager.publicIp.length > 0
+                        }
+                    }
+
+                    Button {
+                        id: publicIpBtn
+                        text: SunshineHostManager.publicIpBusy
+                              ? qsTr("A detetar…")
+                              : (SunshineHostManager.publicIp.length > 0
+                                 ? (hostPage.publicIpCopied ? qsTr("Copiado!") : qsTr("Copiar IP"))
+                                 : qsTr("Detetar IP Público"))
+                        enabled: !SunshineHostManager.publicIpBusy
+                        onClicked: {
+                            if (SunshineHostManager.publicIp.length > 0) {
+                                SunshineHostManager.copyText(SunshineHostManager.publicIp)
+                                hostPage.publicIpCopied = true
+                                hostPage.lanCopied = false
+                                hostPage.tailscaleCopied = false
+                                hostPage.vpnCopied = false
+                                hostPage.inviteCopied = false
+                                copyResetTimer.restart()
+                            } else {
+                                SunshineHostManager.detectPublicIp()
                             }
                         }
                     }
