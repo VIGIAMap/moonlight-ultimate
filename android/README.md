@@ -6,12 +6,13 @@ Cliente Android open-source (GPLv3) deste fork, construído sobre o [Moonlight f
 - **APK (`Luar-Play.apk`):** [GitHub Releases](https://github.com/VIGIAMap/moonlight-ultimate/releases)
 - **Guia de compilação e assinatura estável:** [ULTIMATE.md](ULTIMATE.md)
 
-## Destaques do fork Luar Play
+## Destaques do fork Luar Play (`android-12.2-ultimate.27`)
 - Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV).
-- Emparelhamento em 1 toque via links e **QR Code `luar://pair`** gerados pelo **Luar Play Desktop**.
-- **4 temas unificados** (14 design tokens): *Luar Cyan*, *Obsidian*, *Ember* e *Paper*.
-- Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico seguro e atualizador in-app via GitHub com verificação SHA-256 (`per_page=50`).
-- Compatível com as capas PNG de jogos e lojas sincronizadas pelo **Luar Play Desktop** no Sunshine.
+- **Hero Card *PRONTO A JOGAR*** com degradê escuro, specs ao vivo e marcadores de acento nas secções.
+- **Leitor de QR Code offline integrado** no diálogo `CONVITE` (permissão apenas ao usar, lanterna e compatibilidade com Android TV) + convites **multi-endereço** (`LAN`, `Tailscale`, `VPN` ZeroTier/WireGuard e `IP público / DDNS`) testados em paralelo.
+- **4 Presets Rápidos de 1 toque** alinhados com o Desktop (*Telemóvel 720p60*, *Wi-Fi 1080p60*, *TV 4K HDR*, *Competitivo 120 FPS*) e **prompts dinâmicos Bluetooth/USB** (*Xbox / PlayStation / Switch / Toque*).
+- **5 temas unificados** (14 design tokens): *Crimson* (padrão), *Luar Cyan*, *Obsidian*, *Ember* e *Paper*, com abas em pílula nas Definições sincronizadas com o tema.
+- Sincronização ao vivo de jogos e capas placeholder (`Sinc.`), Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico seguro e atualizador in-app via GitHub com verificação SHA-256.
 
 ## Compilação / Building
 - Instale o Android Studio e o Android NDK.
