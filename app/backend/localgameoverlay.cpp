@@ -15,9 +15,12 @@ namespace {
 const QString kOverlayGroup = QStringLiteral("LuarPlay");
 const QString kAutoShowKey = QStringLiteral("overlayAutoShow");
 const QString kCornerKey = QStringLiteral("overlayCorner");
+const QString kCompactKey = QStringLiteral("overlayCompact");
+const QString kOpacityKey = QStringLiteral("overlayOpacity");
 
 #ifdef Q_OS_WIN
 constexpr int kOverlayHotkeyId = 0x4C50; // "LP"
+constexpr int kOverlayMenuHotkeyId = 0x4C51; // "LQ"
 
 quint64 fileTimeToU64(const FILETIME& ft)
 {
@@ -48,6 +51,8 @@ LocalGameOverlay::LocalGameOverlay(QObject* parent)
     settings.beginGroup(kOverlayGroup);
     m_autoShowOnLaunch = settings.value(kAutoShowKey, true).toBool();
     m_corner = normalizeCorner(settings.value(kCornerKey, QStringLiteral("top-left")).toString());
+    m_compactMode = settings.value(kCompactKey, false).toBool();
+    m_opacity = qBound(0.45, settings.value(kOpacityKey, 0.88).toDouble(), 1.0);
     settings.endGroup();
 
     m_pollTimer->setInterval(1000);
@@ -57,9 +62,11 @@ LocalGameOverlay::LocalGameOverlay(QObject* parent)
     if (QCoreApplication::instance() != nullptr) {
         QCoreApplication::instance()->installNativeEventFilter(this);
     }
-    // Global Ctrl + Shift + O hotkey (no DLL injection, safe with anti-cheat).
+    // Global Ctrl + Shift + O (HUD) and Ctrl + Shift + M (Quick Menu) hotkeys (no DLL injection).
     m_hotkeyRegistered = (RegisterHotKey(nullptr, kOverlayHotkeyId,
                                          MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'O') != FALSE);
+    m_menuHotkeyRegistered = (RegisterHotKey(nullptr, kOverlayMenuHotkeyId,
+                                             MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'M') != FALSE);
 #endif
 }
 
@@ -70,6 +77,10 @@ LocalGameOverlay::~LocalGameOverlay()
     if (m_hotkeyRegistered) {
         UnregisterHotKey(nullptr, kOverlayHotkeyId);
         m_hotkeyRegistered = false;
+    }
+    if (m_menuHotkeyRegistered) {
+        UnregisterHotKey(nullptr, kOverlayMenuHotkeyId);
+        m_menuHotkeyRegistered = false;
     }
     if (QCoreApplication::instance() != nullptr) {
         QCoreApplication::instance()->removeNativeEventFilter(this);
@@ -83,6 +94,15 @@ QString LocalGameOverlay::hotkeyLabel() const
     return QStringLiteral("Ctrl + Shift + O");
 #else
     return tr("Rodapé do Luar Play");
+#endif
+}
+
+QString LocalGameOverlay::menuHotkeyLabel() const
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral("Ctrl + Shift + M");
+#else
+    return tr("Menu Rápido");
 #endif
 }
 
@@ -101,6 +121,10 @@ void LocalGameOverlay::setVisible(bool visible)
         m_pollTimer->start();
     } else {
         m_pollTimer->stop();
+        if (m_quickMenuOpen) {
+            m_quickMenuOpen = false;
+            emit quickMenuChanged();
+        }
     }
     emit visibleChanged();
 }
@@ -134,9 +158,55 @@ void LocalGameOverlay::setCorner(const QString& corner)
     emit settingsChanged();
 }
 
+void LocalGameOverlay::setCompactMode(bool compact)
+{
+    if (m_compactMode == compact) {
+        return;
+    }
+    m_compactMode = compact;
+    QSettings settings;
+    settings.beginGroup(kOverlayGroup);
+    settings.setValue(kCompactKey, m_compactMode);
+    settings.endGroup();
+    settings.sync();
+    emit settingsChanged();
+}
+
+void LocalGameOverlay::setOpacity(double value)
+{
+    const double clamped = qBound(0.45, value, 1.0);
+    if (qAbs(m_opacity - clamped) < 0.005) {
+        return;
+    }
+    m_opacity = clamped;
+    QSettings settings;
+    settings.beginGroup(kOverlayGroup);
+    settings.setValue(kOpacityKey, m_opacity);
+    settings.endGroup();
+    settings.sync();
+    emit settingsChanged();
+}
+
+void LocalGameOverlay::setQuickMenuOpen(bool open)
+{
+    if (open && !m_visible) {
+        setVisible(true);
+    }
+    if (m_quickMenuOpen == open) {
+        return;
+    }
+    m_quickMenuOpen = open;
+    emit quickMenuChanged();
+}
+
 void LocalGameOverlay::toggle()
 {
     setVisible(!m_visible);
+}
+
+void LocalGameOverlay::toggleQuickMenu()
+{
+    setQuickMenuOpen(!m_quickMenuOpen);
 }
 
 void LocalGameOverlay::notifyGameLaunched(const QString& gameName)
@@ -163,10 +233,16 @@ bool LocalGameOverlay::nativeEventFilter(const QByteArray& eventType, void* mess
 #ifdef Q_OS_WIN
     if (eventType == "windows_generic_MSG" || eventType == "windows_dispatcher_MSG") {
         MSG* msg = static_cast<MSG*>(message);
-        if (msg != nullptr && msg->message == WM_HOTKEY &&
-            static_cast<int>(msg->wParam) == kOverlayHotkeyId) {
-            toggle();
-            return true;
+        if (msg != nullptr && msg->message == WM_HOTKEY) {
+            const int hotkeyId = static_cast<int>(msg->wParam);
+            if (hotkeyId == kOverlayHotkeyId) {
+                toggle();
+                return true;
+            }
+            if (hotkeyId == kOverlayMenuHotkeyId) {
+                toggleQuickMenu();
+                return true;
+            }
         }
     }
 #else

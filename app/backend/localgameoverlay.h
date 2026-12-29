@@ -14,7 +14,11 @@ class LocalGameOverlay : public QObject, public QAbstractNativeEventFilter
     Q_PROPERTY(bool visible READ isVisible WRITE setVisible NOTIFY visibleChanged)
     Q_PROPERTY(bool autoShowOnLaunch READ autoShowOnLaunch WRITE setAutoShowOnLaunch NOTIFY settingsChanged)
     Q_PROPERTY(QString corner READ corner WRITE setCorner NOTIFY settingsChanged)
+    Q_PROPERTY(bool compactMode READ isCompactMode WRITE setCompactMode NOTIFY settingsChanged)
+    Q_PROPERTY(double opacity READ opacity WRITE setOpacity NOTIFY settingsChanged)
+    Q_PROPERTY(bool quickMenuOpen READ isQuickMenuOpen WRITE setQuickMenuOpen NOTIFY quickMenuChanged)
     Q_PROPERTY(QString hotkeyLabel READ hotkeyLabel CONSTANT)
+    Q_PROPERTY(QString menuHotkeyLabel READ menuHotkeyLabel CONSTANT)
     Q_PROPERTY(bool globalHotkeyRegistered READ isGlobalHotkeyRegistered NOTIFY hotkeyChanged)
 
     Q_PROPERTY(int cpuPercent READ cpuPercent NOTIFY metricsChanged)
@@ -37,7 +41,17 @@ public:
     QString corner() const { return m_corner; }
     void setCorner(const QString& corner);
 
+    bool isCompactMode() const { return m_compactMode; }
+    void setCompactMode(bool compact);
+
+    double opacity() const { return m_opacity; }
+    void setOpacity(double value);
+
+    bool isQuickMenuOpen() const { return m_quickMenuOpen; }
+    void setQuickMenuOpen(bool open);
+
     QString hotkeyLabel() const;
+    QString menuHotkeyLabel() const;
     bool isGlobalHotkeyRegistered() const { return m_hotkeyRegistered; }
 
     int cpuPercent() const { return m_cpuPercent; }
@@ -48,6 +62,7 @@ public:
     QString sessionElapsed() const { return m_sessionElapsed; }
 
     Q_INVOKABLE void toggle();
+    Q_INVOKABLE void toggleQuickMenu();
     Q_INVOKABLE void notifyGameLaunched(const QString& gameName);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -59,6 +74,7 @@ public:
 signals:
     void visibleChanged();
     void settingsChanged();
+    void quickMenuChanged();
     void hotkeyChanged();
     void metricsChanged();
 
@@ -69,7 +85,11 @@ private:
     bool m_visible = false;
     bool m_autoShowOnLaunch = true;
     QString m_corner;
+    bool m_compactMode = false;
+    double m_opacity = 0.88;
+    bool m_quickMenuOpen = false;
     bool m_hotkeyRegistered = false;
+    bool m_menuHotkeyRegistered = false;
 
     int m_cpuPercent = 0;
     double m_ramUsedGb = 0.0;

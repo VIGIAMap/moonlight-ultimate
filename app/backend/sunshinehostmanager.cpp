@@ -76,6 +76,8 @@ const QString kThemeKey = QStringLiteral("themeId");
 const QString kLastSeenVersionKey = QStringLiteral("lastSeenVersion");
 const QString kOverlayAutoShowKey = QStringLiteral("overlayAutoShow");
 const QString kOverlayCornerKey = QStringLiteral("overlayCorner");
+const QString kOverlayCompactKey = QStringLiteral("overlayCompact");
+const QString kOverlayOpacityKey = QStringLiteral("overlayOpacity");
 const QString kCustomCoversGroup = QStringLiteral("LuarPlayCustomCovers");
 
 QString customCoverForName(const QString& appName)
@@ -2167,6 +2169,8 @@ bool SunshineHostManager::exportProfileBackup()
     QJsonObject localOverlay;
     localOverlay.insert(QStringLiteral("autoShowOnLaunch"), settings.value(kOverlayAutoShowKey, true).toBool());
     localOverlay.insert(QStringLiteral("corner"), normalizeOverlayCorner(settings.value(kOverlayCornerKey, QStringLiteral("top-left")).toString()));
+    localOverlay.insert(QStringLiteral("compactMode"), settings.value(kOverlayCompactKey, false).toBool());
+    localOverlay.insert(QStringLiteral("opacity"), qBound(0.45, settings.value(kOverlayOpacityKey, 0.88).toDouble(), 1.0));
     settings.endGroup();
     root.insert(QStringLiteral("localOverlay"), localOverlay);
 
@@ -2293,6 +2297,12 @@ bool SunshineHostManager::importProfileBackup()
         }
         if (ov.contains(QStringLiteral("corner"))) {
             settings.setValue(kOverlayCornerKey, normalizeOverlayCorner(ov.value(QStringLiteral("corner")).toString()));
+        }
+        if (ov.contains(QStringLiteral("compactMode"))) {
+            settings.setValue(kOverlayCompactKey, ov.value(QStringLiteral("compactMode")).toBool(false));
+        }
+        if (ov.contains(QStringLiteral("opacity"))) {
+            settings.setValue(kOverlayOpacityKey, qBound(0.45, ov.value(QStringLiteral("opacity")).toDouble(0.88), 1.0));
         }
         settings.endGroup();
     }

@@ -22,25 +22,24 @@ Flickable {
     property string credsFeedback: ""
     property bool credsOk: false
 
-    Component.onCompleted: {
-        SunshineHostManager.refreshStatus()
-        if (SunshineHostManager.savedUsername.length > 0) {
-            sunshineUserField.text = SunshineHostManager.savedUsername
-        }
+    function maybeAutoFetchApps() {
         if (SunshineHostManager.running && SunshineHostManager.hasSavedCredentials &&
             SunshineHostManager.hostApps.length === 0) {
             SunshineHostManager.fetchSunshineApps("", "")
         }
     }
 
-    Connections {
-        target: SunshineHostManager
-        onRunningChanged: {
-            if (SunshineHostManager.running && SunshineHostManager.hasSavedCredentials &&
-                SunshineHostManager.hostApps.length === 0) {
-                SunshineHostManager.fetchSunshineApps("", "")
-            }
+    Component.onCompleted: {
+        SunshineHostManager.refreshStatus()
+        if (SunshineHostManager.savedUsername.length > 0) {
+            sunshineUserField.text = SunshineHostManager.savedUsername
         }
+        SunshineHostManager.runningChanged.connect(hostPage.maybeAutoFetchApps)
+        hostPage.maybeAutoFetchApps()
+    }
+
+    Component.onDestruction: {
+        SunshineHostManager.runningChanged.disconnect(hostPage.maybeAutoFetchApps)
     }
 
     Timer {

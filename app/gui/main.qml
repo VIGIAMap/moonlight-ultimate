@@ -360,8 +360,8 @@ ApplicationWindow {
         }
     }
 
-    // Dashboard title and context (only shown on dashboard views)
-    Column {
+    // Dashboard title, context, and dynamic SDL controller prompt pill
+    RowLayout {
         id: ultimateHeader
         anchors.left: ultimateSidebar.right
         anchors.leftMargin: 28
@@ -369,20 +369,92 @@ ApplicationWindow {
         anchors.topMargin: 18
         anchors.right: ultimateRightPanel.left
         anchors.rightMargin: 20
-        spacing: 5
+        spacing: 12
         visible: window.isDashboardPage
         z: 1
 
-        Label {
-            text: "Bem-vindo ao Luar Play"
-            color: luarTheme.fg
-            font.pixelSize: 25
-            font.bold: true
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+
+            Label {
+                text: "Bem-vindo ao Luar Play"
+                color: luarTheme.fg
+                font.pixelSize: 25
+                font.bold: true
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            Label {
+                text: "O teu centro tudo-em-um de streaming de jogos — cliente e host."
+                color: luarTheme.fgMuted
+                font.pixelSize: 12
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
         }
-        Label {
-            text: "O teu centro tudo-em-um de streaming de jogos — cliente e host."
-            color: luarTheme.fgMuted
-            font.pixelSize: 12
+
+        Rectangle {
+            id: promptPill
+            radius: 10
+            color: promptArea.containsMouse ? luarTheme.surfaceHover : luarTheme.bgElevated
+            border.color: SdlGamepadKeyNavigation.connectedGamepadCount > 0 ? luarTheme.accent : luarTheme.border
+            border.width: 1
+            implicitWidth: promptRow.implicitWidth + 20
+            implicitHeight: 34
+
+            property string activeStyle: SdlGamepadKeyNavigation.promptStyle
+            property string styleTag: activeStyle === "playstation" ? "PS"
+                                    : (activeStyle === "xbox" ? "XBOX"
+                                    : (activeStyle === "steamdeck" ? "DECK"
+                                    : (activeStyle === "nintendo" ? "SWITCH" : "PC")))
+            property string hintsText: activeStyle === "playstation" ? qsTr("✕ Abrir · ○ Voltar · △ Def.")
+                                     : (activeStyle === "xbox" || activeStyle === "steamdeck" ? qsTr("A Abrir · B Voltar · Y Def.")
+                                     : (activeStyle === "nintendo" ? qsTr("B Abrir · A Voltar · X Def.")
+                                     : qsTr("Enter Abrir · Ctrl+Shift+M Overlay")))
+
+            Row {
+                id: promptRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                Rectangle {
+                    radius: 5
+                    color: luarTheme.accent
+                    implicitWidth: styleTagLbl.implicitWidth + 10
+                    implicitHeight: 18
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Label {
+                        id: styleTagLbl
+                        anchors.centerIn: parent
+                        text: promptPill.styleTag + (SdlGamepadKeyNavigation.manualPromptStyle === "auto" ? " · AUTO" : "")
+                        color: luarTheme.accentFg
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
+
+                Label {
+                    text: promptPill.hintsText
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+
+            MouseArea {
+                id: promptArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: SdlGamepadKeyNavigation.cycleManualPromptStyle()
+            }
+
+            ToolTip.visible: promptArea.containsMouse
+            ToolTip.text: (SdlGamepadKeyNavigation.activeControllerName.length > 0
+                           ? SdlGamepadKeyNavigation.activeControllerName + " — "
+                           : "") + qsTr("Clique para alternar ícones (Auto / Xbox / PS / Deck / PC)")
         }
     }
 
@@ -1788,7 +1860,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Launcher Pro (Fase 1): 4 presets rápidos de dispositivo (Telemóvel, Portátil/Deck, TV 4K HDR e Competitivo) em 1 clique.\n• Checklist guiado do Host (4 passos) com barra de progresso em «Partilhar PC».\n• Capa personalizada por jogo/app do Sunshine (PNG/JPG) guardada e sincronizada para Desktop e APK.\n• Backup e Restauro de perfil em JSON (sem palavras-passe ou credenciais).")
+                text: qsTr("• Overlay v2 (Fase 2): HUD sincronizado com os 4 temas, modo compacto (1 linha), opacidade ajustável e mini-menu rápido interativo (Ctrl + Shift + M) sem Alt+Tab.\n• Prompts dinâmicos de comando (Xbox / PlayStation / Steam Deck / Nintendo / PC) e LED ciano em comandos compatíveis (DualSense / DualShock 4) via SDL.\n• Clique no badge de comando no topo para alternar os ícones.\n• Polimento zero avisos no HostView (compatível com Qt 5.14 e Qt 6.12).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

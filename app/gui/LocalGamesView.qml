@@ -226,7 +226,30 @@ Flickable {
                         }
                     }
 
+                    Rectangle {
+                        radius: 8
+                        color: luarTheme.surface
+                        border.color: luarTheme.accent
+                        border.width: 1
+                        implicitWidth: menuHkLabel.implicitWidth + 16
+                        implicitHeight: 24
+
+                        Label {
+                            id: menuHkLabel
+                            anchors.centerIn: parent
+                            text: LocalGameOverlay.menuHotkeyLabel
+                            color: luarTheme.accent
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
                     Item { Layout.fillWidth: true }
+
+                    Button {
+                        text: qsTr("Menu Rápido")
+                        onClicked: LocalGameOverlay.toggleQuickMenu()
+                    }
 
                     Button {
                         text: LocalGameOverlay.visible ? qsTr("Ocultar Overlay") : qsTr("Mostrar Overlay")
@@ -242,6 +265,46 @@ Flickable {
                         checked: LocalGameOverlay.autoShowOnLaunch
                         text: qsTr("Ativar automaticamente ao iniciar jogo")
                         onCheckedChanged: LocalGameOverlay.autoShowOnLaunch = checked
+                    }
+
+                    CheckBox {
+                        checked: LocalGameOverlay.compactMode
+                        text: qsTr("Modo compacto (1 linha)")
+                        onCheckedChanged: LocalGameOverlay.compactMode = checked
+                    }
+
+                    Row {
+                        spacing: 6
+
+                        Label {
+                            text: qsTr("Opacidade:")
+                            color: luarTheme.fgMuted
+                            font.pixelSize: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Repeater {
+                            model: [
+                                { val: 0.60, label: "60%" },
+                                { val: 0.80, label: "80%" },
+                                { val: 1.00, label: "100%" }
+                            ]
+
+                            delegate: Button {
+                                text: modelData.label
+                                highlighted: Math.abs(LocalGameOverlay.opacity - modelData.val) < 0.08
+                                Material.accent: luarTheme.accent
+                                contentItem: Label {
+                                    text: parent.text
+                                    color: parent.highlighted ? luarTheme.accentFg : luarTheme.fg
+                                    font.pixelSize: 11
+                                    font.bold: parent.highlighted
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: LocalGameOverlay.opacity = modelData.val
+                            }
+                        }
                     }
 
                     Row {

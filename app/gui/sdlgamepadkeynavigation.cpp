@@ -2,6 +2,7 @@
 
 #include <QKeyEvent>
 #include <QGuiApplication>
+#include <QSettings>
 #include <QWindow>
 
 #include <utility>
@@ -10,14 +11,99 @@
 
 #define AXIS_NAVIGATION_REPEAT_DELAY 150
 
+namespace {
+
+const QString kPromptGroup = QStringLiteral("LuarPlay");
+const QString kPromptStyleKey = QStringLiteral("promptStyle");
+
+QString normalizeManualPromptStyle(const QString& raw)
+{
+    const QString lower = raw.trimmed().toLower();
+    if (lower == QLatin1String("keyboard") ||
+        lower == QLatin1String("xbox") ||
+        lower == QLatin1String("playstation") ||
+        lower == QLatin1String("nintendo") ||
+        lower == QLatin1String("steamdeck")) {
+        return lower;
+    }
+    return QStringLiteral("auto");
+}
+
+QString detectPromptStyleForController(SDL_GameController* gc)
+{
+    if (gc == nullptr) {
+        return QStringLiteral("keyboard");
+    }
+
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    switch (SDL_GameControllerGetType(gc)) {
+    case SDL_CONTROLLER_TYPE_PS3:
+    case SDL_CONTROLLER_TYPE_PS4:
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    case SDL_CONTROLLER_TYPE_PS5:
+#endif
+        return QStringLiteral("playstation");
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+        return QStringLiteral("nintendo");
+    case SDL_CONTROLLER_TYPE_XBOX360:
+    case SDL_CONTROLLER_TYPE_XBOXONE:
+        return QStringLiteral("xbox");
+    default:
+        break;
+    }
+#endif
+
+    const char* rawName = SDL_GameControllerName(gc);
+    const QString lowerName = rawName ? QString::fromUtf8(rawName).toLower() : QString();
+    if (lowerName.contains(QLatin1String("steam deck")) || lowerName.contains(QLatin1String("valve"))) {
+        return QStringLiteral("steamdeck");
+    }
+    if (lowerName.contains(QLatin1String("dualsense")) ||
+        lowerName.contains(QLatin1String("dualshock")) ||
+        lowerName.contains(QLatin1String("playstation")) ||
+        lowerName.contains(QLatin1String("sony")) ||
+        lowerName.contains(QLatin1String("ps3")) ||
+        lowerName.contains(QLatin1String("ps4")) ||
+        lowerName.contains(QLatin1String("ps5"))) {
+        return QStringLiteral("playstation");
+    }
+    if (lowerName.contains(QLatin1String("nintendo")) ||
+        lowerName.contains(QLatin1String("switch")) ||
+        lowerName.contains(QLatin1String("joy-con"))) {
+        return QStringLiteral("nintendo");
+    }
+    return QStringLiteral("xbox");
+}
+
+void applyControllerAccentLed(SDL_GameController* gc)
+{
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (gc != nullptr) {
+        // Subtle Luar Play cyan accent LED on DualSense / DualShock 4 / supported pads
+        SDL_GameControllerSetLED(gc, 0x35, 0xD6, 0xE8);
+    }
+#else
+    Q_UNUSED(gc);
+#endif
+}
+
+} // namespace
+
 SdlGamepadKeyNavigation::SdlGamepadKeyNavigation(StreamingPreferences* prefs)
     : m_Prefs(prefs),
       m_Enabled(false),
       m_UiNavMode(false),
       m_FirstPoll(false),
       m_HasFocus(false),
-      m_LastAxisNavigationEventTime(0)
+      m_LastAxisNavigationEventTime(0),
+      m_DetectedPromptStyle(QStringLiteral("keyboard")),
+      m_ManualPromptStyle(QStringLiteral("auto"))
 {
+    QSettings settings;
+    settings.beginGroup(kPromptGroup);
+    m_ManualPromptStyle = normalizeManualPromptStyle(settings.value(kPromptStyleKey, QStringLiteral("auto")).toString());
+    settings.endGroup();
+
     m_PollingTimer = new QTimer(this);
     connect(m_PollingTimer, &QTimer::timeout, this, &SdlGamepadKeyNavigation::onPollingTimerFired);
 }
@@ -62,12 +148,14 @@ void SdlGamepadKeyNavigation::enable()
         if (SDL_IsGameController(i)) {
             SDL_GameController* gc = SDL_GameControllerOpen(i);
             if (gc != nullptr) {
+                applyControllerAccentLed(gc);
                 m_Gamepads.append(gc);
             }
         }
     }
 
     m_Enabled = true;
+    refreshControllerPromptState();
 
     // Start the polling timer if the window is focused
     updateTimerState();
@@ -90,6 +178,7 @@ void SdlGamepadKeyNavigation::disable()
         m_Gamepads.removeAt(0);
     }
 
+    refreshControllerPromptState();
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
 
@@ -217,7 +306,9 @@ void SdlGamepadKeyNavigation::onPollingTimerFired()
                 // the SDL_CONTROLLERDEVICEADDED event if an unopened gamepad disappears
                 // before we've processed the add event.
                 if (!m_Gamepads.contains(gc)) {
+                    applyControllerAccentLed(gc);
                     m_Gamepads.append(gc);
+                    refreshControllerPromptState();
                 }
                 else {
                     // We already have this game controller open
@@ -243,6 +334,7 @@ void SdlGamepadKeyNavigation::onPollingTimerFired()
             SDL_GameController* gc = SDL_GameControllerFromInstanceID(event.cdevice.which);
             if (gc != nullptr && m_Gamepads.removeOne(gc)) {
                 SDL_GameControllerClose(gc);
+                refreshControllerPromptState();
             }
             break;
         }
@@ -357,4 +449,55 @@ int SdlGamepadKeyNavigation::getConnectedGamepads()
     }
 
     return count;
+}
+
+QString SdlGamepadKeyNavigation::promptStyle() const
+{
+    return (m_ManualPromptStyle == QLatin1String("auto"))
+        ? m_DetectedPromptStyle
+        : m_ManualPromptStyle;
+}
+
+void SdlGamepadKeyNavigation::setManualPromptStyle(const QString& style)
+{
+    const QString normalized = normalizeManualPromptStyle(style);
+    if (m_ManualPromptStyle == normalized) {
+        return;
+    }
+    m_ManualPromptStyle = normalized;
+    QSettings settings;
+    settings.beginGroup(kPromptGroup);
+    settings.setValue(kPromptStyleKey, m_ManualPromptStyle);
+    settings.endGroup();
+    settings.sync();
+    emit controllerPromptChanged();
+}
+
+void SdlGamepadKeyNavigation::cycleManualPromptStyle()
+{
+    static const QStringList kOrder = QStringList()
+        << QStringLiteral("auto")
+        << QStringLiteral("xbox")
+        << QStringLiteral("playstation")
+        << QStringLiteral("steamdeck")
+        << QStringLiteral("keyboard");
+    const int idx = kOrder.indexOf(m_ManualPromptStyle);
+    setManualPromptStyle(kOrder.at((idx + 1) % kOrder.size()));
+}
+
+void SdlGamepadKeyNavigation::refreshControllerPromptState()
+{
+    QString nextDetected = QStringLiteral("keyboard");
+    QString nextName;
+    if (!m_Gamepads.isEmpty() && m_Gamepads.first() != nullptr) {
+        SDL_GameController* primary = m_Gamepads.first();
+        nextDetected = detectPromptStyleForController(primary);
+        const char* rawName = SDL_GameControllerName(primary);
+        if (rawName != nullptr) {
+            nextName = QString::fromUtf8(rawName).trimmed();
+        }
+    }
+    m_DetectedPromptStyle = nextDetected;
+    m_ActiveControllerName = nextName;
+    emit controllerPromptChanged();
 }
