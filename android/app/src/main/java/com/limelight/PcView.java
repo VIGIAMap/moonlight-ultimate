@@ -22,6 +22,7 @@ import com.limelight.nvstream.http.PairingManager.PairState;
 import com.limelight.nvstream.wol.WakeOnLanSender;
 import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
+import com.limelight.preferences.LuarQuickPresets;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.ui.AdapterFragment;
@@ -29,6 +30,7 @@ import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
+import com.limelight.utils.LuarControllerPrompts;
 import com.limelight.utils.LuarInviteHelper;
 import com.limelight.utils.LuarInviteParser;
 import com.limelight.utils.LuarTheme;
@@ -46,10 +48,15 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.input.InputManager;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.view.ContextMenu;
 import android.view.Menu;
@@ -88,6 +95,25 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private String pendingInviteUri;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
+    private InputManager inputManager;
+    private boolean inputListenerRegistered;
+    private final InputManager.InputDeviceListener inputDeviceListener =
+            new InputManager.InputDeviceListener() {
+                @Override
+                public void onInputDeviceAdded(int deviceId) {
+                    updateControllerPromptPill();
+                }
+
+                @Override
+                public void onInputDeviceRemoved(int deviceId) {
+                    updateControllerPromptPill();
+                }
+
+                @Override
+                public void onInputDeviceChanged(int deviceId) {
+                    updateControllerPromptPill();
+                }
+            };
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, IBinder binder) {
@@ -214,6 +240,28 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 }
             });
         }
+
+        View promptPill = findViewById(R.id.ultimatePromptPill);
+        if (promptPill != null) {
+            promptPill.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String manualStyle = LuarControllerPrompts.cycleAndSaveManualStyle(PcView.this);
+                    String effectiveStyle = LuarControllerPrompts.getEffectiveStyle(PcView.this);
+                    updateControllerPromptPill();
+                    Toast.makeText(
+                            PcView.this,
+                            LuarControllerPrompts.formatSwitchToast(PcView.this, manualStyle, effectiveStyle),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            });
+        }
+
+        bindQuickPresetChip(R.id.ultimatePresetMobile, LuarQuickPresets.ID_MOBILE);
+        bindQuickPresetChip(R.id.ultimatePresetPortable, LuarQuickPresets.ID_PORTABLE);
+        bindQuickPresetChip(R.id.ultimatePresetTv4k, LuarQuickPresets.ID_TV4K);
+        bindQuickPresetChip(R.id.ultimatePresetCompetitive, LuarQuickPresets.ID_COMPETITIVE);
 
         // Lift the bottom nav above the system navigation bar (edge-to-edge).
         applyBottomNavInsets();
@@ -809,13 +857,123 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void bindQuickPresetChip(int viewId, final String presetId) {
+        View chip = findViewById(viewId);
+        if (chip != null) {
+            chip.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    applyQuickPreset(presetId);
+                }
+            });
+        }
+    }
+
+    private void applyQuickPreset(String presetId) {
+        LuarQuickPresets.ApplyResult result = LuarQuickPresets.applyPreset(this, presetId);
+        if (result == null) {
+            return;
+        }
+        updateQuickPresetChips();
+        String label = getPresetDisplayName(result.preset.id);
+        int mbps = result.preset.bitrateKbps / 1000;
+        String resShort = result.preset.resolution.equals(PreferenceConfiguration.RES_4K)
+                ? "4K"
+                : (result.preset.resolution.equals(PreferenceConfiguration.RES_1080P) ? "1080p" : "720p");
+        String msg = result.hdrDowngradedToSdr
+                ? getString(R.string.ultimate_preset_applied_sdr_fallback, label, resShort, result.preset.fps, mbps)
+                : getString(R.string.ultimate_preset_applied, label, resShort, result.preset.fps, mbps);
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private String getPresetDisplayName(String presetId) {
+        if (LuarQuickPresets.ID_MOBILE.equals(presetId)) {
+            return getString(R.string.ultimate_preset_mobile_name);
+        }
+        if (LuarQuickPresets.ID_PORTABLE.equals(presetId)) {
+            return getString(R.string.ultimate_preset_portable_name);
+        }
+        if (LuarQuickPresets.ID_TV4K.equals(presetId)) {
+            return getString(R.string.ultimate_preset_tv4k_name);
+        }
+        if (LuarQuickPresets.ID_COMPETITIVE.equals(presetId)) {
+            return getString(R.string.ultimate_preset_competitive_name);
+        }
+        return presetId;
+    }
+
+    private GradientDrawable createThemePill(int fillColor, int strokeColor) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadius(dpToPx(20));
+        drawable.setColor(fillColor);
+        drawable.setStroke(Math.max(1, dpToPx(1)), strokeColor);
+        return drawable;
+    }
+
+    private void updateQuickPresetChips() {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        String activeId = LuarQuickPresets.getActivePresetId(this);
+        int[] ids = new int[] {
+                R.id.ultimatePresetMobile,
+                R.id.ultimatePresetPortable,
+                R.id.ultimatePresetTv4k,
+                R.id.ultimatePresetCompetitive
+        };
+        String[] presetIds = new String[] {
+                LuarQuickPresets.ID_MOBILE,
+                LuarQuickPresets.ID_PORTABLE,
+                LuarQuickPresets.ID_TV4K,
+                LuarQuickPresets.ID_COMPETITIVE
+        };
+        for (int i = 0; i < ids.length; i++) {
+            TextView chip = findViewById(ids[i]);
+            if (chip == null) {
+                continue;
+            }
+            boolean active = presetIds[i].equals(activeId);
+            if (active) {
+                chip.setBackground(createThemePill(p.accent, p.accent));
+                chip.setTextColor(p.accentFg);
+            } else {
+                chip.setBackground(createThemePill(Color.TRANSPARENT, p.borderStrong));
+                chip.setTextColor(p.fgMuted);
+            }
+        }
+    }
+
+    private void updateControllerPromptPill() {
+        TextView pill = findViewById(R.id.ultimatePromptPill);
+        if (pill == null) {
+            return;
+        }
+        LuarTheme.Palette p = LuarTheme.current(this);
+        String effectiveStyle = LuarControllerPrompts.getEffectiveStyle(this);
+        pill.setText(LuarControllerPrompts.formatPillLabel(this, effectiveStyle));
+        boolean isGamepad = !LuarControllerPrompts.STYLE_TOUCH.equals(effectiveStyle);
+        if (isGamepad) {
+            pill.setBackground(createThemePill(Color.TRANSPARENT, p.accent));
+            pill.setTextColor(p.accent);
+        } else {
+            pill.setBackground(createThemePill(Color.TRANSPARENT, p.borderStrong));
+            pill.setTextColor(p.fgMuted);
+        }
+    }
+
     private void applyActiveTheme() {
         LuarTheme.Palette p = LuarTheme.current(this);
         LuarTheme.applyWindowChrome(this, p);
         View scroll = findViewById(R.id.ultimateHomeScroll);
         if (scroll != null) {
             scroll.setBackgroundColor(p.bg);
-            LuarTheme.applyTextContrast(scroll, p, R.id.ultimateJoinInviteButton, R.id.ultimateRefreshGamesButton);
+            LuarTheme.applyTextContrast(scroll, p,
+                    R.id.ultimateJoinInviteButton,
+                    R.id.ultimateRefreshGamesButton,
+                    R.id.ultimatePromptPill,
+                    R.id.ultimatePresetMobile,
+                    R.id.ultimatePresetPortable,
+                    R.id.ultimatePresetTv4k,
+                    R.id.ultimatePresetCompetitive);
         }
         View bottomNav = findViewById(R.id.ultimateBottomNav);
         if (bottomNav != null) {
@@ -830,11 +988,21 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         if (refreshBtn instanceof TextView) {
             ((TextView) refreshBtn).setTextColor(p.accent);
         }
+        updateQuickPresetChips();
+        updateControllerPromptPill();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+
+        if (inputManager == null) {
+            inputManager = (InputManager) getSystemService(INPUT_SERVICE);
+        }
+        if (inputManager != null && !inputListenerRegistered) {
+            inputManager.registerInputDeviceListener(inputDeviceListener, new Handler(Looper.getMainLooper()));
+            inputListenerRegistered = true;
+        }
 
         applyActiveTheme();
         // Display a decoder crash notification if we've returned after a crash
@@ -850,6 +1018,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     @Override
     protected void onPause() {
         super.onPause();
+
+        if (inputManager != null && inputListenerRegistered) {
+            inputManager.unregisterInputDeviceListener(inputDeviceListener);
+            inputListenerRegistered = false;
+        }
 
         inForeground = false;
         stopComputerUpdates(false);
