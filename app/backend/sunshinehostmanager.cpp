@@ -1,5 +1,6 @@
 #include "sunshinehostmanager.h"
 #include "computermanager.h"
+#include "../settings/streamingpreferences.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -28,6 +29,7 @@
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
@@ -45,6 +47,7 @@
 
 #ifdef Q_OS_WIN
 #include <Windows.h>
+#include <commdlg.h>
 #include <wincrypt.h>
 #endif
 
@@ -71,6 +74,36 @@ const QString kCredPassKey = QStringLiteral("passwordDpapi");
 const QString kUiGroup = QStringLiteral("LuarPlay");
 const QString kThemeKey = QStringLiteral("themeId");
 const QString kLastSeenVersionKey = QStringLiteral("lastSeenVersion");
+const QString kOverlayAutoShowKey = QStringLiteral("overlayAutoShow");
+const QString kOverlayCornerKey = QStringLiteral("overlayCorner");
+const QString kCustomCoversGroup = QStringLiteral("LuarPlayCustomCovers");
+
+QString customCoverForName(const QString& appName)
+{
+    const QString key = appName.trimmed().toLower();
+    if (key.isEmpty()) {
+        return QString();
+    }
+    QSettings settings;
+    settings.beginGroup(kCustomCoversGroup);
+    const QString path = settings.value(key).toString().trimmed();
+    settings.endGroup();
+    if (!path.isEmpty() && QFileInfo::exists(path)) {
+        return path;
+    }
+    return QString();
+}
+
+QString normalizeOverlayCorner(const QString& raw)
+{
+    const QString lower = raw.trimmed().toLower();
+    if (lower == QLatin1String("top-right") ||
+        lower == QLatin1String("bottom-left") ||
+        lower == QLatin1String("bottom-right")) {
+        return lower;
+    }
+    return QStringLiteral("top-left");
+}
 
 QString normalizeThemeId(const QString& raw)
 {
@@ -892,8 +925,13 @@ void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
                 continue;
             }
             const QString lowerName = name.toLower();
+            const QString customPng = customCoverForName(name);
+            const QString effectiveCover = customPng.isEmpty()
+                ? map.value(QStringLiteral("coverPath")).toString().trimmed()
+                : customPng;
             if (!existingIndexByName.contains(lowerName)) {
                 QVariantMap addEntry = map;
+                addEntry.insert(QStringLiteral("coverPath"), effectiveCover);
                 addEntry.insert(QStringLiteral("updateIndex"), -1);
                 existingIndexByName.insert(lowerName, -1);
                 queue.append(addEntry);
@@ -905,7 +943,7 @@ void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
                     updateEntry.insert(QStringLiteral("updateIndex"), idx);
                     updateEntry.insert(QStringLiteral("existingApp"), existingApps.at(idx));
                     updateEntry.insert(QStringLiteral("name"), name);
-                    updateEntry.insert(QStringLiteral("coverPath"), map.value(QStringLiteral("coverPath")).toString().trimmed());
+                    updateEntry.insert(QStringLiteral("coverPath"), effectiveCover);
                     updateEntry.insert(QStringLiteral("source"), map.value(QStringLiteral("source")).toString().trimmed());
                     queuedUpdateIndices.insert(idx);
                     queue.append(updateEntry);
@@ -928,7 +966,7 @@ void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
             updateEntry.insert(QStringLiteral("updateIndex"), i);
             updateEntry.insert(QStringLiteral("existingApp"), existingApps.at(i));
             updateEntry.insert(QStringLiteral("name"), existingName);
-            updateEntry.insert(QStringLiteral("coverPath"), QString());
+            updateEntry.insert(QStringLiteral("coverPath"), customCoverForName(existingName));
             updateEntry.insert(QStringLiteral("source"), QString());
             queuedUpdateIndices.insert(i);
             queue.append(updateEntry);
@@ -1958,4 +1996,321 @@ QString SunshineHostManager::buildDiagnosticsReport() const
                 ? (savedCredentialsPersistent() ? QStringLiteral("sim (DPAPI)") : QStringLiteral("sim (sessão)"))
                 : QStringLiteral("não"));
     return lines.join(QLatin1Char('\n'));
+}
+
+void SunshineHostManager::setProfileFeedback(const QString& text)
+{
+    if (m_profileFeedback != text) {
+        m_profileFeedback = text;
+        emit profileFeedbackChanged();
+    }
+}
+
+QString SunshineHostManager::pickCoverImageFile()
+{
+#ifdef Q_OS_WIN
+    wchar_t fileBuf[MAX_PATH] = { 0 };
+    OPENFILENAMEW ofn;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = nullptr;
+    ofn.lpstrFilter = L"Imagens (*.png;*.jpg;*.jpeg;*.webp)\0*.png;*.jpg;*.jpeg;*.webp\0Todos os ficheiros (*.*)\0*.*\0\0";
+    ofn.lpstrFile = fileBuf;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Escolher capa personalizada";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (GetOpenFileNameW(&ofn)) {
+        return QString::fromWCharArray(fileBuf);
+    }
+#endif
+    return QString();
+}
+
+void SunshineHostManager::setCustomAppCover(const QString& appName, const QString& imageFilePath)
+{
+    const QString trimmedName = appName.trimmed();
+    const QString trimmedPath = imageFilePath.trimmed();
+    if (trimmedName.isEmpty() || trimmedPath.isEmpty() || !QFileInfo::exists(trimmedPath)) {
+        setAppsFeedback(tr("Ficheiro de capa inválido ou inexistente."));
+        setSyncFeedback(tr("Ficheiro de capa inválido ou inexistente."));
+        return;
+    }
+
+    QImage probe(trimmedPath);
+    if (probe.isNull()) {
+        setAppsFeedback(tr("Formato de imagem inválido."));
+        setSyncFeedback(tr("Formato de imagem inválido."));
+        return;
+    }
+
+    const QString pngPath = prepareSunshineCoverPng(trimmedName, QString(), trimmedPath);
+    if (pngPath.isEmpty()) {
+        setAppsFeedback(tr("Não foi possível converter a imagem para PNG."));
+        setSyncFeedback(tr("Não foi possível converter a imagem para PNG."));
+        return;
+    }
+
+    QSettings settings;
+    settings.beginGroup(kCustomCoversGroup);
+    settings.setValue(trimmedName.toLower(), pngPath);
+    settings.endGroup();
+    settings.sync();
+
+    setAppsFeedback(tr("Capa personalizada guardada para «%1».").arg(trimmedName));
+    setSyncFeedback(tr("Capa personalizada guardada para «%1».").arg(trimmedName));
+
+    if (!m_running) {
+        return;
+    }
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(QString(), QString(), effectiveUser, effectivePass)) {
+        return;
+    }
+
+    QNetworkRequest getReq = createLocalApiRequest(QStringLiteral("/api/apps"), effectiveUser, effectivePass);
+    QNetworkReply* getReply = m_nam->get(getReq);
+    attachLocalSelfSignedSslHandler(getReply);
+
+    connect(getReply, &QNetworkReply::finished, this, [this, getReply, trimmedName, pngPath, effectiveUser, effectivePass]() {
+        const int httpStatus = getReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = getReply->readAll();
+        const QNetworkReply::NetworkError netError = getReply->error();
+        getReply->deleteLater();
+
+        if (netError != QNetworkReply::NoError || httpStatus < 200 || httpStatus >= 300) {
+            return;
+        }
+
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (!doc.isObject()) {
+            return;
+        }
+        const QJsonArray arr = doc.object().value(QStringLiteral("apps")).toArray();
+        const QString targetLower = trimmedName.toLower();
+        for (int i = 0; i < arr.size(); ++i) {
+            if (!arr.at(i).isObject()) {
+                continue;
+            }
+            const QJsonObject appObj = arr.at(i).toObject();
+            if (appObj.value(QStringLiteral("name")).toString().trimmed().toLower() != targetLower) {
+                continue;
+            }
+            QJsonObject payload = appObj;
+            payload.insert(QStringLiteral("index"), i);
+            payload.insert(QStringLiteral("image-path"), pngPath);
+
+            QNetworkRequest postReq = createLocalApiRequest(QStringLiteral("/api/apps"), effectiveUser, effectivePass);
+            QNetworkReply* postReply = m_nam->post(postReq, QJsonDocument(payload).toJson(QJsonDocument::Compact));
+            attachLocalSelfSignedSslHandler(postReply);
+            connect(postReply, &QNetworkReply::finished, this, [this, postReply, trimmedName, effectiveUser, effectivePass]() {
+                const int postStatus = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const QNetworkReply::NetworkError postErr = postReply->error();
+                postReply->deleteLater();
+                if (postErr == QNetworkReply::NoError && postStatus >= 200 && postStatus < 300) {
+                    setAppsFeedback(tr("Capa personalizada aplicada no Sunshine para «%1»!").arg(trimmedName));
+                    setSyncFeedback(tr("Capa personalizada aplicada no Sunshine para «%1»!").arg(trimmedName));
+                    fetchSunshineApps(effectiveUser, effectivePass);
+                }
+            });
+            break;
+        }
+    });
+}
+
+bool SunshineHostManager::exportProfileBackup()
+{
+    QString targetPath;
+#ifdef Q_OS_WIN
+    wchar_t fileBuf[MAX_PATH] = L"LuarPlay-perfil.json";
+    OPENFILENAMEW ofn;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = nullptr;
+    ofn.lpstrFilter = L"Perfil Luar Play (*.json)\0*.json\0\0";
+    ofn.lpstrDefExt = L"json";
+    ofn.lpstrFile = fileBuf;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Exportar perfil do Luar Play";
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (!GetSaveFileNameW(&ofn)) {
+        return false;
+    }
+    targetPath = QString::fromWCharArray(fileBuf);
+#else
+    targetPath = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+        .filePath(QStringLiteral("LuarPlay-perfil.json"));
+#endif
+
+    QJsonObject root;
+    root.insert(QStringLiteral("schema"), 1);
+    root.insert(QStringLiteral("appVersion"), QStringLiteral(VERSION_STR));
+    root.insert(QStringLiteral("themeId"), m_themeId);
+
+    StreamingPreferences* prefs = StreamingPreferences::get();
+    if (prefs != nullptr) {
+        QJsonObject streaming;
+        streaming.insert(QStringLiteral("width"), prefs->width);
+        streaming.insert(QStringLiteral("height"), prefs->height);
+        streaming.insert(QStringLiteral("fps"), prefs->fps);
+        streaming.insert(QStringLiteral("bitrateKbps"), prefs->bitrateKbps);
+        streaming.insert(QStringLiteral("enableHdr"), prefs->enableHdr);
+        streaming.insert(QStringLiteral("enableVsync"), prefs->enableVsync);
+        streaming.insert(QStringLiteral("framePacing"), prefs->framePacing);
+        streaming.insert(QStringLiteral("videoCodecConfig"), static_cast<int>(prefs->videoCodecConfig));
+        streaming.insert(QStringLiteral("showPerformanceOverlay"), prefs->showPerformanceOverlay);
+        root.insert(QStringLiteral("streaming"), streaming);
+    }
+
+    QSettings settings;
+    settings.beginGroup(kUiGroup);
+    QJsonObject localOverlay;
+    localOverlay.insert(QStringLiteral("autoShowOnLaunch"), settings.value(kOverlayAutoShowKey, true).toBool());
+    localOverlay.insert(QStringLiteral("corner"), normalizeOverlayCorner(settings.value(kOverlayCornerKey, QStringLiteral("top-left")).toString()));
+    settings.endGroup();
+    root.insert(QStringLiteral("localOverlay"), localOverlay);
+
+    // Strictly exclude SunshineHost credentials/passwords from profile backups.
+    QJsonObject covers;
+    settings.beginGroup(kCustomCoversGroup);
+    const QStringList coverKeys = settings.childKeys();
+    for (const QString& key : coverKeys) {
+        const QString val = settings.value(key).toString().trimmed();
+        if (!val.isEmpty()) {
+            covers.insert(key, val);
+        }
+    }
+    settings.endGroup();
+    root.insert(QStringLiteral("customCovers"), covers);
+
+    QSaveFile saveFile(targetPath);
+    if (!saveFile.open(QIODevice::WriteOnly)) {
+        setProfileFeedback(tr("Erro ao guardar perfil: %1").arg(saveFile.errorString()));
+        return false;
+    }
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    if (saveFile.write(payload) != payload.size() || !saveFile.commit()) {
+        setProfileFeedback(tr("Erro ao gravar ficheiro de perfil."));
+        return false;
+    }
+
+    setProfileFeedback(tr("Perfil guardado em: %1").arg(QFileInfo(targetPath).fileName()));
+    return true;
+}
+
+bool SunshineHostManager::importProfileBackup()
+{
+    QString sourcePath;
+#ifdef Q_OS_WIN
+    wchar_t fileBuf[MAX_PATH] = { 0 };
+    OPENFILENAMEW ofn;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = nullptr;
+    ofn.lpstrFilter = L"Perfil Luar Play (*.json)\0*.json\0\0";
+    ofn.lpstrFile = fileBuf;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Restaurar perfil do Luar Play";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (!GetOpenFileNameW(&ofn)) {
+        return false;
+    }
+    sourcePath = QString::fromWCharArray(fileBuf);
+#else
+    sourcePath = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+        .filePath(QStringLiteral("LuarPlay-perfil.json"));
+#endif
+
+    QFile file(sourcePath);
+    if (!file.exists() || file.size() <= 0 || file.size() > 2 * 1024 * 1024) {
+        setProfileFeedback(tr("Ficheiro de perfil inválido ou demasiado grande."));
+        return false;
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        setProfileFeedback(tr("Não foi possível abrir o ficheiro de perfil."));
+        return false;
+    }
+
+    QJsonParseError parseErr;
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseErr);
+    file.close();
+    if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
+        setProfileFeedback(tr("JSON de perfil inválido."));
+        return false;
+    }
+
+    const QJsonObject root = doc.object();
+    if (root.value(QStringLiteral("schema")).toInt(-1) != 1) {
+        setProfileFeedback(tr("Versão de perfil não suportada."));
+        return false;
+    }
+
+    if (root.contains(QStringLiteral("themeId"))) {
+        setThemeId(root.value(QStringLiteral("themeId")).toString());
+    }
+
+    if (root.value(QStringLiteral("streaming")).isObject()) {
+        const QJsonObject st = root.value(QStringLiteral("streaming")).toObject();
+        StreamingPreferences* prefs = StreamingPreferences::get();
+        if (prefs != nullptr) {
+            if (st.contains(QStringLiteral("width")))
+                prefs->width = qBound(640, st.value(QStringLiteral("width")).toInt(prefs->width), 7680);
+            if (st.contains(QStringLiteral("height")))
+                prefs->height = qBound(360, st.value(QStringLiteral("height")).toInt(prefs->height), 4320);
+            if (st.contains(QStringLiteral("fps")))
+                prefs->fps = qBound(30, st.value(QStringLiteral("fps")).toInt(prefs->fps), 240);
+            if (st.contains(QStringLiteral("bitrateKbps")))
+                prefs->bitrateKbps = qBound(500, st.value(QStringLiteral("bitrateKbps")).toInt(prefs->bitrateKbps), 150000);
+            if (st.contains(QStringLiteral("enableHdr")))
+                prefs->enableHdr = st.value(QStringLiteral("enableHdr")).toBool(prefs->enableHdr);
+            if (st.contains(QStringLiteral("enableVsync")))
+                prefs->enableVsync = st.value(QStringLiteral("enableVsync")).toBool(prefs->enableVsync);
+            if (st.contains(QStringLiteral("framePacing")))
+                prefs->framePacing = st.value(QStringLiteral("framePacing")).toBool(prefs->framePacing);
+            if (st.contains(QStringLiteral("videoCodecConfig"))) {
+                const int codec = qBound(0, st.value(QStringLiteral("videoCodecConfig")).toInt(0), 4);
+                prefs->videoCodecConfig = static_cast<StreamingPreferences::VideoCodecConfig>(codec);
+            }
+            if (st.contains(QStringLiteral("showPerformanceOverlay")))
+                prefs->showPerformanceOverlay = st.value(QStringLiteral("showPerformanceOverlay")).toBool(prefs->showPerformanceOverlay);
+            prefs->save();
+            emit prefs->displayModeChanged();
+            emit prefs->bitrateChanged();
+            emit prefs->enableHdrChanged();
+            emit prefs->enableVsyncChanged();
+            emit prefs->framePacingChanged();
+            emit prefs->videoCodecConfigChanged();
+            emit prefs->showPerformanceOverlayChanged();
+        }
+    }
+
+    QSettings settings;
+    if (root.value(QStringLiteral("localOverlay")).isObject()) {
+        const QJsonObject ov = root.value(QStringLiteral("localOverlay")).toObject();
+        settings.beginGroup(kUiGroup);
+        if (ov.contains(QStringLiteral("autoShowOnLaunch"))) {
+            settings.setValue(kOverlayAutoShowKey, ov.value(QStringLiteral("autoShowOnLaunch")).toBool(true));
+        }
+        if (ov.contains(QStringLiteral("corner"))) {
+            settings.setValue(kOverlayCornerKey, normalizeOverlayCorner(ov.value(QStringLiteral("corner")).toString()));
+        }
+        settings.endGroup();
+    }
+
+    if (root.value(QStringLiteral("customCovers")).isObject()) {
+        const QJsonObject covers = root.value(QStringLiteral("customCovers")).toObject();
+        settings.beginGroup(kCustomCoversGroup);
+        for (auto it = covers.constBegin(); it != covers.constEnd(); ++it) {
+            const QString key = it.key().trimmed().toLower();
+            const QString path = it.value().toString().trimmed();
+            if (!key.isEmpty() && !path.isEmpty() && QFileInfo::exists(path)) {
+                settings.setValue(key, path);
+            }
+        }
+        settings.endGroup();
+    }
+    settings.sync();
+
+    setProfileFeedback(tr("Perfil restaurado com sucesso (%1).").arg(QFileInfo(sourcePath).fileName()));
+    return true;
 }

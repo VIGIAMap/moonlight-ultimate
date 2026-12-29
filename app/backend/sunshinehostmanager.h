@@ -64,6 +64,7 @@ class SunshineHostManager : public QObject
     // Unified 14-token design system, What's New, and safe diagnostics
     Q_PROPERTY(QString themeId READ themeId WRITE setThemeId NOTIFY themeIdChanged)
     Q_PROPERTY(bool hasUnseenWhatsNew READ hasUnseenWhatsNew NOTIFY whatsNewChanged)
+    Q_PROPERTY(QString profileFeedback READ profileFeedback NOTIFY profileFeedbackChanged)
 
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
@@ -109,9 +110,14 @@ public:
     QString themeId() const { return m_themeId; }
     void setThemeId(const QString& themeId);
     bool hasUnseenWhatsNew() const { return m_hasUnseenWhatsNew; }
+    QString profileFeedback() const { return m_profileFeedback; }
 
     Q_INVOKABLE void markWhatsNewSeen();
     Q_INVOKABLE QString buildDiagnosticsReport() const;
+    Q_INVOKABLE QString pickCoverImageFile();
+    Q_INVOKABLE void setCustomAppCover(const QString& appName, const QString& imageFilePath);
+    Q_INVOKABLE bool exportProfileBackup();
+    Q_INVOKABLE bool importProfileBackup();
 
     Q_INVOKABLE void refreshStatus();
     Q_INVOKABLE void startHost();
@@ -166,6 +172,7 @@ signals:
     void joinStateChanged();
     void themeIdChanged();
     void whatsNewChanged();
+    void profileFeedbackChanged();
 
 private:
     QString detectExecutable() const;
@@ -180,6 +187,7 @@ private:
     void setAppsBusy(bool busy);
     void setSyncFeedback(const QString& text);
     void setSyncBusy(bool busy);
+    void setProfileFeedback(const QString& text);
     void postNextSunshineApp(const QVariantList& queue, int addedCount, int updatedCount, int skippedCount,
                              const QString& username, const QString& password);
     void setInviteFeedback(const QString& text);
@@ -247,6 +255,7 @@ private:
     bool m_joinSucceeded = false;
     QString m_themeId;
     bool m_hasUnseenWhatsNew = false;
+    QString m_profileFeedback;
     int m_joinGeneration = 0;
     QPointer<ComputerManager> m_joinCm;
     QString m_joinTargetHost;
