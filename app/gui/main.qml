@@ -1912,7 +1912,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Novo visual fiel ao Clancy Launcher: 2 colunas limpas (sem barra superior nem painel direito), tema padrão Crimson (preto carbono + vermelho carmesim), degradê no Hero Banner «PRONTO A JOGAR» e botão «▶ JOGAR» no rodapé.\n• Definições redesenhadas em coluna única com botões segmentados de Perfil/Janela/Resolução/Codec, stepper de FPS (30 | 60 | - FPS + | 120), switches e secção expansível Opções Avançadas.\n• 5 temas disponíveis em Tema / Perfil (Crimson, Luar Cyan, Obsidian, Ember, Paper).")
+                text: qsTr("• Novo Diagnóstico de Rede & Firewall no separador Host com botão «Abrir Portas na Firewall (1 Clique)» (regras TCP 47984–48010 e UDP 47998–48000) e dicas automáticas de Tailscale / VPN / CGNAT.\n• Recuperação rápida do Host: botões «Reiniciar Limpo» e «Cortar Sessão Atual» (encerra sessões presas via API local).\n• Nova suite automática de testes C++ e validação QML / sincronização de versão no GitHub Actions para prevenir regressões.\n• Visual Clancy Crimson (2 colunas limpas, 5 temas disponíveis).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

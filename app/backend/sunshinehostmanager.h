@@ -72,6 +72,13 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(bool hasUnseenWhatsNew READ hasUnseenWhatsNew NOTIFY whatsNewChanged)
     Q_PROPERTY(QString profileFeedback READ profileFeedback NOTIFY profileFeedbackChanged)
 
+    // Network & Firewall diagnostics + clean Host recovery
+    Q_PROPERTY(QString firewallStatusText READ firewallStatusText NOTIFY firewallStateChanged)
+    Q_PROPERTY(bool firewallReady READ isFirewallReady NOTIFY firewallStateChanged)
+    Q_PROPERTY(bool firewallBusy READ isFirewallBusy NOTIFY firewallStateChanged)
+    Q_PROPERTY(QString internetAdviceText READ internetAdviceText NOTIFY firewallStateChanged)
+    Q_PROPERTY(QString hostActionFeedback READ hostActionFeedback NOTIFY hostActionFeedbackChanged)
+
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
     ~SunshineHostManager() override;
@@ -126,6 +133,12 @@ public:
     bool hasUnseenWhatsNew() const { return m_hasUnseenWhatsNew; }
     QString profileFeedback() const { return m_profileFeedback; }
 
+    QString firewallStatusText() const { return m_firewallStatusText; }
+    bool isFirewallReady() const { return m_firewallReady; }
+    bool isFirewallBusy() const { return m_firewallBusy; }
+    QString internetAdviceText() const { return m_internetAdviceText; }
+    QString hostActionFeedback() const { return m_hostActionFeedback; }
+
     Q_INVOKABLE void markWhatsNewSeen();
     Q_INVOKABLE QString buildDiagnosticsReport() const;
     Q_INVOKABLE QString pickCoverImageFile();
@@ -136,6 +149,11 @@ public:
     Q_INVOKABLE void refreshStatus();
     Q_INVOKABLE void startHost();
     Q_INVOKABLE void stopHost();
+    Q_INVOKABLE void restartHostClean();
+    Q_INVOKABLE void terminateCurrentHostSession(const QString& username = QString(),
+                                                 const QString& password = QString());
+    Q_INVOKABLE void checkNetworkAndFirewall();
+    Q_INVOKABLE void configureWindowsFirewall();
     Q_INVOKABLE bool saveCredentials(const QString& username, const QString& password);
     Q_INVOKABLE void clearSavedCredentials();
     Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
@@ -193,6 +211,8 @@ signals:
     void themeIdChanged();
     void whatsNewChanged();
     void profileFeedbackChanged();
+    void firewallStateChanged();
+    void hostActionFeedbackChanged();
 
 private:
     QString detectExecutable() const;
@@ -208,6 +228,8 @@ private:
     void setSyncFeedback(const QString& text);
     void setSyncBusy(bool busy);
     void setProfileFeedback(const QString& text);
+    void setHostActionFeedback(const QString& text);
+    void updateInternetAdvice();
     void postNextSunshineApp(const QVariantList& queue, int addedCount, int updatedCount, int skippedCount,
                              const QString& username, const QString& password);
     void setInviteFeedback(const QString& text);
@@ -283,6 +305,11 @@ private:
     QString m_themeId;
     bool m_hasUnseenWhatsNew = false;
     QString m_profileFeedback;
+    QString m_firewallStatusText;
+    bool m_firewallReady = false;
+    bool m_firewallBusy = false;
+    QString m_internetAdviceText;
+    QString m_hostActionFeedback;
     int m_joinGeneration = 0;
     QPointer<ComputerManager> m_joinCm;
     QString m_joinTargetHost;

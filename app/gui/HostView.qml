@@ -41,6 +41,7 @@ Flickable {
 
     Component.onCompleted: {
         SunshineHostManager.refreshStatus()
+        SunshineHostManager.checkNetworkAndFirewall()
         if (SunshineHostManager.savedUsername.length > 0) {
             sunshineUserField.text = SunshineHostManager.savedUsername
         }
@@ -271,6 +272,18 @@ Flickable {
                     }
 
                     Button {
+                        text: qsTr("Reiniciar Limpo")
+                        enabled: !SunshineHostManager.busy && SunshineHostManager.installed
+                        onClicked: SunshineHostManager.restartHostClean()
+                    }
+
+                    Button {
+                        text: qsTr("Cortar Sessão Atual")
+                        enabled: SunshineHostManager.running
+                        onClicked: SunshineHostManager.terminateCurrentHostSession(sunshineUserField.text, sunshinePassField.text)
+                    }
+
+                    Button {
                         text: qsTr("Atualizar Estado")
                         enabled: !SunshineHostManager.busy
                         onClicked: SunshineHostManager.refreshStatus()
@@ -305,6 +318,15 @@ Flickable {
                         }
                         onClicked: SunshineHostManager.openInstallPage()
                     }
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SunshineHostManager.hostActionFeedback.length > 0
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.hostActionFeedback
+                    color: luarTheme.accent
+                    font.pixelSize: 12
                 }
             }
         }
@@ -1010,6 +1032,89 @@ Flickable {
                             } else {
                                 SunshineHostManager.detectPublicIp()
                             }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: luarTheme.border
+                }
+
+                // Network & Firewall Diagnostics + 1-Click Fix
+                Column {
+                    width: parent.width
+                    spacing: 8
+
+                    Row {
+                        width: parent.width
+                        spacing: 8
+
+                        Rectangle {
+                            width: 10
+                            height: 10
+                            radius: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: SunshineHostManager.firewallReady ? luarTheme.ok : luarTheme.warn
+                        }
+
+                        Label {
+                            text: qsTr("Firewall & Portas (TCP 47984–48010 · UDP 47998–48000)")
+                            color: SunshineHostManager.firewallReady ? luarTheme.ok : luarTheme.fg
+                            font.pixelSize: 12
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: SunshineHostManager.firewallStatusText.length > 0
+                              ? SunshineHostManager.firewallStatusText
+                              : qsTr("Clique em «Verificar Rede & Firewall» para validar as regras do Luar Play.")
+                        color: luarTheme.fgMuted
+                        font.pixelSize: 12
+                    }
+
+                    Label {
+                        width: parent.width
+                        visible: SunshineHostManager.internetAdviceText.length > 0
+                        wrapMode: Text.WordWrap
+                        text: SunshineHostManager.internetAdviceText
+                        color: luarTheme.fgSubtle
+                        font.pixelSize: 11
+                    }
+
+                    Flow {
+                        width: parent.width
+                        spacing: 10
+
+                        Button {
+                            text: SunshineHostManager.firewallBusy
+                                  ? qsTr("A verificar…")
+                                  : qsTr("Verificar Rede & Firewall")
+                            enabled: !SunshineHostManager.firewallBusy
+                            onClicked: SunshineHostManager.checkNetworkAndFirewall()
+                        }
+
+                        Button {
+                            text: qsTr("Abrir Portas na Firewall (1 Clique)")
+                            visible: Qt.platform.os === "windows"
+                            enabled: !SunshineHostManager.firewallBusy
+                            highlighted: !SunshineHostManager.firewallReady
+                            Material.accent: luarTheme.accent
+                            contentItem: Label {
+                                text: parent.text
+                                color: parent.highlighted && parent.enabled
+                                       ? luarTheme.accentFg
+                                       : (parent.enabled ? luarTheme.fg : luarTheme.fgSubtle)
+                                font.bold: parent.highlighted
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            onClicked: SunshineHostManager.configureWindowsFirewall()
                         }
                     }
                 }

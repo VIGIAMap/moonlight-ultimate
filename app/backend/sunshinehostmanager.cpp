@@ -1,5 +1,6 @@
 #include "sunshinehostmanager.h"
 #include "computermanager.h"
+#include "luarutils.h"
 #include "../settings/streamingpreferences.h"
 
 #include <QClipboard>
@@ -41,6 +42,8 @@
 #include <QUrlQuery>
 #include <QVariantMap>
 
+#include <functional>
+
 #ifndef QT_NO_SSL
 #include <QSslError>
 #endif
@@ -48,6 +51,7 @@
 #ifdef Q_OS_WIN
 #include <Windows.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <wincrypt.h>
 #endif
 
@@ -99,68 +103,17 @@ QString customCoverForName(const QString& appName)
     return QString();
 }
 
-QString normalizeOverlayCorner(const QString& raw)
-{
-    const QString lower = raw.trimmed().toLower();
-    if (lower == QLatin1String("top-right") ||
-        lower == QLatin1String("bottom-left") ||
-        lower == QLatin1String("bottom-right")) {
-        return lower;
-    }
-    return QStringLiteral("top-left");
-}
-
-QString normalizeThemeId(const QString& raw)
-{
-    const QString lower = raw.trimmed().toLower();
-    if (lower == QLatin1String("luar") ||
-        lower == QLatin1String("obsidian") ||
-        lower == QLatin1String("ember") ||
-        lower == QLatin1String("paper")) {
-        return lower;
-    }
-    return QStringLiteral("crimson");
-}
-
-bool constantTimeEquals(const QByteArray& a, const QByteArray& b)
-{
-    if (a.size() != b.size()) {
-        return false;
-    }
-    unsigned char diff = 0;
-    for (int i = 0; i < a.size(); ++i) {
-        diff |= static_cast<unsigned char>(a.at(i) ^ b.at(i));
-    }
-    return diff == 0;
-}
-
-bool isValidFourDigitPin(const QString& pin)
-{
-    if (pin.size() != 4) {
-        return false;
-    }
-    for (int i = 0; i < 4; ++i) {
-        const ushort ch = pin.at(i).unicode();
-        if (ch < '0' || ch > '9') {
-            return false;
-        }
-    }
-    return true;
-}
-
-QString sanitizeDeviceName(const QString& raw)
-{
-    QString cleaned;
-    cleaned.reserve(qMin(raw.size(), 48));
-    for (int i = 0; i < raw.size() && cleaned.size() < 48; ++i) {
-        const QChar ch = raw.at(i);
-        if (ch.unicode() >= 0x20 && ch.unicode() != 0x7F) {
-            cleaned.append(ch);
-        }
-    }
-    cleaned = cleaned.trimmed();
-    return cleaned.isEmpty() ? QStringLiteral("Dispositivo Luar Play") : cleaned;
-}
+using LuarUtils::ParsedInvite;
+using LuarUtils::constantTimeEquals;
+using LuarUtils::isValidExternalEndpoint;
+using LuarUtils::isValidFourDigitPin;
+using LuarUtils::isValidHostname;
+using LuarUtils::isValidIpLiteral;
+using LuarUtils::normalizeOverlayCorner;
+using LuarUtils::normalizeThemeId;
+using LuarUtils::parseInviteUrl;
+using LuarUtils::sanitizeDeviceName;
+using LuarUtils::stripIpv6Brackets;
 
 QByteArray generateInviteTokenHex()
 {
@@ -174,110 +127,6 @@ QByteArray generateInviteTokenHex()
         raw[i * 4 + 3] = static_cast<char>(val & 0xFF);
     }
     return raw.toHex();
-}
-
-struct ParsedInvite
-{
-    bool valid = false;
-    QString lanIp;
-    QString tailscaleIp;
-    QString vpnIp;
-    QString wanHost;
-    quint16 port = 0;
-    QString token;
-    QString name;
-    QString error;
-};
-
-QString stripIpv6Brackets(const QString& value)
-{
-    QString trimmed = value.trimmed();
-    if (trimmed.startsWith(QLatin1Char('[')) && trimmed.endsWith(QLatin1Char(']')) && trimmed.size() > 2) {
-        return trimmed.mid(1, trimmed.size() - 2);
-    }
-    return trimmed;
-}
-
-bool isValidIpLiteral(const QString& value)
-{
-    const QString cleaned = stripIpv6Brackets(value);
-    return !cleaned.isEmpty() && !QHostAddress(cleaned).isNull();
-}
-
-bool isValidHostname(const QString& value)
-{
-    const QString trimmed = value.trimmed();
-    if (trimmed.isEmpty() || trimmed.size() > 253 || !trimmed.contains(QLatin1Char('.'))) {
-        return false;
-    }
-    const QStringList labels = trimmed.split(QLatin1Char('.'));
-    if (labels.size() < 2) {
-        return false;
-    }
-    const QRegularExpression labelPattern(QStringLiteral("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"));
-    const QRegularExpression numericTldPattern(QStringLiteral("^\\d+$"));
-    for (const QString& label : labels) {
-        if (!labelPattern.match(label).hasMatch()) {
-            return false;
-        }
-    }
-    return !numericTldPattern.match(labels.last()).hasMatch();
-}
-
-bool isValidExternalEndpoint(const QString& value)
-{
-    return isValidIpLiteral(value) || isValidHostname(value);
-}
-
-ParsedInvite parseInviteUrl(const QString& rawInput)
-{
-    ParsedInvite result;
-    const QString trimmed = rawInput.trimmed();
-    const QUrl url(trimmed);
-    if (!url.isValid() ||
-        url.scheme().compare(QLatin1String("luar"), Qt::CaseInsensitive) != 0 ||
-        url.host().compare(QLatin1String("pair"), Qt::CaseInsensitive) != 0) {
-        result.error = QObject::tr("Código de convite inválido. Deve começar por luar://pair?…");
-        return result;
-    }
-
-    const QUrlQuery query(url);
-    const QString token = query.queryItemValue(QStringLiteral("token"), QUrl::FullyDecoded).trimmed();
-    const QRegularExpression tokenPattern(QStringLiteral("^[A-Fa-f0-9]{16,64}$"));
-    if (!tokenPattern.match(token).hasMatch()) {
-        result.error = QObject::tr("O token de segurança do convite é inválido.");
-        return result;
-    }
-
-    bool portOk = false;
-    const int portVal = query.queryItemValue(QStringLiteral("port"), QUrl::FullyDecoded).toInt(&portOk);
-    if (!portOk || portVal < 1 || portVal > 65535) {
-        result.error = QObject::tr("A porta do convite é inválida.");
-        return result;
-    }
-
-    const QString lan = stripIpv6Brackets(query.queryItemValue(QStringLiteral("lan"), QUrl::FullyDecoded));
-    const QString ts = stripIpv6Brackets(query.queryItemValue(QStringLiteral("ts"), QUrl::FullyDecoded));
-    const QString vpn = stripIpv6Brackets(query.queryItemValue(QStringLiteral("vpn"), QUrl::FullyDecoded));
-    const QString wan = stripIpv6Brackets(query.queryItemValue(QStringLiteral("wan"), QUrl::FullyDecoded));
-    const bool lanOk = isValidIpLiteral(lan);
-    const bool tsOk = isValidIpLiteral(ts);
-    const bool vpnOk = isValidIpLiteral(vpn);
-    const bool wanOk = isValidExternalEndpoint(wan);
-    if (!lanOk && !tsOk && !vpnOk && !wanOk) {
-        result.error = QObject::tr("O convite não contém nenhum endereço IP ou DDNS válido.");
-        return result;
-    }
-
-    result.valid = true;
-    result.lanIp = lanOk ? lan : QString();
-    result.tailscaleIp = tsOk ? ts : QString();
-    result.vpnIp = vpnOk ? vpn : QString();
-    result.wanHost = wanOk ? wan : QString();
-    result.port = static_cast<quint16>(portVal);
-    result.token = token.toLower();
-    result.name = sanitizeDeviceName(query.queryItemValue(QStringLiteral("name"), QUrl::FullyDecoded));
-    return result;
 }
 
 bool computerMatchesHost(const QSharedPointer<NvComputer>& computer, const QString& targetHost)
@@ -2134,6 +1983,206 @@ void SunshineHostManager::stopHost()
     QTimer::singleShot(kActionRefreshDelayMs, this, &SunshineHostManager::refreshStatus);
 }
 
+void SunshineHostManager::setHostActionFeedback(const QString& text)
+{
+    if (m_hostActionFeedback != text) {
+        m_hostActionFeedback = text;
+        emit hostActionFeedbackChanged();
+    }
+}
+
+void SunshineHostManager::restartHostClean()
+{
+    if (!m_installed) {
+        setHostActionFeedback(tr("Sunshine não encontrado neste computador."));
+        return;
+    }
+    setHostActionFeedback(tr("A reiniciar o Sunshine de forma limpa…"));
+    stopHost();
+    QTimer::singleShot(2000, this, [this]() {
+        setBusy(false);
+        startHost();
+        setHostActionFeedback(tr("Sunshine reiniciado. A aguardar porta 47989…"));
+    });
+}
+
+void SunshineHostManager::terminateCurrentHostSession(const QString& username, const QString& password)
+{
+    QString effectiveUser;
+    QString effectivePass;
+    if (!resolveCredentials(username, password, effectiveUser, effectivePass)) {
+        setHostActionFeedback(tr("Guarde primeiro as credenciais do Sunshine para cortar sessões ativas."));
+        return;
+    }
+
+    setHostActionFeedback(tr("A encerrar a sessão ativa no Host…"));
+    QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps/close"),
+                                                    effectiveUser, effectivePass);
+    QNetworkReply* reply = m_nam->post(request, QByteArray("{}"));
+    attachLocalSelfSignedSslHandler(reply);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QNetworkReply::NetworkError netError = reply->error();
+        reply->deleteLater();
+
+        if (httpStatus == 401 || httpStatus == 403) {
+            setHostActionFeedback(tr("Credenciais do Sunshine inválidas (HTTP %1).").arg(httpStatus));
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            setHostActionFeedback(tr("Não foi possível contactar a API do Sunshine (porta 47990)."));
+            return;
+        }
+        setHostActionFeedback(tr("Sessão ativa encerrada no Host. Pronto para nova ligação."));
+        QTimer::singleShot(800, this, &SunshineHostManager::refreshStatus);
+    });
+}
+
+void SunshineHostManager::updateInternetAdvice()
+{
+    QString advice;
+    if (!m_tailscaleIp.isEmpty()) {
+        advice = tr("Acesso fora de casa pronto via Tailscale (%1) — sem abrir portas no router nem sofrer com CGNAT.")
+                     .arg(m_tailscaleIp);
+    } else if (!m_vpnIp.isEmpty()) {
+        advice = tr("VPN ativa detetada (%1). Pode jogar fora de casa com clientes ligados à mesma VPN.")
+                     .arg(m_vpnIp);
+    } else if (!m_publicIp.isEmpty()) {
+        advice = tr("Sem Tailscale. IP público detetado (%1): exige encaminhamento de portas (TCP 47984/47989/48010 + UDP 47998-48000) e operadora sem CGNAT.")
+                     .arg(m_publicIp);
+    } else if (!m_localIp.isEmpty()) {
+        advice = tr("Apenas rede local (LAN %1). Para jogar fora de casa sem mexer no router, instale o Tailscale (grátis).")
+                     .arg(m_localIp);
+    } else {
+        advice = tr("Sem endereço IPv4 ativo detetado. Verifique a ligação Wi-Fi ou cabo de rede.");
+    }
+    m_internetAdviceText = advice;
+}
+
+void SunshineHostManager::checkNetworkAndFirewall()
+{
+    if (m_firewallBusy) {
+        return;
+    }
+    refreshNetworkAddresses();
+    updateInternetAdvice();
+
+#ifdef Q_OS_WIN
+    m_firewallBusy = true;
+    m_firewallStatusText = tr("A verificar regras da Firewall do Windows…");
+    emit firewallStateChanged();
+
+    auto runRuleCheck = [this](const QString& ruleName, std::function<void(bool)> done) {
+        QProcess* proc = new QProcess(this);
+        QTimer* timeout = new QTimer(proc);
+        timeout->setSingleShot(true);
+
+        auto finishedOnce = [proc, timeout, done](bool ok) mutable {
+            if (proc->property("fwDone").toBool()) {
+                return;
+            }
+            proc->setProperty("fwDone", true);
+            timeout->stop();
+            proc->deleteLater();
+            done(ok);
+        };
+
+        connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                this, [finishedOnce](int exitCode, QProcess::ExitStatus exitStatus) mutable {
+                    finishedOnce(exitStatus == QProcess::NormalExit && exitCode == 0);
+                });
+        connect(proc, &QProcess::errorOccurred,
+                this, [finishedOnce](QProcess::ProcessError) mutable {
+                    finishedOnce(false);
+                });
+        connect(timeout, &QTimer::timeout,
+                this, [proc, finishedOnce]() mutable {
+                    proc->kill();
+                    finishedOnce(false);
+                });
+
+        timeout->start(4000);
+        proc->start(QStringLiteral("netsh.exe"),
+                    QStringList() << QStringLiteral("advfirewall")
+                                  << QStringLiteral("firewall")
+                                  << QStringLiteral("show")
+                                  << QStringLiteral("rule")
+                                  << (QStringLiteral("name=") + ruleName));
+    };
+
+    runRuleCheck(QStringLiteral("Luar Play Host TCP"), [this, runRuleCheck](bool tcpOk) {
+        runRuleCheck(QStringLiteral("Luar Play Host UDP"), [this, tcpOk](bool udpOk) {
+            m_firewallReady = tcpOk && udpOk;
+            m_firewallBusy = false;
+            if (m_firewallReady) {
+                m_firewallStatusText = tr("Firewall pronta: regras TCP (47984–48010) e UDP (47998–48000) do Luar Play ativas.");
+            } else if (tcpOk || udpOk) {
+                m_firewallStatusText = tr("Regras da Firewall incompletas (%1). Clique em «Abrir Portas (1 Clique)».")
+                                           .arg(tcpOk ? QStringLiteral("falta UDP") : QStringLiteral("falta TCP"));
+            } else {
+                m_firewallStatusText = tr("Regras dedicadas do Luar Play não encontradas na Firewall. Se o telemóvel não conseguir ligar, clique em «Abrir Portas (1 Clique)».");
+            }
+            emit firewallStateChanged();
+        });
+    });
+#else
+    m_firewallReady = true;
+    m_firewallBusy = false;
+    m_firewallStatusText = tr("Em Linux/macOS a firewall é gerida pelo sistema (ex.: ufw / firewalld). Portas: TCP 47984, 47989, 47990, 47995, 48010 e UDP 47998-48000.");
+    emit firewallStateChanged();
+#endif
+}
+
+void SunshineHostManager::configureWindowsFirewall()
+{
+#ifdef Q_OS_WIN
+    if (m_firewallBusy) {
+        return;
+    }
+    m_firewallBusy = true;
+    m_firewallStatusText = tr("A aguardar permissão de administrador (UAC) para abrir as portas na Firewall…");
+    emit firewallStateChanged();
+
+    const wchar_t* params =
+        L"/s /c \"netsh advfirewall firewall delete rule name=\"Luar Play Host TCP\" >nul 2>&1 "
+        L"& netsh advfirewall firewall delete rule name=\"Luar Play Host UDP\" >nul 2>&1 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,48010 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000\"";
+
+    SHELLEXECUTEINFOW sei;
+    ZeroMemory(&sei, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.hwnd = nullptr;
+    sei.lpVerb = L"runas";
+    sei.lpFile = L"cmd.exe";
+    sei.lpParameters = params;
+    sei.nShow = SW_HIDE;
+
+    if (!ShellExecuteExW(&sei)) {
+        const DWORD err = GetLastError();
+        m_firewallBusy = false;
+        m_firewallStatusText = (err == ERROR_CANCELLED)
+            ? tr("Pedido de administrador (UAC) cancelado. Nenhuma regra foi alterada.")
+            : tr("Não foi possível abrir o pedido de administrador (erro %1).").arg(static_cast<qulonglong>(err));
+        emit firewallStateChanged();
+        return;
+    }
+    if (sei.hProcess) {
+        CloseHandle(sei.hProcess);
+    }
+
+    QTimer::singleShot(2200, this, [this]() {
+        m_firewallBusy = false;
+        checkNetworkAndFirewall();
+    });
+#else
+    m_firewallStatusText = tr("A configuração automática de firewall está disponível apenas no Windows.");
+    emit firewallStateChanged();
+#endif
+}
+
 void SunshineHostManager::openWebUi()
 {
     QDesktopServices::openUrl(QUrl(QStringLiteral("https://127.0.0.1:47990")));
@@ -2208,6 +2257,10 @@ QString SunshineHostManager::buildDiagnosticsReport() const
     lines << QStringLiteral("WebUI local (47990): %1").arg(m_webUiReachable ? QStringLiteral("sim") : QStringLiteral("não"));
     lines << QStringLiteral("LAN IPv4 detetado: %1").arg(m_localIp.isEmpty() ? QStringLiteral("não") : QStringLiteral("sim"));
     lines << QStringLiteral("Tailscale detetado: %1").arg(m_tailscaleIp.isEmpty() ? QStringLiteral("não") : QStringLiteral("sim"));
+    lines << QStringLiteral("Firewall pronta: %1").arg(m_firewallReady ? QStringLiteral("sim") : QStringLiteral("não"));
+    if (!m_firewallStatusText.isEmpty()) {
+        lines << QStringLiteral("Estado da Firewall: %1").arg(m_firewallStatusText);
+    }
     lines << QStringLiteral("Credenciais guardadas: %1").arg(hasSavedCredentials()
                 ? (savedCredentialsPersistent() ? QStringLiteral("sim (DPAPI)") : QStringLiteral("sim (sessão)"))
                 : QStringLiteral("não"));
