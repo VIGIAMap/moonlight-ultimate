@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QImageReader>
 #include <QReadWriteLock>
 #include <QRunnable>
 #include <QSaveFile>
@@ -67,6 +68,8 @@ private:
 
 QUrl BoxArtManager::loadBoxArt(QSharedPointer<NvComputer> computer, NvApp& app)
 {
+    QUrl cachedUrl;
+    bool maybePlaceholder = false;
     {
         QReadLocker lock(&s_CacheLock);
         if (computer->isDeleted()) {
@@ -76,13 +79,33 @@ QUrl BoxArtManager::loadBoxArt(QSharedPointer<NvComputer> computer, NvApp& app)
         // Try to open the cached file if it exists and contains data
         QFile cacheFile(getFilePathForBoxArt(computer, app.id));
         if (cacheFile.exists() && cacheFile.size() > 0) {
-            return QUrl::fromLocalFile(cacheFile.fileName());
+            cachedUrl = QUrl::fromLocalFile(cacheFile.fileName());
+            if (cacheFile.size() <= 2048) {
+                QImageReader reader(cacheFile.fileName());
+                if (reader.size() == QSize(130, 180)) {
+                    maybePlaceholder = true;
+                }
+            }
         }
+    }
+
+    QPair<QString, int> fetchKey(computer->uuid, app.id);
+    if (!cachedUrl.isEmpty()) {
+        // Sunshine serves a 130x180 placeholder box.png for apps without image-path.
+        // Re-fetch once per session in the background so updated covers appear automatically.
+        if (maybePlaceholder &&
+            !m_RefreshedPlaceholders.contains(fetchKey) &&
+            !m_PendingFetches.contains(fetchKey)) {
+            m_RefreshedPlaceholders.insert(fetchKey);
+            m_PendingFetches.insert(fetchKey);
+            NetworkBoxArtLoadTask* netLoadTask = new NetworkBoxArtLoadTask(this, computer, app);
+            m_ThreadPool.start(netLoadTask);
+        }
+        return cachedUrl;
     }
 
     // If we get here, we need to fetch asynchronously.
     // Deduplicate concurrent network fetches for the same host and app.
-    QPair<QString, int> fetchKey(computer->uuid, app.id);
     if (!m_PendingFetches.contains(fetchKey)) {
         m_PendingFetches.insert(fetchKey);
         NetworkBoxArtLoadTask* netLoadTask = new NetworkBoxArtLoadTask(this, computer, app);
