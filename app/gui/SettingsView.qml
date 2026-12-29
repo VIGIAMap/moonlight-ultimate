@@ -16,9 +16,10 @@ Flickable {
 
     boundsBehavior: Flickable.OvershootBounds
 
-    // Both settings columns sit below the Clancy-style quick segmented bar.
-    contentWidth: settingsColumn1.width + settingsColumn2.width
-    contentHeight: quickClancyBar.height + 36 + (settingsColumn1.height > settingsColumn2.height ? settingsColumn1.height : settingsColumn2.height)
+    property bool showAdvancedSettings: false
+
+    contentWidth: settingsPage.width
+    contentHeight: clancySettingsPanel.implicitHeight + 56 + (showAdvancedSettings ? Math.max(settingsColumn1.height, settingsColumn2.height) + 24 : 0)
 
     ScrollBar.vertical: ScrollBar {
         anchors {
@@ -94,269 +95,163 @@ Flickable {
         StreamingPreferences.save()
     }
 
-    // Clancy-style Quick Profile & Display segmented panel
-    Rectangle {
-        id: quickClancyBar
+    // Single-column Clancy Launcher Settings view (mirrors launcher-en-2.png)
+    Column {
+        id: clancySettingsPanel
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: 12
-        implicitHeight: quickClancyCol.implicitHeight + 28
-        radius: 12
-        color: luarTheme.bgElevated
-        border.color: luarTheme.border
-        border.width: 1
+        anchors.leftMargin: 28
+        anchors.rightMargin: 28
+        anchors.topMargin: 22
+        spacing: 14
 
         Column {
-            id: quickClancyCol
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 12
+            width: parent.width
+            spacing: 4
+            Label {
+                text: qsTr("Gráficos e Streaming")
+                color: luarTheme.fg
+                font.pixelSize: 28
+                font.bold: true
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("A janela, a taxa de fotogramas e a imagem. Guardado automaticamente para a próxima transmissão.")
+                color: luarTheme.fgMuted
+                font.pixelSize: 12
+            }
+        }
+
+        Item { width: 1; height: 2 }
+
+        // Row: Quick Profile
+        RowLayout {
+            width: parent.width
+            spacing: 16
+
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Perfil"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Aplica resolução, FPS, bitrate e HDR em 1 clique"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
 
             Row {
-                spacing: 8
-                Rectangle {
-                    width: 3
-                    height: 14
-                    radius: 2
-                    color: luarTheme.accent
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Label {
-                    text: qsTr("PERFIL RÁPIDO E IMAGEM")
-                    color: luarTheme.fgMuted
-                    font.pixelSize: 11
-                    font.bold: true
-                    font.letterSpacing: 1.2
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
+                spacing: 6
+                Repeater {
+                    model: [
+                        { id: "mobile", label: qsTr("Telemóvel"), w: 1280, h: 720, fps: 60, kbps: 10000, hdr: false, vsync: true, pacing: true },
+                        { id: "deck", label: qsTr("Portátil"), w: 1920, h: 1080, fps: 60, kbps: 20000, hdr: false, vsync: true, pacing: true },
+                        { id: "tv4k", label: qsTr("TV 4K HDR"), w: 3840, h: 2160, fps: 60, kbps: 50000, hdr: true, vsync: true, pacing: true },
+                        { id: "comp", label: qsTr("120 FPS"), w: 1920, h: 1080, fps: 120, kbps: 35000, hdr: false, vsync: false, pacing: false }
+                    ]
 
-            // Row 1: Quick Profiles
-            RowLayout {
-                width: parent.width
-                spacing: 12
+                    delegate: Rectangle {
+                        property bool selected: StreamingPreferences.width === modelData.w &&
+                                                StreamingPreferences.height === modelData.h &&
+                                                StreamingPreferences.fps === modelData.fps &&
+                                                StreamingPreferences.bitrateKbps === modelData.kbps &&
+                                                StreamingPreferences.enableHdr === modelData.hdr
+                        implicitWidth: psLbl.implicitWidth + 24
+                        implicitHeight: 34
+                        radius: 8
+                        color: selected ? luarTheme.accent : (psArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface)
+                        border.color: selected ? luarTheme.accent : luarTheme.border
+                        border.width: 1
 
-                Column {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Label {
-                        text: qsTr("Perfil")
-                        color: luarTheme.fg
-                        font.pixelSize: 13
-                        font.bold: true
-                    }
-                    Label {
-                        text: qsTr("Aplica resolução, FPS, bitrate e HDR em 1 clique")
-                        color: luarTheme.fgMuted
-                        font.pixelSize: 11
-                    }
-                }
+                        Label {
+                            id: psLbl
+                            anchors.centerIn: parent
+                            text: modelData.label
+                            color: selected ? luarTheme.accentFg : luarTheme.fg
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
 
-                Rectangle {
-                    radius: 8
-                    color: luarTheme.surface
-                    border.color: luarTheme.border
-                    border.width: 1
-                    implicitWidth: profileSegRow.implicitWidth + 6
-                    implicitHeight: 34
-
-                    Row {
-                        id: profileSegRow
-                        anchors.centerIn: parent
-                        spacing: 3
-
-                        Repeater {
-                            model: [
-                                { id: "mobile", label: qsTr("Telemóvel"), w: 1280, h: 720, fps: 60, kbps: 10000, hdr: false, vsync: true, pacing: true },
-                                { id: "deck", label: qsTr("Portátil"), w: 1920, h: 1080, fps: 60, kbps: 20000, hdr: false, vsync: true, pacing: true },
-                                { id: "tv4k", label: qsTr("TV 4K HDR"), w: 3840, h: 2160, fps: 60, kbps: 50000, hdr: true, vsync: true, pacing: true },
-                                { id: "comp", label: qsTr("120 FPS"), w: 1920, h: 1080, fps: 120, kbps: 35000, hdr: false, vsync: false, pacing: false }
-                            ]
-
-                            delegate: Rectangle {
-                                property bool selected: StreamingPreferences.width === modelData.w &&
-                                                        StreamingPreferences.height === modelData.h &&
-                                                        StreamingPreferences.fps === modelData.fps &&
-                                                        StreamingPreferences.bitrateKbps === modelData.kbps &&
-                                                        StreamingPreferences.enableHdr === modelData.hdr
-                                implicitWidth: pSegLbl.implicitWidth + 20
-                                implicitHeight: 28
-                                radius: 6
-                                color: selected ? luarTheme.accent : (pSegArea.containsMouse ? luarTheme.surfaceHover : "transparent")
-
-                                Label {
-                                    id: pSegLbl
-                                    anchors.centerIn: parent
-                                    text: modelData.label
-                                    color: selected ? luarTheme.accentFg : luarTheme.fgMuted
-                                    font.pixelSize: 11
-                                    font.bold: selected
+                        MouseArea {
+                            id: psArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                StreamingPreferences.width = modelData.w
+                                StreamingPreferences.height = modelData.h
+                                StreamingPreferences.fps = modelData.fps
+                                StreamingPreferences.bitrateKbps = modelData.kbps
+                                StreamingPreferences.enableHdr = modelData.hdr
+                                StreamingPreferences.enableVsync = modelData.vsync
+                                StreamingPreferences.framePacing = modelData.pacing
+                                if (modelData.id === "tv4k") {
+                                    StreamingPreferences.videoCodecConfig = StreamingPreferences.VCC_AUTO
                                 }
-
-                                MouseArea {
-                                    id: pSegArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        StreamingPreferences.width = modelData.w
-                                        StreamingPreferences.height = modelData.h
-                                        StreamingPreferences.fps = modelData.fps
-                                        StreamingPreferences.bitrateKbps = modelData.kbps
-                                        StreamingPreferences.enableHdr = modelData.hdr
-                                        StreamingPreferences.enableVsync = modelData.vsync
-                                        StreamingPreferences.framePacing = modelData.pacing
-                                        if (modelData.id === "tv4k") {
-                                            StreamingPreferences.videoCodecConfig = StreamingPreferences.VCC_AUTO
-                                        }
-                                        StreamingPreferences.save()
-                                    }
-                                }
+                                StreamingPreferences.save()
                             }
                         }
                     }
                 }
             }
+        }
 
-            Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
 
-            // Row 2: Display / Window mode
-            RowLayout {
-                width: parent.width
-                spacing: 12
+        // Section: WINDOW AND PICTURE
+        Row {
+            spacing: 8
+            Rectangle { width: 3; height: 14; radius: 2; color: luarTheme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Label { text: qsTr("JANELA E IMAGEM"); color: luarTheme.fgMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.3 }
+        }
 
-                Column {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Label {
-                        text: qsTr("Modo de janela")
-                        color: luarTheme.fg
-                        font.pixelSize: 13
-                        font.bold: true
-                    }
-                    Label {
-                        text: qsTr("Alt+Enter alterna durante o jogo")
-                        color: luarTheme.fgMuted
-                        font.pixelSize: 11
-                    }
-                }
-
-                Rectangle {
-                    radius: 8
-                    color: luarTheme.surface
-                    border.color: luarTheme.border
-                    border.width: 1
-                    implicitWidth: winSegRow.implicitWidth + 6
-                    implicitHeight: 34
-
-                    Row {
-                        id: winSegRow
-                        anchors.centerIn: parent
-                        spacing: 3
-
-                        Repeater {
-                            model: [
-                                { label: qsTr("Sem bordas"), val: StreamingPreferences.WM_FULLSCREEN_DESKTOP },
-                                { label: qsTr("Ecrã inteiro"), val: StreamingPreferences.WM_FULLSCREEN },
-                                { label: qsTr("Janela"), val: StreamingPreferences.WM_WINDOWED }
-                            ]
-
-                            delegate: Rectangle {
-                                property bool selected: StreamingPreferences.windowMode === modelData.val
-                                implicitWidth: wSegLbl.implicitWidth + 20
-                                implicitHeight: 28
-                                radius: 6
-                                color: selected ? luarTheme.accent : (wSegArea.containsMouse ? luarTheme.surfaceHover : "transparent")
-
-                                Label {
-                                    id: wSegLbl
-                                    anchors.centerIn: parent
-                                    text: modelData.label
-                                    color: selected ? luarTheme.accentFg : luarTheme.fgMuted
-                                    font.pixelSize: 11
-                                    font.bold: selected
-                                }
-
-                                MouseArea {
-                                    id: wSegArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        StreamingPreferences.windowMode = modelData.val
-                                        StreamingPreferences.save()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        // Row: Window mode
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Modo de janela"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Alt+Enter alterna durante o jogo"); color: luarTheme.fgMuted; font.pixelSize: 11 }
             }
-
-            Rectangle { width: parent.width; height: 1; color: luarTheme.border }
-
-            // Row 3: FPS pills
-            RowLayout {
-                width: parent.width
-                spacing: 12
-
-                Column {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Label {
-                        text: qsTr("Limite de FPS")
-                        color: luarTheme.fg
-                        font.pixelSize: 13
-                        font.bold: true
-                    }
-                    Label {
-                        text: qsTr("Taxa de fotogramas desejada para o stream")
-                        color: luarTheme.fgMuted
-                        font.pixelSize: 11
-                    }
-                }
-
-                Rectangle {
-                    radius: 8
-                    color: luarTheme.surface
-                    border.color: luarTheme.border
-                    border.width: 1
-                    implicitWidth: fpsSegRow.implicitWidth + 6
-                    implicitHeight: 34
-
-                    Row {
-                        id: fpsSegRow
-                        anchors.centerIn: parent
-                        spacing: 3
-
-                        Repeater {
-                            model: [30, 60, 90, 120, 144]
-
-                            delegate: Rectangle {
-                                property bool selected: StreamingPreferences.fps === modelData
-                                implicitWidth: 50
-                                implicitHeight: 28
-                                radius: 6
-                                color: selected ? luarTheme.accent : (fSegArea.containsMouse ? luarTheme.surfaceHover : "transparent")
-
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: modelData
-                                    color: selected ? luarTheme.accentFg : luarTheme.fgMuted
-                                    font.pixelSize: 12
-                                    font.bold: selected
-                                }
-
-                                MouseArea {
-                                    id: fSegArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        StreamingPreferences.fps = modelData
-                                        StreamingPreferences.save()
-                                    }
+            Rectangle {
+                radius: 8
+                color: luarTheme.surface
+                border.color: luarTheme.border
+                border.width: 1
+                implicitWidth: wmRow.implicitWidth + 6
+                implicitHeight: 34
+                Row {
+                    id: wmRow
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Repeater {
+                        model: [
+                            { label: qsTr("Sem bordas"), val: StreamingPreferences.WM_FULLSCREEN_DESKTOP },
+                            { label: qsTr("Ecrã inteiro"), val: StreamingPreferences.WM_FULLSCREEN },
+                            { label: qsTr("Janela"), val: StreamingPreferences.WM_WINDOWED }
+                        ]
+                        delegate: Rectangle {
+                            property bool selected: StreamingPreferences.windowMode === modelData.val
+                            implicitWidth: wmLbl.implicitWidth + 22
+                            implicitHeight: 28
+                            radius: 6
+                            color: selected ? luarTheme.accent : (wmArea.containsMouse ? luarTheme.surfaceHover : "transparent")
+                            Label {
+                                id: wmLbl
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: selected ? luarTheme.accentFg : luarTheme.fgMuted
+                                font.pixelSize: 12
+                                font.bold: selected
+                            }
+                            MouseArea {
+                                id: wmArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    StreamingPreferences.windowMode = modelData.val
+                                    StreamingPreferences.save()
                                 }
                             }
                         }
@@ -364,14 +259,416 @@ Flickable {
                 }
             }
         }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: Resolution
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Resolução"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Resolução enviada pelo PC Host"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Rectangle {
+                radius: 8
+                color: luarTheme.surface
+                border.color: luarTheme.border
+                border.width: 1
+                implicitWidth: resRow.implicitWidth + 6
+                implicitHeight: 34
+                Row {
+                    id: resRow
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Repeater {
+                        model: [
+                            { label: "720p", w: 1280, h: 720 },
+                            { label: "1080p", w: 1920, h: 1080 },
+                            { label: "1440p", w: 2560, h: 1440 },
+                            { label: "4K", w: 3840, h: 2160 }
+                        ]
+                        delegate: Rectangle {
+                            property bool selected: StreamingPreferences.width === modelData.w && StreamingPreferences.height === modelData.h
+                            implicitWidth: rLbl.implicitWidth + 22
+                            implicitHeight: 28
+                            radius: 6
+                            color: selected ? luarTheme.accent : (rArea.containsMouse ? luarTheme.surfaceHover : "transparent")
+                            Label {
+                                id: rLbl
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: selected ? luarTheme.accentFg : luarTheme.fgMuted
+                                font.pixelSize: 12
+                                font.bold: selected
+                            }
+                            MouseArea {
+                                id: rArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    StreamingPreferences.width = modelData.w
+                                    StreamingPreferences.height = modelData.h
+                                    StreamingPreferences.save()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: Video codec
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Codec de vídeo"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Automático escolhe o melhor suportado pela placa gráfica"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Rectangle {
+                radius: 8
+                color: luarTheme.surface
+                border.color: luarTheme.border
+                border.width: 1
+                implicitWidth: codecRow.implicitWidth + 6
+                implicitHeight: 34
+                Row {
+                    id: codecRow
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Repeater {
+                        model: [
+                            { label: qsTr("Auto"), val: StreamingPreferences.VCC_AUTO },
+                            { label: "H.264", val: StreamingPreferences.VCC_FORCE_H264 },
+                            { label: "HEVC", val: StreamingPreferences.VCC_FORCE_HEVC },
+                            { label: "AV1", val: StreamingPreferences.VCC_FORCE_AV1 }
+                        ]
+                        delegate: Rectangle {
+                            property bool selected: StreamingPreferences.videoCodecConfig === modelData.val
+                            implicitWidth: cLbl.implicitWidth + 20
+                            implicitHeight: 28
+                            radius: 6
+                            color: selected ? luarTheme.accent : (cArea.containsMouse ? luarTheme.surfaceHover : "transparent")
+                            Label {
+                                id: cLbl
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: selected ? luarTheme.accentFg : luarTheme.fgMuted
+                                font.pixelSize: 12
+                                font.bold: selected
+                            }
+                            MouseArea {
+                                id: cArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    StreamingPreferences.videoCodecConfig = modelData.val
+                                    StreamingPreferences.save()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: HDR toggle
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("HDR (10-bit)"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Cores vivas em monitores e TVs compatíveis com HDR"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Switch {
+                checked: StreamingPreferences.enableHdr
+                onToggled: {
+                    StreamingPreferences.enableHdr = checked
+                    StreamingPreferences.save()
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: Performance overlay toggle
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Overlay de FPS e latência"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Mostra métricas em tempo real durante a transmissão"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Switch {
+                checked: StreamingPreferences.showPerformanceOverlay
+                onToggled: {
+                    StreamingPreferences.showPerformanceOverlay = checked
+                    StreamingPreferences.save()
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Section: FRAMES AND BITRATE
+        Row {
+            spacing: 8
+            Rectangle { width: 3; height: 14; radius: 2; color: luarTheme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Label { text: qsTr("FOTOGRAMAS E BITRATE"); color: luarTheme.fgMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.3 }
+        }
+
+        // Row: FPS stepper (exact match to launcher-en-2.png: 30 | 60 | - | 60 FPS | + | 120)
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Limite de FPS"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Escolha rápida ou ajuste passo a passo de 15 a 240 FPS"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+
+            Row {
+                spacing: 6
+
+                Repeater {
+                    model: [30, 60]
+                    delegate: Rectangle {
+                        property bool selected: StreamingPreferences.fps === modelData
+                        width: 44
+                        height: 32
+                        radius: 7
+                        color: selected ? luarTheme.accent : (qFpsArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface)
+                        border.color: selected ? luarTheme.accent : luarTheme.border
+                        border.width: 1
+                        Label {
+                            anchors.centerIn: parent
+                            text: modelData
+                            color: selected ? luarTheme.accentFg : luarTheme.fg
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                        MouseArea {
+                            id: qFpsArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                StreamingPreferences.fps = modelData
+                                StreamingPreferences.save()
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 32; height: 32; radius: 7
+                    color: minusFpsArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface
+                    border.color: luarTheme.border; border.width: 1
+                    Label { anchors.centerIn: parent; text: "−"; color: luarTheme.fg; font.pixelSize: 15; font.bold: true }
+                    MouseArea {
+                        id: minusFpsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            StreamingPreferences.fps = Math.max(15, StreamingPreferences.fps - 10)
+                            StreamingPreferences.save()
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 82; height: 32; radius: 7
+                    color: luarTheme.surface
+                    border.color: luarTheme.borderStrong; border.width: 1
+                    Label {
+                        anchors.centerIn: parent
+                        text: StreamingPreferences.fps + " FPS"
+                        color: luarTheme.fg
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    width: 32; height: 32; radius: 7
+                    color: plusFpsArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface
+                    border.color: luarTheme.border; border.width: 1
+                    Label { anchors.centerIn: parent; text: "+"; color: luarTheme.fg; font.pixelSize: 15; font.bold: true }
+                    MouseArea {
+                        id: plusFpsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            StreamingPreferences.fps = Math.min(240, StreamingPreferences.fps + 10)
+                            StreamingPreferences.save()
+                        }
+                    }
+                }
+
+                Rectangle {
+                    property bool selected: StreamingPreferences.fps === 120
+                    width: 48
+                    height: 32
+                    radius: 7
+                    color: selected ? luarTheme.accent : (fps120Area.containsMouse ? luarTheme.surfaceHover : luarTheme.surface)
+                    border.color: selected ? luarTheme.accent : luarTheme.border
+                    border.width: 1
+                    Label {
+                        anchors.centerIn: parent
+                        text: "120"
+                        color: selected ? luarTheme.accentFg : luarTheme.fg
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: fps120Area
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            StreamingPreferences.fps = 120
+                            StreamingPreferences.save()
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: Bitrate slider
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Bitrate de vídeo"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Mais bitrate = imagem mais nítida (use menos em 4G/Wi-Fi fraco)"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Slider {
+                Layout.preferredWidth: 210
+                from: 5000
+                to: 150000
+                stepSize: 1000
+                value: StreamingPreferences.bitrateKbps
+                onMoved: {
+                    StreamingPreferences.bitrateKbps = Math.round(value)
+                    StreamingPreferences.autoAdjustBitrate = false
+                    StreamingPreferences.save()
+                }
+            }
+            Label {
+                Layout.preferredWidth: 74
+                horizontalAlignment: Text.AlignRight
+                text: (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + " Mbps"
+                color: luarTheme.fg
+                font.pixelSize: 13
+                font.bold: true
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: V-Sync
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("V-Sync"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Evita cortes horizontais na imagem (desative para latência mínima)"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Switch {
+                checked: StreamingPreferences.enableVsync
+                onToggled: {
+                    StreamingPreferences.enableVsync = checked
+                    StreamingPreferences.save()
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Row: Frame Pacing
+        RowLayout {
+            width: parent.width
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+                Label { text: qsTr("Frame Pacing"); color: luarTheme.fg; font.pixelSize: 14; font.bold: true }
+                Label { text: qsTr("Mantém o ritmo suave dos fotogramas durante o jogo"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+            }
+            Switch {
+                checked: StreamingPreferences.framePacing
+                onToggled: {
+                    StreamingPreferences.framePacing = checked
+                    StreamingPreferences.save()
+                }
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+        // Collapsible advanced legacy Moonlight options (100% preserved)
+        Rectangle {
+            width: parent.width
+            implicitHeight: 42
+            radius: 9
+            color: advBtnArea.containsMouse ? luarTheme.surfaceHover : luarTheme.surface
+            border.color: luarTheme.borderStrong
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Opções Avançadas (Áudio, Comandos, Host, Idioma e mais)")
+                    color: luarTheme.fg
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                Label {
+                    text: settingsPage.showAdvancedSettings ? "▴" : "▾"
+                    color: luarTheme.accent
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+            }
+
+            MouseArea {
+                id: advBtnArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: settingsPage.showAdvancedSettings = !settingsPage.showAdvancedSettings
+            }
+        }
     }
 
     Column {
         padding: 10
         id: settingsColumn1
-        anchors.top: quickClancyBar.bottom
-        anchors.topMargin: 8
+        anchors.top: clancySettingsPanel.bottom
+        anchors.topMargin: 16
         width: settingsPage.width / 2
+        visible: settingsPage.showAdvancedSettings
         spacing: 15
 
         GroupBox {
@@ -1582,8 +1879,9 @@ Flickable {
         padding: 10
         rightPadding: 20
         anchors.left: settingsColumn1.right
-        anchors.top: quickClancyBar.bottom
-        anchors.topMargin: 8
+        anchors.top: clancySettingsPanel.bottom
+        anchors.topMargin: 16
+        visible: settingsPage.showAdvancedSettings
         id: settingsColumn2
         width: settingsPage.width / 2
         spacing: 15

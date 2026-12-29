@@ -73,6 +73,7 @@ const QString kCredUserKey = QStringLiteral("username");
 const QString kCredPassKey = QStringLiteral("passwordDpapi");
 const QString kUiGroup = QStringLiteral("LuarPlay");
 const QString kThemeKey = QStringLiteral("themeId");
+const QString kMigratedCrimsonKey = QStringLiteral("migratedCrimsonV17");
 const QString kLastSeenVersionKey = QStringLiteral("lastSeenVersion");
 const QString kOverlayAutoShowKey = QStringLiteral("overlayAutoShow");
 const QString kOverlayCornerKey = QStringLiteral("overlayCorner");
@@ -112,12 +113,13 @@ QString normalizeOverlayCorner(const QString& raw)
 QString normalizeThemeId(const QString& raw)
 {
     const QString lower = raw.trimmed().toLower();
-    if (lower == QLatin1String("obsidian") ||
+    if (lower == QLatin1String("luar") ||
+        lower == QLatin1String("obsidian") ||
         lower == QLatin1String("ember") ||
         lower == QLatin1String("paper")) {
         return lower;
     }
-    return QStringLiteral("luar");
+    return QStringLiteral("crimson");
 }
 
 bool constantTimeEquals(const QByteArray& a, const QByteArray& b)
@@ -327,7 +329,20 @@ SunshineHostManager::SunshineHostManager(QObject* parent)
 
     QSettings uiSettings;
     uiSettings.beginGroup(kUiGroup);
-    m_themeId = normalizeThemeId(uiSettings.value(kThemeKey, QStringLiteral("luar")).toString());
+    const QString storedTheme = uiSettings.value(kThemeKey).toString().trimmed().toLower();
+    const bool migratedCrimson = uiSettings.value(kMigratedCrimsonKey, false).toBool();
+    if (!migratedCrimson) {
+        if (storedTheme.isEmpty() || storedTheme == QLatin1String("luar")) {
+            m_themeId = QStringLiteral("crimson");
+            uiSettings.setValue(kThemeKey, m_themeId);
+        } else {
+            m_themeId = normalizeThemeId(storedTheme);
+        }
+        uiSettings.setValue(kMigratedCrimsonKey, true);
+        uiSettings.sync();
+    } else {
+        m_themeId = normalizeThemeId(storedTheme);
+    }
     m_customExternalHost = uiSettings.value(kCustomExternalHostKey).toString().trimmed();
     m_includeExternalInInvite = uiSettings.value(kIncludeExternalInInviteKey, false).toBool();
     const QString lastSeenVersion = uiSettings.value(kLastSeenVersionKey).toString();

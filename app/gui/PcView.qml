@@ -112,71 +112,10 @@ CenteredGridView {
         }
     }
 
-    // Main dashboard header. The host count is bound to the live ComputerModel;
-    // no synthetic connection or performance values are shown here.
-    header: Rectangle {
+    // Compact empty header: the Clancy-style Hero Banner & search live inside mainPanelCard.
+    header: Item {
         width: pcGrid.width
-        height: 112
-        color: "transparent"
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
-            spacing: 16
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
-
-                Label {
-                    text: qsTr("Os teus PCs de jogo")
-                    color: luarTheme.fg
-                    font.pointSize: 22
-                    font.bold: true
-                }
-
-                Label {
-                    text: qsTr("Escolhe um PC para ver os jogos e iniciar a transmissão.")
-                    color: luarTheme.fgMuted
-                    font.pointSize: 11
-                    wrapMode: Text.Wrap
-                }
-            }
-
-            Button {
-                Layout.alignment: Qt.AlignVCenter
-                text: qsTr("Entrar por Convite")
-                highlighted: true
-                contentItem: Label {
-                    text: parent.text
-                    color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: window.openJoinInviteDialog("")
-            }
-
-            Rectangle {
-                Layout.alignment: Qt.AlignVCenter
-                radius: 12
-                color: luarTheme.surface
-                border.width: 1
-                border.color: luarTheme.borderStrong
-                implicitWidth: hostCountLabel.implicitWidth + 28
-                implicitHeight: 38
-
-                Label {
-                    id: hostCountLabel
-                    anchors.centerIn: parent
-                    text: qsTr("%1 HOSTS").arg(pcGrid.count)
-                    color: luarTheme.accent
-                    font.pointSize: 10
-                    font.bold: true
-                }
-            }
-        }
+        height: 8
     }
 
     model: computerModel
