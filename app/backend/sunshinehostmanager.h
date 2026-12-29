@@ -180,7 +180,7 @@ private:
     void setAppsBusy(bool busy);
     void setSyncFeedback(const QString& text);
     void setSyncBusy(bool busy);
-    void postNextSunshineApp(const QVariantList& queue, int addedCount, int skippedCount,
+    void postNextSunshineApp(const QVariantList& queue, int addedCount, int updatedCount, int skippedCount,
                              const QString& username, const QString& password);
     void setInviteFeedback(const QString& text);
     void setJoinState(bool busy, bool succeeded, const QString& statusText);

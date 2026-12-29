@@ -43,4 +43,5 @@ private:
     QString m_BoxArtDir;
     QThreadPool m_ThreadPool;
     QSet<QPair<QString, int>> m_PendingFetches;
+    QSet<QPair<QString, int>> m_RefreshedPlaceholders;
 };

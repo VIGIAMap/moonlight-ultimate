@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QLinearGradient>
+#include <QMap>
 #include <QPainter>
 #include <QPen>
 #include <QNetworkAccessManager>
@@ -694,6 +695,20 @@ bool isSafeLaunchUri(const QString& uri)
     return true;
 }
 
+bool sunshineAppNeedsCover(const QJsonObject& appObj)
+{
+    const QString imgPath = appObj.value(QStringLiteral("image-path")).toString().trimmed();
+    if (imgPath.isEmpty()) {
+        return true;
+    }
+    // Keep Sunshine built-in relative assets (e.g. desktop.png, steam.png).
+    QFileInfo fi(imgPath);
+    if (fi.isAbsolute() && !fi.exists()) {
+        return true;
+    }
+    return false;
+}
+
 QString prepareSunshineCoverPng(const QString& name, const QString& source, const QString& coverPath)
 {
     const QString coversDirPath =
@@ -847,18 +862,27 @@ void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
             return;
         }
 
-        QSet<QString> existingNames;
+        QList<QJsonObject> existingApps;
+        QMap<QString, int> existingIndexByName;
         const QJsonDocument doc = QJsonDocument::fromJson(data);
         if (doc.isObject()) {
             const QJsonArray arr = doc.object().value(QStringLiteral("apps")).toArray();
             for (const QJsonValue& val : arr) {
-                if (val.isObject()) {
-                    existingNames.insert(val.toObject().value(QStringLiteral("name")).toString().trimmed().toLower());
+                if (!val.isObject()) {
+                    continue;
+                }
+                const QJsonObject appObj = val.toObject();
+                const int idx = existingApps.size();
+                existingApps.append(appObj);
+                const QString lowerName = appObj.value(QStringLiteral("name")).toString().trimmed().toLower();
+                if (!lowerName.isEmpty() && !existingIndexByName.contains(lowerName)) {
+                    existingIndexByName.insert(lowerName, idx);
                 }
             }
         }
 
         QVariantList queue;
+        QSet<int> queuedUpdateIndices;
         int skipped = 0;
         for (const QVariant& v : games) {
             const QVariantMap map = v.toMap();
@@ -867,36 +891,73 @@ void SunshineHostManager::syncGamesToSunshine(const QVariantList& games)
             if (name.isEmpty() || target.isEmpty()) {
                 continue;
             }
-            if (existingNames.contains(name.toLower())) {
-                ++skipped;
+            const QString lowerName = name.toLower();
+            if (!existingIndexByName.contains(lowerName)) {
+                QVariantMap addEntry = map;
+                addEntry.insert(QStringLiteral("updateIndex"), -1);
+                existingIndexByName.insert(lowerName, -1);
+                queue.append(addEntry);
+            } else {
+                const int idx = existingIndexByName.value(lowerName);
+                if (idx >= 0 && !queuedUpdateIndices.contains(idx) &&
+                    sunshineAppNeedsCover(existingApps.at(idx))) {
+                    QVariantMap updateEntry;
+                    updateEntry.insert(QStringLiteral("updateIndex"), idx);
+                    updateEntry.insert(QStringLiteral("existingApp"), existingApps.at(idx));
+                    updateEntry.insert(QStringLiteral("name"), name);
+                    updateEntry.insert(QStringLiteral("coverPath"), map.value(QStringLiteral("coverPath")).toString().trimmed());
+                    updateEntry.insert(QStringLiteral("source"), map.value(QStringLiteral("source")).toString().trimmed());
+                    queuedUpdateIndices.insert(idx);
+                    queue.append(updateEntry);
+                } else {
+                    ++skipped;
+                }
+            }
+        }
+
+        // Also backfill covers for manual Sunshine apps (e.g. GTA VI) with no image-path.
+        for (int i = 0; i < existingApps.size(); ++i) {
+            if (queuedUpdateIndices.contains(i) || !sunshineAppNeedsCover(existingApps.at(i))) {
                 continue;
             }
-            existingNames.insert(name.toLower());
-            queue.append(map);
+            const QString existingName = existingApps.at(i).value(QStringLiteral("name")).toString().trimmed();
+            if (existingName.isEmpty()) {
+                continue;
+            }
+            QVariantMap updateEntry;
+            updateEntry.insert(QStringLiteral("updateIndex"), i);
+            updateEntry.insert(QStringLiteral("existingApp"), existingApps.at(i));
+            updateEntry.insert(QStringLiteral("name"), existingName);
+            updateEntry.insert(QStringLiteral("coverPath"), QString());
+            updateEntry.insert(QStringLiteral("source"), QString());
+            queuedUpdateIndices.insert(i);
+            queue.append(updateEntry);
         }
 
         if (queue.isEmpty()) {
             setSyncBusy(false);
-            setSyncFeedback(tr("Tudo sincronizado! (%1 jogo(s) já existiam no Sunshine).").arg(skipped));
+            setSyncFeedback(tr("Tudo sincronizado com capas! (%1 jogo(s) no Sunshine).").arg(existingApps.size()));
             return;
         }
 
-        postNextSunshineApp(queue, 0, skipped, effectiveUser, effectivePass);
+        postNextSunshineApp(queue, 0, 0, skipped, effectiveUser, effectivePass);
     });
 }
 
-void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int addedCount, int skippedCount,
+void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int addedCount, int updatedCount, int skippedCount,
                                               const QString& username, const QString& password)
 {
     if (queue.isEmpty()) {
         setSyncBusy(false);
-        setSyncFeedback(tr("Sincronizado: %1 adicionado(s), %2 já existente(s).").arg(addedCount).arg(skippedCount));
+        setSyncFeedback(tr("Sincronizado: %1 adicionado(s), %2 capa(s) atualizada(s), %3 já sincronizado(s).")
+                        .arg(addedCount).arg(updatedCount).arg(skippedCount));
         fetchSunshineApps(username, password);
         return;
     }
 
     QVariantList remaining = queue;
     const QVariantMap entry = remaining.takeFirst().toMap();
+    const int updateIndex = entry.value(QStringLiteral("updateIndex"), -1).toInt();
     const QString name = entry.value(QStringLiteral("name")).toString().trimmed();
     const QString target = entry.value(QStringLiteral("launchTarget")).toString().trimmed();
     const QString coverPath = entry.value(QStringLiteral("coverPath")).toString().trimmed();
@@ -904,47 +965,58 @@ void SunshineHostManager::postNextSunshineApp(const QVariantList& queue, int add
     const QString pngCover = prepareSunshineCoverPng(name, source, coverPath);
 
     QJsonObject payload;
-    payload.insert(QStringLiteral("index"), -1);
-    payload.insert(QStringLiteral("name"), name);
-    payload.insert(QStringLiteral("output"), QString());
-    payload.insert(QStringLiteral("image-path"), pngCover);
-
-    const bool isUri = target.startsWith(QLatin1String("steam://"), Qt::CaseInsensitive) ||
-                       target.startsWith(QLatin1String("com.epicgames.launcher://"), Qt::CaseInsensitive);
-    if (isUri) {
-        if (!isSafeLaunchUri(target)) {
-            setSyncFeedback(tr("Ignorado «%1»: o endereço contém caracteres não permitidos.").arg(name));
-            postNextSunshineApp(remaining, addedCount, skippedCount + 1, username, password);
+    if (updateIndex >= 0) {
+        if (pngCover.isEmpty()) {
+            postNextSunshineApp(remaining, addedCount, updatedCount, skippedCount + 1, username, password);
             return;
         }
-        QJsonArray detached;
-#ifdef Q_OS_WIN
-        detached.append(QStringLiteral("cmd /c start \"\" \"") + target + QStringLiteral("\""));
-#else
-        detached.append(QStringLiteral("xdg-open \"") + target + QStringLiteral("\""));
-#endif
-        payload.insert(QStringLiteral("cmd"), QString());
-        payload.insert(QStringLiteral("detached"), detached);
+        payload = entry.value(QStringLiteral("existingApp")).toJsonObject();
+        payload.insert(QStringLiteral("index"), updateIndex);
+        payload.insert(QStringLiteral("image-path"), pngCover);
+        setSyncFeedback(tr("A atualizar capa de «%1» no Sunshine…").arg(name));
     } else {
-        payload.insert(QStringLiteral("cmd"), target);
-        payload.insert(QStringLiteral("detached"), QJsonArray());
-    }
+        payload.insert(QStringLiteral("index"), -1);
+        payload.insert(QStringLiteral("name"), name);
+        payload.insert(QStringLiteral("output"), QString());
+        payload.insert(QStringLiteral("image-path"), pngCover);
 
-    setSyncFeedback(tr("A adicionar «%1» ao Sunshine…").arg(name));
+        const bool isUri = target.startsWith(QLatin1String("steam://"), Qt::CaseInsensitive) ||
+                           target.startsWith(QLatin1String("com.epicgames.launcher://"), Qt::CaseInsensitive);
+        if (isUri) {
+            if (!isSafeLaunchUri(target)) {
+                setSyncFeedback(tr("Ignorado «%1»: o endereço contém caracteres não permitidos.").arg(name));
+                postNextSunshineApp(remaining, addedCount, updatedCount, skippedCount + 1, username, password);
+                return;
+            }
+            QJsonArray detached;
+#ifdef Q_OS_WIN
+            detached.append(QStringLiteral("cmd /c start \"\" \"") + target + QStringLiteral("\""));
+#else
+            detached.append(QStringLiteral("xdg-open \"") + target + QStringLiteral("\""));
+#endif
+            payload.insert(QStringLiteral("cmd"), QString());
+            payload.insert(QStringLiteral("detached"), detached);
+        } else {
+            payload.insert(QStringLiteral("cmd"), target);
+            payload.insert(QStringLiteral("detached"), QJsonArray());
+        }
+
+        setSyncFeedback(tr("A adicionar «%1» ao Sunshine…").arg(name));
+    }
 
     QNetworkRequest request = createLocalApiRequest(QStringLiteral("/api/apps"), username, password);
     QNetworkReply* reply = m_nam->post(request, QJsonDocument(payload).toJson(QJsonDocument::Compact));
     attachLocalSelfSignedSslHandler(reply);
 
-    connect(reply, &QNetworkReply::finished, this, [this, reply, remaining, addedCount, skippedCount, username, password]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, remaining, updateIndex, addedCount, updatedCount, skippedCount, username, password]() {
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QNetworkReply::NetworkError netError = reply->error();
         reply->deleteLater();
 
-        const int nextAdded = (netError == QNetworkReply::NoError && httpStatus >= 200 && httpStatus < 300)
-            ? (addedCount + 1)
-            : addedCount;
-        postNextSunshineApp(remaining, nextAdded, skippedCount, username, password);
+        const bool ok = (netError == QNetworkReply::NoError && httpStatus >= 200 && httpStatus < 300);
+        const int nextAdded = (ok && updateIndex < 0) ? (addedCount + 1) : addedCount;
+        const int nextUpdated = (ok && updateIndex >= 0) ? (updatedCount + 1) : updatedCount;
+        postNextSunshineApp(remaining, nextAdded, nextUpdated, skippedCount, username, password);
     });
 }
 

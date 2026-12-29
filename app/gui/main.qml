@@ -1668,7 +1668,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Auditoria completa e correções de estabilidade: indicador Stream Fit corrigido (zero erros QML), aviso de layout em Jogos Locais removido, overlay multi-monitor e segurança reforçada ao adicionar jogos ao Sunshine.\n• Novo ícone oficial Luar Play no executável, instalador, barra de tarefas e Web.\n• Capas reais dos jogos (Steam, Epic & GOG) em grelha de posters + sync PNG para Sunshine.\n• Auto-atualizador reforçado (per_page=50).")
+                text: qsTr("• Sincronização automática de capas no Sunshine: jogos já existentes (incluindo entradas manuais) agora recebem capas PNG 600×900 reais ao sincronizar.\n• Atualização inteligente de capas: placeholders antigos (130×180) em cache são detetados e atualizados automaticamente em segundo plano.\n• Compatível com o Luar Play Android 12.2-ultimate.23 (sincronização ao vivo de jogos e capas do Host).\n• Inclui todas as correções da auditoria v6.2.0-ultimate.9 (zero avisos QML, ícone oficial e auto-atualizador reforçado).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
