@@ -18,6 +18,9 @@ import com.limelight.nvstream.http.NvApp;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -56,6 +59,8 @@ public class CachedAppAssetLoader {
     private final DiskAssetLoader diskLoader;
     private final Bitmap placeholderBitmap;
     private final Bitmap noAppImageBitmap;
+    private final Set<Integer> placeholderRefreshedAppIds =
+            Collections.synchronizedSet(new HashSet<Integer>());
 
     public CachedAppAssetLoader(ComputerDetails computer, double scalingDivider,
                                 NetworkAssetLoader networkLoader, MemoryAssetLoader memoryLoader,
@@ -165,6 +170,22 @@ public class CachedAppAssetLoader {
             }
 
             ScaledBitmap bmp = diskLoader.loadBitmapFromCache(tuple, (int) scalingDivider);
+            if (bmp != null && isBitmapPlaceholder(bmp)) {
+                int appId = tuple.app.getAppId();
+                if (!diskOnly) {
+                    if (placeholderRefreshedAppIds.add(appId)) {
+                        ScaledBitmap refreshed = doNetworkAssetLoad(tuple, this);
+                        if (refreshed != null) {
+                            bmp = refreshed;
+                        }
+                    }
+                } else if (!placeholderRefreshedAppIds.contains(appId)) {
+                    // Show placeholder immediately while networkExecutor checks
+                    // Sunshine once per session for an updated cover.
+                    publishProgress();
+                    return null;
+                }
+            }
             if (bmp == null) {
                 if (!diskOnly) {
                     // Try to load the asset from the network

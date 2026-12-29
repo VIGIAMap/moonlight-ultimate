@@ -83,6 +83,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private AppGridAdapter homeGamesAdapter;
     private ComputerDetails homeGamesComputer;
     private String homeGamesLoadedUuid;
+    private String homeGamesLiveSyncedUuid;
     private String selectedHomePcUuid;
     private String pendingInviteUri;
     private ShortcutHelper shortcutHelper;
@@ -149,6 +150,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int FULL_APP_LIST_ID = 9;
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
+    private final static int REFRESH_GAMES_ID = 12;
 
     private void initializeViews() {
         setContentView(R.layout.activity_pc_view);
@@ -300,6 +302,18 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     @Override
                     public void onClick(View v) {
                         openFirstPairedPcAppList();
+                    }
+                });
+            }
+            View refreshGamesButton = findViewById(R.id.ultimateRefreshGamesButton);
+            if (refreshGamesButton != null) {
+                refreshGamesButton.setOnClickListener(new OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        ComputerDetails target = homeGamesComputer != null
+                                ? homeGamesComputer
+                                : findFirstOnlinePairedPc();
+                        forceSyncHomePc(target);
                     }
                 });
             }
@@ -523,14 +537,38 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     }
 
 
-    private void openFirstPairedPcAppList() {
+    private ComputerDetails findFirstOnlinePairedPc() {
         for (int i = 0; i < pcGridAdapter.getCount(); i++) {
-            ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);
-            if (computer.details.state == ComputerDetails.State.ONLINE &&
-                    computer.details.pairState == PairState.PAIRED) {
-                doAppList(computer.details, false, false);
-                return;
+            ComputerDetails details = ((ComputerObject) pcGridAdapter.getItem(i)).details;
+            if (details.state == ComputerDetails.State.ONLINE &&
+                    details.pairState == PairState.PAIRED) {
+                return details;
             }
+        }
+        return null;
+    }
+
+    private void forceSyncHomePc(ComputerDetails computer) {
+        if (computer == null) {
+            Toast.makeText(PcView.this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (computer.state != ComputerDetails.State.ONLINE || managerBinder == null) {
+            Toast.makeText(PcView.this, R.string.error_pc_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new DiskAssetLoader(PcView.this).deleteAssetsForComputer(computer.uuid);
+        homeGamesLiveSyncedUuid = null;
+        homeGamesLoadedUuid = null;
+        Toast.makeText(PcView.this, R.string.ultimate_syncing_pc_data, Toast.LENGTH_SHORT).show();
+        refreshHomeGamesSection(true);
+    }
+
+    private void openFirstPairedPcAppList() {
+        ComputerDetails pc = findFirstOnlinePairedPc();
+        if (pc != null) {
+            doAppList(pc, false, false);
+            return;
         }
         Toast.makeText(PcView.this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
     }
@@ -566,7 +604,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             showHomeGamesEmpty(getString(R.string.ultimate_games_empty_no_pc));
             return;
         }
-        if (!force && target.uuid.equals(homeGamesLoadedUuid)) {
+        if (!force && target.uuid.equals(homeGamesLoadedUuid) && target.uuid.equals(homeGamesLiveSyncedUuid)) {
             updateHomeSectionHeights();
             return;
         }
@@ -574,49 +612,71 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                String cachedRaw = null;
+                boolean showedCache = false;
                 try {
-                    String raw = CacheHelper.readInputStreamToString(
+                    cachedRaw = CacheHelper.readInputStreamToString(
                             CacheHelper.openCacheFileForInput(getCacheDir(), "applist", computer.uuid));
-                    final List<NvApp> applist = NvHTTP.getAppListByReader(new StringReader(raw));
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            showHomeGames(computer, applist);
-                        }
-                    });
-                } catch (Exception e) {
-                    // If no cache exists yet and the PC is online & paired, fetch live applist
-                    if (computer.state == ComputerDetails.State.ONLINE && managerBinder != null) {
-                        try {
-                            NvHTTP http = new NvHTTP(
-                                    ServerHelper.getCurrentAddressFromComputer(computer),
-                                    computer.httpsPort,
-                                    managerBinder.getUniqueId(),
-                                    computer.serverCert,
-                                    PlatformBinding.getCryptoProvider(PcView.this));
-                            String raw = http.getAppListRaw();
-                            if (raw != null && !raw.isEmpty()) {
-                                try (java.io.OutputStream out = CacheHelper.openCacheFileForOutput(getCacheDir(), "applist", computer.uuid)) {
-                                    CacheHelper.writeStringToOutputStream(out, raw);
+                    if (cachedRaw != null && !cachedRaw.isEmpty()) {
+                        final List<NvApp> cachedApplist = NvHTTP.getAppListByReader(new StringReader(cachedRaw));
+                        if (cachedApplist != null && !cachedApplist.isEmpty()) {
+                            showedCache = true;
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (!isFinishing()) {
+                                        showHomeGames(computer, cachedApplist);
+                                    }
                                 }
-                                final List<NvApp> applist = NvHTTP.getAppListByReader(new StringReader(raw));
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+
+                // Always perform a live sync once per session (or when forced) so newly added,
+                // removed, or cover-updated Host apps appear on Home without needing to clear cache.
+                if (computer.state == ComputerDetails.State.ONLINE && managerBinder != null &&
+                        (force || !computer.uuid.equals(homeGamesLiveSyncedUuid))) {
+                    try {
+                        NvHTTP http = new NvHTTP(
+                                ServerHelper.getCurrentAddressFromComputer(computer),
+                                computer.httpsPort,
+                                managerBinder.getUniqueId(),
+                                computer.serverCert,
+                                PlatformBinding.getCryptoProvider(PcView.this));
+                        String raw = http.getAppListRaw();
+                        if (raw != null && !raw.isEmpty()) {
+                            try (java.io.OutputStream out = CacheHelper.openCacheFileForOutput(getCacheDir(), "applist", computer.uuid)) {
+                                CacheHelper.writeStringToOutputStream(out, raw);
+                            }
+                            final List<NvApp> freshApplist = NvHTTP.getAppListByReader(new StringReader(raw));
+                            homeGamesLiveSyncedUuid = computer.uuid;
+                            if (force || !showedCache || cachedRaw == null || !raw.equals(cachedRaw)) {
                                 runOnUiThread(new Runnable() {
                                     @Override
                                     public void run() {
-                                        showHomeGames(computer, applist);
+                                        if (!isFinishing()) {
+                                            showHomeGames(computer, freshApplist);
+                                        }
                                     }
                                 });
-                                return;
                             }
-                        } catch (Exception ignored) {
+                            return;
                         }
+                    } catch (Exception ignored) {
                     }
+                }
+
+                if (!showedCache) {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            homeGamesLoadedUuid = computer.uuid;
-                            showHomeGamesEmpty(getString(
-                                    R.string.ultimate_games_empty_not_loaded, computer.name));
+                            if (!isFinishing()) {
+                                homeGamesLoadedUuid = computer.uuid;
+                                showHomeGamesEmpty(getString(
+                                        R.string.ultimate_games_empty_not_loaded, computer.name));
+                            }
                         }
                     });
                 }
@@ -755,7 +815,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         View scroll = findViewById(R.id.ultimateHomeScroll);
         if (scroll != null) {
             scroll.setBackgroundColor(p.bg);
-            LuarTheme.applyTextContrast(scroll, p, R.id.ultimateJoinInviteButton);
+            LuarTheme.applyTextContrast(scroll, p, R.id.ultimateJoinInviteButton, R.id.ultimateRefreshGamesButton);
         }
         View bottomNav = findViewById(R.id.ultimateBottomNav);
         if (bottomNav != null) {
@@ -765,6 +825,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         View inviteBtn = findViewById(R.id.ultimateJoinInviteButton);
         if (inviteBtn instanceof TextView) {
             ((TextView) inviteBtn).setTextColor(p.accent);
+        }
+        View refreshBtn = findViewById(R.id.ultimateRefreshGamesButton);
+        if (refreshBtn instanceof TextView) {
+            ((TextView) refreshBtn).setTextColor(p.accent);
         }
     }
 
@@ -850,11 +914,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             }
 
             menu.add(Menu.NONE, FULL_APP_LIST_ID, 4, getResources().getString(R.string.pcview_menu_app_list));
+            menu.add(Menu.NONE, REFRESH_GAMES_ID, 5, getResources().getString(R.string.ultimate_sync_pc_data));
         }
 
-        menu.add(Menu.NONE, TEST_NETWORK_ID, 5, getResources().getString(R.string.pcview_menu_test_network));
-        menu.add(Menu.NONE, DELETE_ID, 6, getResources().getString(R.string.pcview_menu_delete_pc));
-        menu.add(Menu.NONE, VIEW_DETAILS_ID, 7,  getResources().getString(R.string.pcview_menu_details));
+        menu.add(Menu.NONE, TEST_NETWORK_ID, 6, getResources().getString(R.string.pcview_menu_test_network));
+        menu.add(Menu.NONE, DELETE_ID, 7, getResources().getString(R.string.pcview_menu_delete_pc));
+        menu.add(Menu.NONE, VIEW_DETAILS_ID, 8,  getResources().getString(R.string.pcview_menu_details));
     }
 
     @Override
@@ -1130,6 +1195,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
             case FULL_APP_LIST_ID:
                 doAppList(computer.details, false, true);
+                return true;
+
+            case REFRESH_GAMES_ID:
+                selectedHomePcUuid = computer.details.uuid;
+                forceSyncHomePc(computer.details);
                 return true;
 
             case RESUME_ID:

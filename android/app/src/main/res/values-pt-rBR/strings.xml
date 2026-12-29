@@ -382,7 +382,10 @@ Internet disponível: %2$s
     <string name="ultimate_whats_new_pref_title">Ver novidades</string>
     <string name="ultimate_whats_new_pref_summary">Ver o que mudou nesta versão.</string>
     <string name="ultimate_whats_new_title">Novidades do Luar Play %1$s</string>
-    <string name="ultimate_whats_new_body">• Compatibilidade total com o Luar Play Desktop v6.2.0-ultimate.6/.7 (QR Code luar://pair + capas PNG dos jogos e lojas sincronizadas via Sunshine).\n• Atualizador GitHub reforçado (per_page=50) para que releases Desktop nunca escondam atualizações Android.\n• Design System de 14 tokens com 4 temas (Luar Cyan, Obsidian, Ember, Paper).\n• Diagnóstico rápido em 1 clique (sem senhas ou tokens).</string>
+    <string name="ultimate_whats_new_body">• Sincronização ao vivo do Host na tela inicial: jogos e capas adicionados ou atualizados no PC Host passam a sincronizar automaticamente mesmo após cache.\n• Atualização automática de capas placeholder (130×180) + novo botão rápido Sinc. no Início e na Lista de Jogos.\n• Correção de WindowInsets em Android 5–9 na Lista de Jogos + compatibilidade total com o Desktop v6.2.0-ultimate.10.\n• Design System de 14 tokens (Luar Cyan, Obsidian, Ember, Paper) e atualizador reforçado (per_page=50).</string>
+    <string name="ultimate_sync_short">Sinc.</string>
+    <string name="ultimate_sync_pc_data">Sincronizar jogos e capas</string>
+    <string name="ultimate_syncing_pc_data">Sincronizando jogos e capas do Host…</string>
     <string name="ultimate_whats_new_ok">Entendi</string>
     <string name="ultimate_diagnostics_pref_title">Copiar diagnóstico</string>
     <string name="ultimate_diagnostics_pref_summary">Copiar versão, dispositivo, rede e tema (sem segredos).</string>
