@@ -28,6 +28,7 @@ import com.limelight.computers.ComputerDatabaseManager;
  * Shares exact color tokens with Luar Play Desktop (Qt/QML) and Web.
  */
 public final class LuarTheme {
+    public static final String THEME_CRIMSON = "crimson";
     public static final String THEME_LUAR = "luar";
     public static final String THEME_OBSIDIAN = "obsidian";
     public static final String THEME_EMBER = "ember";
@@ -35,6 +36,7 @@ public final class LuarTheme {
 
     private static final String PREFS_NAME = "luar_play_ui";
     private static final String KEY_THEME_ID = "theme_id";
+    private static final String KEY_MIGRATED_CRIMSON_V27 = "migrated_crimson_v27";
     private static final String KEY_LAST_SEEN_VERSION = "last_seen_version";
 
     public static final class Palette {
@@ -80,6 +82,14 @@ public final class LuarTheme {
         }
     }
 
+    private static final Palette PALETTE_CRIMSON = new Palette(
+            THEME_CRIMSON, false,
+            0xFF0B0B0D, 0xFF111114, 0xFF16161B, 0xFF222229,
+            0xFF24242B, 0xFF34343E,
+            0xFFF2F2F5, 0xFF9898A6, 0xFF6A6A78,
+            0xFFE52535, 0xFFFFFFFF,
+            0xFF2FD17A, 0xFFF5A623, 0xFFFF5A6A);
+
     private static final Palette PALETTE_LUAR = new Palette(
             THEME_LUAR, false,
             0xFF0B1118, 0xFF0D1721, 0xFF12202E, 0xFF173746,
@@ -116,22 +126,26 @@ public final class LuarTheme {
     }
 
     public static String[] themeIds() {
-        return new String[] { THEME_LUAR, THEME_OBSIDIAN, THEME_EMBER, THEME_PAPER };
+        return new String[] { THEME_CRIMSON, THEME_LUAR, THEME_OBSIDIAN, THEME_EMBER, THEME_PAPER };
     }
 
     public static String normalizeThemeId(String raw) {
         if (raw == null) {
-            return THEME_LUAR;
+            return THEME_CRIMSON;
         }
         String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
-        if (THEME_OBSIDIAN.equals(lower) || THEME_EMBER.equals(lower) || THEME_PAPER.equals(lower)) {
+        if (THEME_LUAR.equals(lower) || THEME_OBSIDIAN.equals(lower)
+                || THEME_EMBER.equals(lower) || THEME_PAPER.equals(lower)) {
             return lower;
         }
-        return THEME_LUAR;
+        return THEME_CRIMSON;
     }
 
     public static Palette paletteFor(String rawId) {
         String id = normalizeThemeId(rawId);
+        if (THEME_LUAR.equals(id)) {
+            return PALETTE_LUAR;
+        }
         if (THEME_OBSIDIAN.equals(id)) {
             return PALETTE_OBSIDIAN;
         }
@@ -141,11 +155,14 @@ public final class LuarTheme {
         if (THEME_PAPER.equals(id)) {
             return PALETTE_PAPER;
         }
-        return PALETTE_LUAR;
+        return PALETTE_CRIMSON;
     }
 
     public static String displayName(Context ctx, String rawId) {
         String id = normalizeThemeId(rawId);
+        if (THEME_LUAR.equals(id)) {
+            return ctx.getString(R.string.ultimate_theme_luar);
+        }
         if (THEME_OBSIDIAN.equals(id)) {
             return ctx.getString(R.string.ultimate_theme_obsidian);
         }
@@ -155,12 +172,23 @@ public final class LuarTheme {
         if (THEME_PAPER.equals(id)) {
             return ctx.getString(R.string.ultimate_theme_paper);
         }
-        return ctx.getString(R.string.ultimate_theme_luar);
+        return ctx.getString(R.string.ultimate_theme_crimson);
     }
 
     public static String getThemeId(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        return normalizeThemeId(sp.getString(KEY_THEME_ID, THEME_LUAR));
+        String stored = sp.getString(KEY_THEME_ID, "");
+        if (!sp.getBoolean(KEY_MIGRATED_CRIMSON_V27, false)) {
+            String next = (stored == null || stored.trim().isEmpty() || THEME_LUAR.equalsIgnoreCase(stored.trim()))
+                    ? THEME_CRIMSON
+                    : normalizeThemeId(stored);
+            sp.edit()
+                    .putString(KEY_THEME_ID, next)
+                    .putBoolean(KEY_MIGRATED_CRIMSON_V27, true)
+                    .apply();
+            return next;
+        }
+        return normalizeThemeId(stored);
     }
 
     public static void setThemeId(Context ctx, String themeId) {

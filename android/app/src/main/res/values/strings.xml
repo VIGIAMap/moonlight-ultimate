@@ -450,6 +450,7 @@ Internet available: %2$s
     <string name="ultimate_invite_send_failed">Could not deliver pairing request to the Host PC.</string>
     <string name="ultimate_invite_success">Paired successfully!</string>
     <string name="ultimate_theme_title">Appearance &amp; theme</string>
+    <string name="ultimate_theme_crimson">Crimson (Clancy)</string>
     <string name="ultimate_theme_luar">Luar Cyan</string>
     <string name="ultimate_theme_obsidian">Obsidian</string>
     <string name="ultimate_theme_ember">Ember</string>
@@ -460,7 +461,7 @@ Internet available: %2$s
     <string name="ultimate_hero_title">READY TO PLAY</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New Launcher visual refresh: \"READY TO PLAY\" Hero Card with live streaming specs, 1-tap Scan QR &amp; Invite buttons, and accent section ticks.\n• Theme-synced Settings header &amp; pill tabs across all 4 themes (Luar Cyan, Obsidian, Ember, Paper).\n• Includes offline QR Code scanner and multi-address invites (LAN / Tailscale / VPN / WAN &amp; DDNS).</string>
+    <string name="ultimate_whats_new_body">• New default Crimson theme (matte carbon #0B0B0D + crimson red #E52535) matching Luar Play Desktop v6.2.0-ultimate.17 and Clancy Launcher.\n• Subtle crimson-to-charcoal gradient on the \"READY TO PLAY\" Hero Card.\n• All 5 themes remain available in Settings (Crimson, Luar Cyan, Obsidian, Ember, Paper).</string>
     <string name="ultimate_preset_mobile_chip">Mobile 4G · 720p</string>
     <string name="ultimate_preset_portable_chip">Wi-Fi · 1080p60</string>
     <string name="ultimate_preset_tv4k_chip">TV 4K HDR</string>
