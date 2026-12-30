@@ -32,6 +32,52 @@ public class LuarIdeProtocolTest {
                         "1700000000",
                         "fedcba9876543210fedcba9876543210",
                         "{\"hwnd\":\"42\"}".getBytes()));
+
+        // PBKDF2-HMAC-SHA256 (100k) + TLS channel-bound golden vectors (matches desktop_unit_tests.cpp)
+        String fp = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertEquals(
+                "1faabb3c8ee8f38345433317fef44e6904bf158bed9bad52c62dadfd4e55eb1e",
+                LuarIdeProtocol.toLowerHex(
+                        LuarIdeProtocol.derivePinKeyPbkdf2("482913", "00112233445566778899aabbccddeeff", 100_000)));
+        assertEquals(
+                "36d57c81126d91b8e0e07172146ad312b0a630364e1b1764f3e5f699ed48d162",
+                LuarIdeProtocol.computeChallengeProofV2Hex(
+                        "482913", "00112233445566778899aabbccddeeff", 100_000,
+                        "ch-test-01", "ffeeddccbbaa99887766554433221100", fp));
+    }
+
+    @Test
+    public void hostAddressAllowlist_acceptsPrivateAndBlocksPublicWan() {
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("127.0.0.1"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("localhost"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("192.168.1.42"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("10.0.0.15"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("172.16.5.9"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("100.80.12.34"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("::1"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("[fe80::1]"));
+        assertTrue(LuarIdeProtocol.isAllowedIdeHostAddress("fd7a:115c:a1e0::1"));
+
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("8.8.8.8"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("1.1.1.1"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("203.0.113.5"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("169.254.1.1"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("0.0.0.0"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("224.0.0.1"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("2001:4860:4860::8888"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress("evil.example.com"));
+        assertFalse(LuarIdeProtocol.isAllowedIdeHostAddress(""));
+    }
+
+    @Test
+    public void fingerprintHelpers_andRetryAfterParsing() {
+        String fp = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertTrue(LuarIdeProtocol.isValidSha256Hex(fp));
+        assertFalse(LuarIdeProtocol.isValidSha256Hex("deadbeef"));
+        assertEquals("01:23:45:67:89:AB:CD:EF", LuarIdeProtocol.formatFingerprintShort(fp));
+        assertEquals(180, LuarIdeProtocol.parseRetryAfterSec(
+                "{\"ok\":false,\"error\":\"locked_out\",\"retryAfterSec\":180}"));
+        assertEquals(0, LuarIdeProtocol.parseRetryAfterSec("{\"ok\":true}"));
     }
 
     @Test

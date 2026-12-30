@@ -17,7 +17,6 @@ public final class LuarIdeMode {
     private static final String PREFS_NAME = "luar_play_ui";
     private static final String KEY_AUTO_FOCUS_PORTRAIT = "ide_auto_focus_portrait";
     private static final String KEY_PREFERRED_PORTRAIT_FOCUS = "ide_preferred_portrait_focus";
-    private static final String KEY_PIN_PREFIX = "ide_pc_pin_";
 
     public static final class FocusTarget {
         public final float scale;
@@ -131,16 +130,14 @@ public final class LuarIdeMode {
         if (ctx == null || computerUuid == null || computerUuid.trim().isEmpty()) {
             return "";
         }
-        return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_PIN_PREFIX + computerUuid.trim(), "");
+        return new com.limelight.utils.LuarIdeSecureStore(ctx).getPin(computerUuid);
     }
 
     public static void savePinForComputer(Context ctx, String computerUuid, String pin) {
         if (ctx == null || computerUuid == null || computerUuid.trim().isEmpty()) {
             return;
         }
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putString(KEY_PIN_PREFIX + computerUuid.trim(), pin == null ? "" : pin.trim()).apply();
+        new com.limelight.utils.LuarIdeSecureStore(ctx).savePin(computerUuid, pin);
     }
 
     public static boolean isValidSixDigitPin(String pin) {

@@ -468,7 +468,16 @@ Internet available: %2$s
     <string name="ultimate_ide_err_not_installed">That IDE is not installed on the Host PC.</string>
     <string name="ultimate_ide_err_protocol_upgrade">Desktop requires Protocol v2. Update Luar Play Desktop or enable legacy compatibility in Host settings.</string>
     <string name="ultimate_ide_err_network_not_allowed">Connection refused: IDE Companion only accepts LAN, Tailscale, or loopback addresses.</string>
-    <string name="ultimate_ide_err_locked_out">Too many failed PIN attempts. Wait 60 seconds and try again.</string>
+    <string name="ultimate_ide_err_locked_out">Too many failed PIN attempts. Wait %1$d seconds and try again.</string>
+    <string name="ultimate_ide_err_cert_mismatch">TLS certificate mismatch! The Host PC certificate changed. Verify its fingerprint in Desktop Host settings before resetting trust.</string>
+    <string name="ultimate_ide_err_legacy_v1_disabled">Legacy v1 protocol blocked for security. Update Luar Play Desktop to use TLS + PBKDF2 v2.</string>
+    <string name="ultimate_ide_err_host_not_private">Refused: IDE Companion only connects to private LAN, Tailscale, or loopback IP addresses.</string>
+    <string name="ultimate_ide_err_invalid_project">Invalid project path rejected by Host PC.</string>
+    <string name="ultimate_ide_revoke_session">Revoke IDE session</string>
+    <string name="ultimate_ide_session_revoked">IDE session revoked.</string>
+    <string name="ultimate_ide_reset_tls">Reset trusted TLS cert (%1$s)</string>
+    <string name="ultimate_ide_tls_unpinned">Not pinned yet</string>
+    <string name="ultimate_ide_tls_reset_done">TLS certificate trust reset. Next connection will re-verify with PIN.</string>
     <string name="ultimate_ide_running_suffix"> (Running)</string>
     <string name="ultimate_ide_focused_existing">Switched to running %1$s</string>
     <string name="ultimate_ide_mode_pref_title">IDE &amp; Windows Mode (Experimental)</string>
