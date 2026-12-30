@@ -1912,7 +1912,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Novo «Modo IDE & Janelas (Experimental)» no separador Host — desligado por defeito. Quando ativado, deteta Antigravity, VS Code, Cursor e outros IDEs, lista janelas abertas no PC e permite ao app Android alternar janelas em tempo real (porta TCP 47996 protegida por PIN de 6 dígitos).\n• Regra de Firewall 1-Clique atualizada para incluir a porta 47996.\n• Compatível com o app Android 12.2-ultimate.31+ (adaptação automática Vertical ↔ Horizontal para focar o Chat).")
+                text: qsTr("• Segurança reforçada no Modo IDE & Janelas (Experimental): Protocolo v2 com desafio-resposta HMAC-SHA256, tokens de sessão expirados (30 min), proteção anti-replay por nonce/timestamp, armazenamento DPAPI do PIN, filtro de rede LAN/Tailscale/loopback e rate limiting por IP.\n• Compatibilidade expandida para 14 IDEs (Antigravity, VS Code, VS Code Insiders, Cursor, Windsurf, Visual Studio 2019/2022, Android Studio, IntelliJ IDEA, PyCharm, WebStorm, CLion, Rider, GoLand e PhpStorm) com foco multi-monitor e deteção de janelas elevadas.\n• Compatível com o app Android 12.2-ultimate.32+ (com opção opcional de compatibilidade v1 desligada por defeito).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35
