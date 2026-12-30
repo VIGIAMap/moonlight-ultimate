@@ -46,6 +46,7 @@ public class VirtualController {
         void onTogglePerfOverlay();
         void onSendKeyShortcut(int androidKeyCode, byte modifiers);
         void onDisconnectStream();
+        void onControlsVisibilityChanged(boolean visible);
     }
 
     public enum ControllerMode {
@@ -126,6 +127,9 @@ public class VirtualController {
         }
         // Keep buttonConfigure visible so the user can always reopen the Quick Menu
         buttonConfigure.setVisibility(View.VISIBLE);
+        if (quickMenuHost != null) {
+            quickMenuHost.onControlsVisibilityChanged(visible);
+        }
     }
 
     private void showQuickMenu() {
