@@ -690,6 +690,9 @@ public:
             out.errorCode = QStringLiteral("window_closed");
             return out;
         }
+#ifndef Q_OS_WIN
+        Q_UNUSED(expectedPid);
+#endif
 
 #ifdef Q_OS_WIN
         HWND target = reinterpret_cast<HWND>(rawVal);

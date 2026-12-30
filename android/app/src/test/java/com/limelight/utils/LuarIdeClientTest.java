@@ -244,6 +244,16 @@ public class LuarIdeClientTest {
 
     private void routeRequest(OutputStream out, String method, String path,
                               Map<String, String> headers, String body) throws IOException {
+        try {
+            routeRequestInner(out, method, path, headers, body);
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private void routeRequestInner(OutputStream out, String method, String path,
+                                   Map<String, String> headers, String body)
+            throws IOException, org.json.JSONException {
         if (force429LockedOut.get()) {
             sendJson(out, 429, "Too Many Requests",
                     "{\"ok\":false,\"error\":\"locked_out\",\"retryAfterSec\":60}");
