@@ -4,6 +4,7 @@ import QtQuick.Layouts 1.2
 import QtQuick.Controls.Material 2.2
 
 import SunshineHostManager 1.0
+import IdeCompanion 1.0
 import SystemProperties 1.0
 
 Flickable {
@@ -21,6 +22,7 @@ Flickable {
     property bool publicIpCopied: false
     property bool inviteCopied: false
     property bool hostDiagCopied: false
+    property bool idePinCopied: false
     property string credsFeedback: ""
     property bool credsOk: false
 
@@ -66,6 +68,7 @@ Flickable {
             hostPage.publicIpCopied = false
             hostPage.inviteCopied = false
             hostPage.hostDiagCopied = false
+            hostPage.idePinCopied = false
         }
     }
 
@@ -1115,6 +1118,149 @@ Flickable {
                                 verticalAlignment: Text.AlignVCenter
                             }
                             onClicked: SunshineHostManager.configureWindowsFirewall()
+                        }
+                    }
+                }
+            }
+        }
+
+        // Card 4.5: Experimental IDE & Window Companion (OFF by default)
+        Rectangle {
+            width: parent.width
+            implicitHeight: ideLayout.implicitHeight + 32
+            radius: 12
+            color: luarTheme.surface
+            border.color: IdeCompanion.enabled ? luarTheme.accent : luarTheme.border
+            border.width: 1
+
+            Column {
+                id: ideLayout
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 10
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Modo IDE & Janelas (Antigravity, VS Code)")
+                        color: IdeCompanion.enabled ? luarTheme.accent : luarTheme.fg
+                        font.pixelSize: 15
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        radius: 6
+                        color: luarTheme.bgElevated
+                        border.color: luarTheme.warn
+                        border.width: 1
+                        implicitWidth: expBadge.implicitWidth + 12
+                        implicitHeight: 20
+
+                        Label {
+                            id: expBadge
+                            anchors.centerIn: parent
+                            text: qsTr("EXPERIMENTAL")
+                            color: luarTheme.warn
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+
+                    Switch {
+                        checked: IdeCompanion.enabled
+                        Material.accent: luarTheme.accent
+                        onToggled: IdeCompanion.enabled = checked
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Opcional e desligado por defeito. Quando ativo, permite ao app Android listar janelas abertas no PC e abrir IDEs instalados (porta TCP 47996 protegida por PIN). Não afeta jogos quando desligado.")
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 12
+                }
+
+                Column {
+                    width: parent.width
+                    visible: IdeCompanion.enabled
+                    spacing: 10
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: IdeCompanion.statusText
+                        color: IdeCompanion.listening ? luarTheme.ok : luarTheme.warn
+                        font.pixelSize: 12
+                    }
+
+                    Flow {
+                        width: parent.width
+                        spacing: 10
+
+                        Rectangle {
+                            radius: 8
+                            color: luarTheme.bgElevated
+                            border.color: luarTheme.borderStrong
+                            border.width: 1
+                            implicitWidth: idePinLabel.implicitWidth + 24
+                            implicitHeight: 36
+
+                            Label {
+                                id: idePinLabel
+                                anchors.centerIn: parent
+                                text: qsTr("PIN IDE: %1").arg(IdeCompanion.pairingPin)
+                                color: luarTheme.fg
+                                font.pixelSize: 14
+                                font.bold: true
+                            }
+                        }
+
+                        Button {
+                            text: hostPage.idePinCopied ? qsTr("PIN Copiado!") : qsTr("Copiar PIN")
+                            onClicked: {
+                                SunshineHostManager.copyText(IdeCompanion.pairingPin)
+                                hostPage.idePinCopied = true
+                                copyResetTimer.restart()
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("Novo PIN")
+                            onClicked: IdeCompanion.regeneratePin()
+                        }
+
+                        Button {
+                            text: qsTr("Atualizar")
+                            onClicked: IdeCompanion.refreshAll()
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        text: qsTr("IDEs detetados: %1 · Janelas abertas: %2")
+                              .arg(IdeCompanion.detectedIdes.length)
+                              .arg(IdeCompanion.openWindows.length)
+                        color: luarTheme.fgSubtle
+                        font.pixelSize: 11
+                    }
+
+                    Flow {
+                        width: parent.width
+                        visible: IdeCompanion.detectedIdes.length > 0
+                        spacing: 8
+
+                        Repeater {
+                            model: IdeCompanion.detectedIdes
+                            delegate: Button {
+                                text: qsTr("Abrir %1").arg(modelData.name || modelData.id || "")
+                                implicitHeight: 32
+                                onClicked: IdeCompanion.launchIdeById(modelData.id || "")
+                            }
                         }
                     }
                 }

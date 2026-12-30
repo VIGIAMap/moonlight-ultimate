@@ -205,6 +205,7 @@ SOURCES += \
     backend/localgameoverlay.cpp \
     backend/qrcodeprovider.cpp \
     backend/systemoptimizer.cpp \
+    backend/idecompanion.cpp \
     backend/sunshinehostmanager.cpp \
     path.cpp \
     settings/mappingmanager.cpp \
@@ -250,6 +251,8 @@ HEADERS += \
     backend/systemoptimizer.h \
     backend/luarutils.h \
     backend/luarversionutils.h \
+    backend/luarideutils.h \
+    backend/idecompanion.h \
     backend/sunshinehostmanager.h \
     path.h \
     settings/mappingmanager.h \

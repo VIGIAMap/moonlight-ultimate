@@ -3,6 +3,7 @@
 #include <QString>
 
 #include "../app/backend/luarutils.h"
+#include "../app/backend/luarideutils.h"
 #include "../app/backend/luarversionutils.h"
 
 namespace {
@@ -144,6 +145,50 @@ static void testVersionUtils()
     CHECK(!LuarVersionUtils::isValidSha256Hex(badSha));
 }
 
+static void testIdeUtils()
+{
+    CHECK(LuarIdeUtils::isValidIdePin(QStringLiteral("012345")));
+    CHECK(LuarIdeUtils::isValidIdePin(QStringLiteral("999999")));
+    CHECK(!LuarIdeUtils::isValidIdePin(QStringLiteral("12345")));
+    CHECK(!LuarIdeUtils::isValidIdePin(QStringLiteral("1234567")));
+    CHECK(!LuarIdeUtils::isValidIdePin(QStringLiteral("12ab56")));
+
+    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("antigravity")));
+    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("VSCode")));
+    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("cursor")));
+    CHECK(!LuarIdeUtils::isKnownIdeId(QStringLiteral("powershell")));
+    CHECK(!LuarIdeUtils::isKnownIdeId(QStringLiteral("cmd.exe")));
+
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("Antigravity.exe"), QStringLiteral("Chat")) == QStringLiteral("ide"));
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("Code.exe"), QStringLiteral("main.cpp")) == QStringLiteral("ide"));
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("WindowsTerminal.exe"), QStringLiteral("pwsh")) == QStringLiteral("terminal"));
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("chrome.exe"), QStringLiteral("GitHub")) == QStringLiteral("browser"));
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("notepad.exe"), QStringLiteral("notes.txt")) == QStringLiteral("app"));
+
+    CHECK(LuarIdeUtils::sanitizeWindowTitle(QStringLiteral("  Hello\nWorld\x7F  ")) == QStringLiteral("HelloWorld"));
+    CHECK(LuarIdeUtils::sanitizeWindowTitle(QString(150, QLatin1Char('X'))).size() == 96);
+
+    QByteArray method, path, pin, body;
+    CHECK(LuarIdeUtils::parseHttpRequestLine(
+        QByteArrayLiteral("GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nx-luar-ide-pin: 654321\r\n\r\n"),
+        method, path, pin, body));
+    CHECK(method == "GET");
+    CHECK(path == "/status");
+    CHECK(pin == "654321");
+    CHECK(body.isEmpty());
+
+    CHECK(LuarIdeUtils::parseHttpRequestLine(
+        QByteArrayLiteral("POST /focus HTTP/1.1\r\nX-Luar-Ide-Pin: 112233\r\nContent-Length: 14\r\n\r\n{\"hwnd\":\"123\"}"),
+        method, path, pin, body));
+    CHECK(method == "POST");
+    CHECK(path == "/focus");
+    CHECK(pin == "112233");
+    CHECK(body == "{\"hwnd\":\"123\"}");
+
+    CHECK(!LuarIdeUtils::parseHttpRequestLine(QByteArrayLiteral("GET /status HTTP/1.1"), method, path, pin, body));
+    CHECK(!LuarIdeUtils::parseHttpRequestLine(QByteArray(5000, 'A'), method, path, pin, body));
+}
+
 int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
@@ -154,6 +199,7 @@ int main(int argc, char* argv[])
     testAddressValidation();
     testInviteParsing();
     testVersionUtils();
+    testIdeUtils();
 
     if (g_failures > 0) {
         qCritical().noquote() << QStringLiteral("Desktop unit tests FAILED (%1 failure(s)).").arg(g_failures);

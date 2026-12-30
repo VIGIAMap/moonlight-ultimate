@@ -2147,7 +2147,7 @@ void SunshineHostManager::configureWindowsFirewall()
     const wchar_t* params =
         L"/s /c \"netsh advfirewall firewall delete rule name=\"Luar Play Host TCP\" >nul 2>&1 "
         L"& netsh advfirewall firewall delete rule name=\"Luar Play Host UDP\" >nul 2>&1 "
-        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,48010 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,47996,48010 "
         L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000\"";
 
     SHELLEXECUTEINFOW sei;
