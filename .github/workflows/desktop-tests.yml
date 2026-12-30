@@ -33,6 +33,16 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror tests/desktop_unit_tests.cpp $(pkg-config --cflags --libs Qt6Core Qt6Network) -o desktop_unit_tests
           ./desktop_unit_tests
 
+      - name: Compile and run IDE Companion TCP integration tests
+        run: |
+          MOC=$(command -v moc || true)
+          if [ -z "$MOC" ]; then
+            MOC=/usr/lib/qt6/libexec/moc
+          fi
+          "$MOC" app/backend/idecompanion.h -o moc_idecompanion.cpp
+          g++ -std=c++17 -Wall -Wextra -Werror -Iapp/backend tests/ide_companion_integration_tests.cpp app/backend/idecompanion.cpp moc_idecompanion.cpp $(pkg-config --cflags --libs Qt6Core Qt6Network) -o ide_companion_integration_tests
+          ./ide_companion_integration_tests
+
       - name: Verify version sync and QML integrity
         run: |
           python3 - <<'PY'

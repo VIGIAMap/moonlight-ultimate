@@ -153,20 +153,83 @@ static void testIdeUtils()
     CHECK(!LuarIdeUtils::isValidIdePin(QStringLiteral("1234567")));
     CHECK(!LuarIdeUtils::isValidIdePin(QStringLiteral("12ab56")));
 
-    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("antigravity")));
-    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("VSCode")));
-    CHECK(LuarIdeUtils::isKnownIdeId(QStringLiteral("cursor")));
+    // All 14 supported IDE adapters must be allowlisted and correctly identified
+    CHECK(LuarIdeUtils::allIdeAdapters().size() == 14);
+    const QStringList knownIds = {
+        QStringLiteral("antigravity"), QStringLiteral("vscode"), QStringLiteral("vscode-insiders"),
+        QStringLiteral("cursor"), QStringLiteral("windsurf"), QStringLiteral("visualstudio"),
+        QStringLiteral("androidstudio"), QStringLiteral("idea"), QStringLiteral("pycharm"),
+        QStringLiteral("webstorm"), QStringLiteral("clion"), QStringLiteral("rider"),
+        QStringLiteral("goland"), QStringLiteral("phpstorm")
+    };
+    for (const QString& id : knownIds) {
+        CHECK(LuarIdeUtils::isKnownIdeId(id));
+    }
     CHECK(!LuarIdeUtils::isKnownIdeId(QStringLiteral("powershell")));
     CHECK(!LuarIdeUtils::isKnownIdeId(QStringLiteral("cmd.exe")));
+    CHECK(!LuarIdeUtils::isKnownIdeId(QStringLiteral("regedit")));
+
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("Antigravity.exe"), QStringLiteral("Chat")) == QStringLiteral("antigravity"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("Code.exe"), QStringLiteral("main.cpp - Visual Studio Code")) == QStringLiteral("vscode"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("Code - Insiders.exe"), QStringLiteral("Visual Studio Code - Insiders")) == QStringLiteral("vscode-insiders"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("devenv.exe"), QStringLiteral("Solution - Microsoft Visual Studio")) == QStringLiteral("visualstudio"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("studio64.exe"), QStringLiteral("Android Studio")) == QStringLiteral("androidstudio"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("clion64.exe"), QStringLiteral("CLion")) == QStringLiteral("clion"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("goland64.exe"), QStringLiteral("GoLand")) == QStringLiteral("goland"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("phpstorm64.exe"), QStringLiteral("PhpStorm")) == QStringLiteral("phpstorm"));
+    CHECK(LuarIdeUtils::identifyIdeId(QStringLiteral("notepad.exe"), QStringLiteral("notes.txt")).isEmpty());
+
+    // Disambiguation: title containing "Visual Studio Code" must map to vscode, never visualstudio
+    CHECK(LuarIdeUtils::identifyIdeId(QString(), QStringLiteral("app.cpp - Visual Studio Code")) == QStringLiteral("vscode"));
+    CHECK(LuarIdeUtils::identifyIdeId(QString(), QStringLiteral("app.cpp - Visual Studio Code - Insiders")) == QStringLiteral("vscode-insiders"));
 
     CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("Antigravity.exe"), QStringLiteral("Chat")) == QStringLiteral("ide"));
     CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("Code.exe"), QStringLiteral("main.cpp")) == QStringLiteral("ide"));
+    CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("studio64.exe"), QStringLiteral("app")) == QStringLiteral("ide"));
     CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("WindowsTerminal.exe"), QStringLiteral("pwsh")) == QStringLiteral("terminal"));
     CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("chrome.exe"), QStringLiteral("GitHub")) == QStringLiteral("browser"));
     CHECK(LuarIdeUtils::classifyWindowCategory(QStringLiteral("notepad.exe"), QStringLiteral("notes.txt")) == QStringLiteral("app"));
 
     CHECK(LuarIdeUtils::sanitizeWindowTitle(QStringLiteral("  Hello\nWorld\x7F  ")) == QStringLiteral("HelloWorld"));
     CHECK(LuarIdeUtils::sanitizeWindowTitle(QString(150, QLatin1Char('X'))).size() == 96);
+
+    // Network origin allowlist: loopback, LAN, Tailscale/CGNAT, IPv6 link-local/ULA only
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("127.0.0.1"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("192.168.1.42"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("10.0.0.15"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("172.16.5.9"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("100.80.12.34"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("::ffff:192.168.1.10"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("::1"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("fe80::1"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("fd7a:115c:a1e0::1"))));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("8.8.8.8"))));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("1.1.1.1"))));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("203.0.113.5"))));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("2001:4860:4860::8888"))));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress()));
+
+    // Cross-platform HMAC-SHA256 golden test vectors (must match Android LuarIdeProtocolTest.java!)
+    CHECK(LuarIdeUtils::computeChallengeProofHex(
+              QStringLiteral("482913"),
+              QStringLiteral("ch-test-01"),
+              QStringLiteral("00112233445566778899aabbccddeeff")) ==
+          QByteArrayLiteral("edd4ef99a0facd1971d742f7324c891b4b80dd7f883c2e1cccf8f18721aeb2a3"));
+    CHECK(LuarIdeUtils::sha256Hex(QByteArrayLiteral("{\"hwnd\":\"42\"}")) ==
+          QByteArrayLiteral("9704dfbeef7eeeea67d3e410311d8aa0082429c44b523868fa8ed0a9113ff535"));
+    CHECK(LuarIdeUtils::computeRequestSignatureHex(
+              QByteArrayLiteral("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"),
+              QByteArrayLiteral("POST"),
+              QByteArrayLiteral("/focus"),
+              QByteArrayLiteral("1700000000"),
+              QByteArrayLiteral("fedcba9876543210fedcba9876543210"),
+              QByteArrayLiteral("{\"hwnd\":\"42\"}")) ==
+          QByteArrayLiteral("8b2dbd56cc7e56ed2d3d82196299ef1d8f73dc80fb738f73052d99bb8f260297"));
+
+    CHECK(LuarIdeUtils::isTimestampWithinWindow(1000, 1060));
+    CHECK(!LuarIdeUtils::isTimestampWithinWindow(1000, 1061));
+    CHECK(LuarIdeUtils::isValidHexToken(QByteArrayLiteral("0123456789abcdef"), 16, 64));
+    CHECK(!LuarIdeUtils::isValidHexToken(QByteArrayLiteral("0123456789abcdez"), 16, 64));
 
     QByteArray method, path, pin, body;
     CHECK(LuarIdeUtils::parseHttpRequestLine(
@@ -185,8 +248,18 @@ static void testIdeUtils()
     CHECK(pin == "112233");
     CHECK(body == "{\"hwnd\":\"123\"}");
 
+    // Strict rejection: missing headers, oversized, duplicate security header, path traversal, bad content-length
+    LuarIdeUtils::ParsedHttpRequest strictReq;
     CHECK(!LuarIdeUtils::parseHttpRequestLine(QByteArrayLiteral("GET /status HTTP/1.1"), method, path, pin, body));
     CHECK(!LuarIdeUtils::parseHttpRequestLine(QByteArray(5000, 'A'), method, path, pin, body));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("GET /status HTTP/1.1\r\nX-Luar-Ide-Pin: 111111\r\nX-Luar-Ide-Pin: 222222\r\n\r\n"), strictReq));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("GET /../etc/passwd HTTP/1.1\r\nHost: localhost\r\n\r\n"), strictReq));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("POST /focus HTTP/1.1\r\nContent-Length: 99\r\n\r\n{}"), strictReq));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("POST /focus HTTP/1.1\r\nContent-Length: -5\r\n\r\n"), strictReq));
 }
 
 int main(int argc, char* argv[])

@@ -1198,6 +1198,28 @@ Flickable {
                         font.pixelSize: 12
                     }
 
+                    RowLayout {
+                        width: parent.width
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Protocolo v%1 (HMAC-SHA256) · Sessões ativas: %2")
+                                  .arg(IdeCompanion.protocolVersion)
+                                  .arg(IdeCompanion.activeSessionCount)
+                            color: luarTheme.fgSubtle
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+
+                        Button {
+                            text: qsTr("Revogar Sessões")
+                            enabled: IdeCompanion.activeSessionCount > 0
+                            implicitHeight: 30
+                            onClicked: IdeCompanion.revokeAllSessions()
+                        }
+                    }
+
                     Flow {
                         width: parent.width
                         spacing: 10
@@ -1240,6 +1262,25 @@ Flickable {
                         }
                     }
 
+                    RowLayout {
+                        width: parent.width
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Compatibilidade com clientes v1 antigos (PIN direto, menos seguro)")
+                            color: luarTheme.fgMuted
+                            font.pixelSize: 11
+                        }
+
+                        Switch {
+                            checked: IdeCompanion.allowLegacyPinAuth
+                            Material.accent: luarTheme.warn
+                            onToggled: IdeCompanion.allowLegacyPinAuth = checked
+                        }
+                    }
+
                     Label {
                         width: parent.width
                         text: qsTr("IDEs detetados: %1 · Janelas abertas: %2")
@@ -1257,7 +1298,7 @@ Flickable {
                         Repeater {
                             model: IdeCompanion.detectedIdes
                             delegate: Button {
-                                text: qsTr("Abrir %1").arg(modelData.name || modelData.id || "")
+                                text: (modelData.running ? "● " : "") + qsTr("Abrir %1").arg(modelData.name || modelData.id || "")
                                 implicitHeight: 32
                                 onClicked: IdeCompanion.launchIdeById(modelData.id || "")
                             }
