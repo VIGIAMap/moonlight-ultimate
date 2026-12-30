@@ -248,6 +248,8 @@ HEADERS += \
     backend/localgameoverlay.h \
     backend/qrcodeprovider.h \
     backend/systemoptimizer.h \
+    backend/luarutils.h \
+    backend/luarversionutils.h \
     backend/sunshinehostmanager.h \
     path.h \
     settings/mappingmanager.h \

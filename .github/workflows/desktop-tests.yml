@@ -1,0 +1,142 @@
+name: Desktop Tests
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - '.github/workflows/desktop-tests.yml'
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - '.github/workflows/desktop-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  unit-and-qml-checks:
+    name: unit-and-qml-checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 Core/Network dev tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qt6-base-dev pkg-config g++ python3
+
+      - name: Compile and run Desktop C++ unit tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tests/desktop_unit_tests.cpp $(pkg-config --cflags --libs Qt6Core Qt6Network) -o desktop_unit_tests
+          ./desktop_unit_tests
+
+      - name: Verify version sync and QML integrity
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          errors = []
+
+          ult_ver = pathlib.Path("app/ultimate_version.txt").read_text(encoding="utf-8").strip()
+          app_ver = pathlib.Path("app/version.txt").read_text(encoding="utf-8").strip()
+          m = re.fullmatch(r"6\.2\.0-ultimate\.(\d+)", ult_ver)
+          if not m:
+              errors.append(f"app/ultimate_version.txt format invalid: {ult_ver!r}")
+          else:
+              expected_app_ver = f"6.2.{m.group(1)}.0"
+              if app_ver != expected_app_ver:
+                  errors.append(
+                      f"Version mismatch: ultimate_version.txt={ult_ver!r} expects version.txt={expected_app_ver!r}, got {app_ver!r}"
+                  )
+
+          def strip_comments_and_strings(src):
+              out = []
+              i = 0
+              n = len(src)
+              while i < n:
+                  ch = src[i]
+                  nxt = src[i + 1] if i + 1 < n else ""
+                  if ch == "/" and nxt == "/":
+                      i += 2
+                      while i < n and src[i] != "\n":
+                          i += 1
+                      continue
+                  if ch == "/" and nxt == "*":
+                      i += 2
+                      while i + 1 < n and not (src[i] == "*" and src[i + 1] == "/"):
+                          i += 1
+                      i += 2
+                      continue
+                  if ch in ('"', "'"):
+                      quote = ch
+                      i += 1
+                      while i < n:
+                          if src[i] == "\\":
+                              i += 2
+                              continue
+                          if src[i] == quote:
+                              i += 1
+                              break
+                          i += 1
+                      continue
+                  out.append(ch)
+                  i += 1
+              return "".join(out)
+
+          qml_files = sorted(pathlib.Path("app/gui").glob("*.qml"))
+          if not qml_files:
+              errors.append("No QML files found in app/gui/")
+
+          deprecated_conn_re = re.compile(r"\bon[A-Z][A-Za-z0-9_]*\s*:")
+          for qml in qml_files:
+              try:
+                  text = qml.read_text(encoding="utf-8")
+              except UnicodeDecodeError as exc:
+                  errors.append(f"{qml}: invalid UTF-8 ({exc})")
+                  continue
+
+              cleaned = strip_comments_and_strings(text)
+
+              # Balanced braces check
+              depth = 0
+              for ch in cleaned:
+                  if ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth < 0:
+                          errors.append(f"{qml}: unmatched closing brace '}}'")
+                          break
+              if depth != 0:
+                  errors.append(f"{qml}: unbalanced braces (final depth={depth})")
+
+              if "Gradient.Horizontal" in cleaned:
+                  errors.append(f"{qml}: forbidden Qt 5.9-incompatible Gradient.Horizontal")
+
+              # Check Connections { ... } blocks for deprecated Qt 6 signal handler syntax
+              for cm in re.finditer(r"\bConnections\s*\{", cleaned):
+                  start = cm.end()
+                  d = 1
+                  pos = start
+                  while pos < len(cleaned) and d > 0:
+                      if cleaned[pos] == "{":
+                          d += 1
+                      elif cleaned[pos] == "}":
+                          d -= 1
+                      pos += 1
+                  body = cleaned[start:pos - 1]
+                  # Ignore nested handler functions and standard Connections properties
+                  if deprecated_conn_re.search(body):
+                      # Filter out function declarations like onFoo: function() is still deprecated
+                      errors.append(f"{qml}: deprecated Connections signal handler syntax detected")
+
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"OK: versions synced ({ult_ver} / {app_ver}), {len(qml_files)} QML files validated.")
+          PY

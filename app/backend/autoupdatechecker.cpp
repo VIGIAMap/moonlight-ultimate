@@ -1,4 +1,5 @@
 #include "autoupdatechecker.h"
+#include "luarversionutils.h"
 
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -26,48 +27,6 @@
 #endif
 
 namespace {
-
-// Normalizes release tags ("v6.2.0", "v6.2.0-ultimate.1", "6.2.0-luar.2+build")
-// to the numeric version quad before parsing, mirroring upstream's QVersionNumber usage.
-QVersionNumber parseVersionNumber(QString string)
-{
-    string = string.trimmed();
-    if (string.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
-        string.remove(0, 1);
-    const QString numeric = string.section(QLatin1Char('-'), 0, 0).section(QLatin1Char('+'), 0, 0);
-    return QVersionNumber::fromString(numeric);
-}
-
-int extractBuildSuffix(QString string)
-{
-    string = string.trimmed();
-    const QRegularExpression re(QStringLiteral("-(?:ultimate|luar)\\.(\\d+)"),
-                                QRegularExpression::CaseInsensitiveOption);
-    const QRegularExpressionMatch match = re.match(string);
-    if (match.hasMatch())
-        return match.captured(1).toInt();
-    return 0;
-}
-
-bool isKnownDesktopWindowsAsset(const QString& assetName)
-{
-    return assetName == QStringLiteral("LuarPlay-win-x64.zip") ||
-           assetName == QStringLiteral("LuarPlay-win-arm64.zip") ||
-           assetName == QStringLiteral("MoonlightUltimate-win-x64.zip") ||
-           assetName == QStringLiteral("MoonlightUltimate-win-arm64.zip");
-}
-
-bool isNewerRelease(const QVersionNumber& currentBase, int currentSuffix,
-                    const QVersionNumber& latestBase, int latestSuffix)
-{
-    const int baseCmp = QVersionNumber::compare(currentBase.normalized(),
-                                                latestBase.normalized());
-    if (baseCmp < 0)
-        return true;
-    if (baseCmp > 0)
-        return false;
-    return currentSuffix < latestSuffix;
-}
 
 #ifdef Q_OS_WIN
 bool isDirectoryWritable(const QString& dirPath)
@@ -135,7 +94,7 @@ QString resolvePowerShellPath()
 
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent),
-    m_CurrentVersion(parseVersionNumber(QStringLiteral(VERSION_STR))),
+    m_CurrentVersion(LuarVersionUtils::parseVersionNumber(QStringLiteral(VERSION_STR))),
     m_Nam(new QNetworkAccessManager(this))
 {
     m_Nam->setStrictTransportSecurityEnabled(true);
@@ -188,7 +147,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
     }
 
     const QString currentVersionRaw = QStringLiteral(VERSION_STR);
-    const int currentSuffix = extractBuildSuffix(currentVersionRaw);
+    const int currentSuffix = LuarVersionUtils::extractBuildSuffix(currentVersionRaw);
 
     QJsonObject selectedRelease;
     QString latestVersion;
@@ -206,10 +165,10 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
             continue;
         }
         const QString tag = rel.value(QStringLiteral("tag_name")).toString().trimmed();
-        if (tag.isEmpty() || tag.startsWith(QLatin1String("android-"), Qt::CaseInsensitive)) {
+        if (!LuarVersionUtils::isDesktopReleaseTag(tag)) {
             continue;
         }
-        const QVersionNumber parsed = parseVersionNumber(tag);
+        const QVersionNumber parsed = LuarVersionUtils::parseVersionNumber(tag);
         const QUrl pageUrl(rel.value(QStringLiteral("html_url")).toString());
         if (parsed.isNull() || !pageUrl.isValid() || pageUrl.scheme() != QStringLiteral("https")) {
             continue;
@@ -219,7 +178,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
         latestVersion = tag;
         releaseUrl = pageUrl.toString();
         latestVersionNumber = parsed;
-        latestSuffix = extractBuildSuffix(tag);
+        latestSuffix = LuarVersionUtils::extractBuildSuffix(tag);
         break;
     }
 
@@ -228,8 +187,8 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
         return;
     }
 
-    const bool available = isNewerRelease(m_CurrentVersion, currentSuffix,
-                                          latestVersionNumber, latestSuffix);
+    const bool available = LuarVersionUtils::isNewerRelease(m_CurrentVersion, currentSuffix,
+                                                            latestVersionNumber, latestSuffix);
     emit onUpdateCheckFinished(available, latestVersion, releaseUrl, QString());
     if (!available)
         return;
@@ -259,7 +218,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
             if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive))
                 digest.remove(0, 7);
             const QUrl assetUrl(downloadUrl);
-            if (QRegularExpression(QStringLiteral("^[A-Fa-f0-9]{64}$")).match(digest).hasMatch() &&
+            if (LuarVersionUtils::isValidSha256Hex(digest) &&
                 assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
                 emit onUpdatePackageAvailable(latestVersion, candidateName, downloadUrl, digest.toLower());
                 found = true;
@@ -278,10 +237,9 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
         return;
     }
     const QUrl downloadUrl(url);
-    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
-    const bool knownAsset = isKnownDesktopWindowsAsset(assetName);
+    const bool knownAsset = LuarVersionUtils::isKnownDesktopWindowsAsset(assetName);
     if (!downloadUrl.isValid() || downloadUrl.scheme() != QStringLiteral("https") ||
-        !digestPattern.match(expectedSha256).hasMatch() || !knownAsset) {
+        !LuarVersionUtils::isValidSha256Hex(expectedSha256) || !knownAsset) {
         emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Invalid update package metadata."));
         return;
     }
@@ -374,8 +332,7 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
     emit onUpdateInstallFailed(QStringLiteral("Automatic installation is currently supported only on Windows."));
     return false;
 #else
-    const QRegularExpression digestPattern(QStringLiteral("^[A-Fa-f0-9]{64}$"));
-    if (!digestPattern.match(expectedSha256).hasMatch() ||
+    if (!LuarVersionUtils::isValidSha256Hex(expectedSha256) ||
         !QFile::exists(packagePath) ||
         !QFileInfo(packagePath).isFile()) {
         emit onUpdateInstallFailed(QStringLiteral("Verified update package is missing or its digest is invalid."));
