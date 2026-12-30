@@ -196,7 +196,7 @@ public final class LuarNetworkProfiles {
                 return info != null && info.isConnected()
                         && info.getType() == ConnectivityManager.TYPE_MOBILE;
             }
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             return false;
         }
     }
