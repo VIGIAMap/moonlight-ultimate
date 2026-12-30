@@ -30,9 +30,11 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.GameGestures;
+import com.limelight.ui.LuarIdeMode;
 import com.limelight.ui.LuarStreamZoomController;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.LuarIdeClient;
 import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -42,11 +44,13 @@ import com.limelight.utils.UiHelper;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
 import android.app.PictureInPictureUiState;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
@@ -82,10 +86,15 @@ import android.view.View.OnTouchListener;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.List;
 
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.InvocationTargetException;
@@ -132,10 +141,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private View streamQuickBar;
     private TextView quickOscToggleView;
     private TextView quickKeyboardToggleView;
+    private View quickIdeGroup;
+    private TextView quickIdeButton;
     private View quickZoomGroup;
     private TextView quickZoomOutView, quickZoomResetView, quickZoomInView;
     private boolean hasTouchscreen = false;
     private boolean softKeyboardVisible = false;
+    private String activeIdeFocusId = LuarIdeMode.FOCUS_FULL;
+    private boolean pendingIdeOrientationFocus = false;
+    private int lastAppliedIdeOrientation = Configuration.ORIENTATION_UNDEFINED;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -150,6 +164,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private boolean attemptedConnection = false;
     private int suppressPipRefCount = 0;
     private String pcName;
+    private String pcUuid;
+    private String ideHostAddress;
     private String appName;
     private NvApp app;
     private float desiredRefreshRate;
@@ -299,6 +315,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         streamQuickBar = findViewById(R.id.ultimateStreamQuickBar);
         quickOscToggleView = findViewById(R.id.ultimateQuickOscToggle);
         quickKeyboardToggleView = findViewById(R.id.ultimateQuickKeyboardToggle);
+        quickIdeGroup = findViewById(R.id.ultimateQuickIdeGroup);
+        quickIdeButton = findViewById(R.id.ultimateQuickIdeButton);
         quickZoomGroup = findViewById(R.id.ultimateQuickZoomGroup);
         quickZoomOutView = findViewById(R.id.ultimateQuickZoomOut);
         quickZoomResetView = findViewById(R.id.ultimateQuickZoomReset);
@@ -321,6 +339,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 @Override
                 public void onClick(View v) {
                     toggleKeyboard();
+                }
+            });
+        }
+        if (quickIdeButton != null) {
+            quickIdeButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showIdeQuickMenu();
                 }
             });
         }
@@ -367,7 +393,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                streamZoomController.clampToBounds(right - left, bottom - top);
+                int newW = right - left;
+                int newH = bottom - top;
+                if (prefConfig != null && prefConfig.experimentalIdeMode && pendingIdeOrientationFocus
+                        && newW > 0 && newH > 0) {
+                    pendingIdeOrientationFocus = false;
+                    applyIdeOrientationAutoFocus(newW, newH);
+                    return;
+                }
+                streamZoomController.clampToBounds(newW, newH);
                 applyStreamZoomTransform();
             }
         });
@@ -422,8 +456,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         appName = Game.this.getIntent().getStringExtra(EXTRA_APP_NAME);
         pcName = Game.this.getIntent().getStringExtra(EXTRA_PC_NAME);
+        pcUuid = Game.this.getIntent().getStringExtra(EXTRA_PC_UUID);
 
         String host = Game.this.getIntent().getStringExtra(EXTRA_HOST);
+        ideHostAddress = host;
         int port = Game.this.getIntent().getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT);
         int httpsPort = Game.this.getIntent().getIntExtra(EXTRA_HTTPS_PORT, 0); // 0 is treated as unknown
         int appId = Game.this.getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID);
@@ -668,6 +704,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void setPreferredOrientationForCurrentDisplay() {
+        if (prefConfig != null && prefConfig.experimentalIdeMode) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+            return;
+        }
         Display display = UiHelper.getDisplay(this);
 
         // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
@@ -716,6 +756,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (virtualController != null) {
             // Refresh layout of OSC for possible new screen size
             virtualController.refreshLayout();
+        }
+
+        if (prefConfig != null && prefConfig.experimentalIdeMode
+                && newConfig.orientation != lastAppliedIdeOrientation) {
+            lastAppliedIdeOrientation = newConfig.orientation;
+            pendingIdeOrientationFocus = true;
+            if (streamView != null && streamView.getWidth() > 0 && streamView.getHeight() > 0) {
+                streamView.requestLayout();
+            }
         }
     }
 
@@ -1818,12 +1867,234 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (quickKeyboardToggleView != null) {
             quickKeyboardToggleView.setTextColor(softKeyboardVisible ? p.accent : p.fgMuted);
         }
+        if (quickIdeGroup != null) {
+            boolean ideEnabled = prefConfig != null && prefConfig.experimentalIdeMode;
+            quickIdeGroup.setVisibility(ideEnabled ? View.VISIBLE : View.GONE);
+            if (quickIdeButton != null && ideEnabled) {
+                quickIdeButton.setTextColor(LuarIdeMode.FOCUS_FULL.equals(activeIdeFocusId) ? p.fgMuted : p.accent);
+            }
+        }
         quickZoomGroup.setVisibility(oscActive ? View.GONE : View.VISIBLE);
         if (quickZoomResetView != null) {
             quickZoomResetView.setText(streamZoomController.getZoomPercent() + "%");
             quickZoomResetView.setTextColor(streamZoomController.isZoomed() ? p.accent : p.fg);
         }
         streamQuickBar.setAlpha(oscActive ? 0.72f : (streamZoomController.isZoomed() ? 0.85f : 0.45f));
+    }
+
+    private void applyIdeOrientationAutoFocus(int viewWidth, int viewHeight) {
+        if (prefConfig == null || !prefConfig.experimentalIdeMode || isVirtualControlsActive()) {
+            return;
+        }
+        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        String targetFocus = LuarIdeMode.resolveFocusForOrientation(
+                isPortrait,
+                LuarIdeMode.isAutoFocusChatInPortrait(this),
+                LuarIdeMode.getPreferredPortraitFocus(this));
+        activeIdeFocusId = targetFocus;
+        LuarIdeMode.applyFocusToZoomController(streamZoomController, targetFocus, isPortrait, viewWidth, viewHeight);
+        applyStreamZoomTransform();
+    }
+
+    private void applyIdeFocusPreset(String focusId) {
+        activeIdeFocusId = focusId;
+        if (!LuarIdeMode.FOCUS_FULL.equals(focusId)) {
+            LuarIdeMode.setPreferredPortraitFocus(this, focusId);
+            if (isVirtualControlsActive() && virtualController != null) {
+                virtualController.setControlsVisible(false);
+            }
+        }
+        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        LuarIdeMode.applyFocusToZoomController(
+                streamZoomController, focusId, isPortrait,
+                streamView.getWidth(), streamView.getHeight());
+        applyStreamZoomTransform();
+    }
+
+    private void showIdeQuickMenu() {
+        final boolean autoPortrait = LuarIdeMode.isAutoFocusChatInPortrait(this);
+        String[] items = new String[] {
+                getString(R.string.ultimate_ide_focus_full),
+                getString(R.string.ultimate_ide_focus_chat_right),
+                getString(R.string.ultimate_ide_focus_chat_left),
+                getString(R.string.ultimate_ide_focus_code),
+                getString(R.string.ultimate_ide_focus_terminal),
+                getString(autoPortrait
+                        ? R.string.ultimate_ide_auto_portrait_on
+                        : R.string.ultimate_ide_auto_portrait_off),
+                getString(R.string.ultimate_ide_pick_window),
+                getString(R.string.ultimate_ide_launch_ide),
+                getString(R.string.ultimate_ide_change_pin)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ultimate_ide_menu_title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        switch (which) {
+                            case 0:
+                                applyIdeFocusPreset(LuarIdeMode.FOCUS_FULL);
+                                break;
+                            case 1:
+                                applyIdeFocusPreset(LuarIdeMode.FOCUS_CHAT_RIGHT);
+                                break;
+                            case 2:
+                                applyIdeFocusPreset(LuarIdeMode.FOCUS_CHAT_LEFT);
+                                break;
+                            case 3:
+                                applyIdeFocusPreset(LuarIdeMode.FOCUS_CODE_CENTER);
+                                break;
+                            case 4:
+                                applyIdeFocusPreset(LuarIdeMode.FOCUS_TERMINAL_BOTTOM);
+                                break;
+                            case 5:
+                                LuarIdeMode.setAutoFocusChatInPortrait(Game.this, !autoPortrait);
+                                break;
+                            case 6:
+                                requestIdeCompanionList(true);
+                                break;
+                            case 7:
+                                requestIdeCompanionList(false);
+                                break;
+                            case 8:
+                                showIdePinDialog(null);
+                                break;
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showIdePinDialog(final Runnable onSaved) {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(6) });
+        input.setHint("123456");
+        String saved = LuarIdeMode.getSavedPinForComputer(this, pcUuid);
+        if (!saved.isEmpty()) {
+            input.setText(saved);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ultimate_ide_pin_title)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String entered = input.getText().toString().trim();
+                        if (!LuarIdeMode.isValidSixDigitPin(entered)) {
+                            Toast.makeText(Game.this, R.string.ultimate_ide_pin_invalid, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        LuarIdeMode.savePinForComputer(Game.this, pcUuid, entered);
+                        if (onSaved != null) {
+                            onSaved.run();
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void requestIdeCompanionList(final boolean pickWindows) {
+        if (ideHostAddress == null || ideHostAddress.trim().isEmpty()) {
+            Toast.makeText(this, R.string.ultimate_ide_unreachable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String pin = LuarIdeMode.getSavedPinForComputer(this, pcUuid);
+        if (!LuarIdeMode.isValidSixDigitPin(pin)) {
+            showIdePinDialog(new Runnable() {
+                @Override
+                public void run() {
+                    requestIdeCompanionList(pickWindows);
+                }
+            });
+            return;
+        }
+        LuarIdeClient.fetchStatus(this, ideHostAddress, pin, new LuarIdeClient.StatusCallback() {
+            @Override
+            public void onComplete(LuarIdeClient.StatusResult result) {
+                if (!result.ok) {
+                    Toast.makeText(Game.this,
+                            result.authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable,
+                            Toast.LENGTH_LONG).show();
+                    if (result.authError) {
+                        showIdePinDialog(null);
+                    }
+                    return;
+                }
+                if (pickWindows) {
+                    showOpenWindowsPicker(result.windows, pin);
+                } else {
+                    showLaunchIdePicker(result.ides, pin);
+                }
+            }
+        });
+    }
+
+    private void showOpenWindowsPicker(final List<LuarIdeClient.WindowEntry> windows, final String pin) {
+        if (windows == null || windows.isEmpty()) {
+            Toast.makeText(this, R.string.ultimate_ide_empty_windows, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] labels = new CharSequence[windows.size()];
+        for (int i = 0; i < windows.size(); i++) {
+            LuarIdeClient.WindowEntry w = windows.get(i);
+            String badge = "ide".equals(w.category) ? "[IDE] "
+                    : ("terminal".equals(w.category) ? "[TERM] " : "");
+            labels[i] = badge + w.title;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ultimate_ide_pick_window)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        final LuarIdeClient.WindowEntry chosen = windows.get(which);
+                        LuarIdeClient.focusWindow(Game.this, ideHostAddress, pin, chosen.hwnd,
+                                new LuarIdeClient.ActionCallback() {
+                                    @Override
+                                    public void onComplete(boolean ok, boolean authError, String errorMessage) {
+                                        Toast.makeText(Game.this,
+                                                ok ? getString(R.string.ultimate_ide_window_focused, chosen.title)
+                                                   : getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable),
+                                                Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showLaunchIdePicker(final List<LuarIdeClient.IdeEntry> ides, final String pin) {
+        if (ides == null || ides.isEmpty()) {
+            Toast.makeText(this, R.string.ultimate_ide_empty_ides, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] labels = new CharSequence[ides.size()];
+        for (int i = 0; i < ides.size(); i++) {
+            labels[i] = ides.get(i).name;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ultimate_ide_launch_ide)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        final LuarIdeClient.IdeEntry chosen = ides.get(which);
+                        LuarIdeClient.launchIde(Game.this, ideHostAddress, pin, chosen.id,
+                                new LuarIdeClient.ActionCallback() {
+                                    @Override
+                                    public void onComplete(boolean ok, boolean authError, String errorMessage) {
+                                        Toast.makeText(Game.this,
+                                                ok ? getString(R.string.ultimate_ide_ide_launched, chosen.name)
+                                                   : getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable),
+                                                Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private float mapFingerX(View view, float rawX) {

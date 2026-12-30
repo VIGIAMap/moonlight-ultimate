@@ -294,6 +294,11 @@
             android:title="@string/title_enable_post_stream_toast"
             android:summary="@string/summary_enable_post_stream_toast"
             android:defaultValue="false"/>
+        <CheckBoxPreference
+            android:key="checkbox_experimental_ide_mode"
+            android:title="@string/ultimate_ide_mode_pref_title"
+            android:summary="@string/ultimate_ide_mode_pref_summary"
+            android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_about_settings"
         android:key="category_about_settings">
