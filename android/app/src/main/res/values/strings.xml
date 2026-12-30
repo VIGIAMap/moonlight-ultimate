@@ -461,7 +461,14 @@ Internet available: %2$s
     <string name="ultimate_hero_title">READY TO PLAY</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New default Crimson theme (matte carbon #0B0B0D + crimson red #E52535) matching Luar Play Desktop v6.2.0-ultimate.17 and Clancy Launcher.\n• Subtle crimson-to-charcoal gradient on the \"READY TO PLAY\" Hero Card.\n• All 5 themes remain available in Settings (Crimson, Luar Cyan, Obsidian, Ember, Paper).</string>
+    <string name="ultimate_whats_new_body">• New Auto (Ping) preset chip measures real TCP latency &amp; jitter to your Host and picks the best streaming preset automatically.\n• Automatic Home Wi-Fi / Away Cellular profile switching remembers your preferred preset for each network.\n• Matches Luar Play Desktop v6.2.0-ultimate.18 (Crimson theme, Firewall 1-Click Fix, Clean Host Recovery).</string>
+    <string name="ultimate_preset_auto_ping_chip">Auto (Ping)</string>
+    <string name="ultimate_auto_ping_testing">Testing…</string>
+    <string name="ultimate_auto_ping_no_pc">No online paired PC found to measure latency.</string>
+    <string name="ultimate_auto_ping_unreachable">Could not measure ping to %1$s.</string>
+    <string name="ultimate_auto_ping_result">Auto: %1$d ms (jitter %2$d ms) → %3$s (%4$s · %5$s FPS · %6$d Mbps)</string>
+    <string name="ultimate_net_profile_switched_home">Wi-Fi detected — restored Home profile: %1$s</string>
+    <string name="ultimate_net_profile_switched_away">Mobile data detected — switched to Away profile: %1$s</string>
     <string name="ultimate_preset_mobile_chip">Mobile 4G · 720p</string>
     <string name="ultimate_preset_portable_chip">Wi-Fi · 1080p60</string>
     <string name="ultimate_preset_tv4k_chip">TV 4K HDR</string>
