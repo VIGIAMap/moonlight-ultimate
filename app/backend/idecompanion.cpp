@@ -24,6 +24,9 @@
 #include <limits>
 
 #ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #include <wincrypt.h>
 #endif
@@ -736,7 +739,7 @@ void IdeCompanion::processHttpRequest(QTcpSocket* socket, const QByteArray& rawR
         clearAuthFailures(peerKey);
         if (m_sessions.size() >= LuarIdeUtils::kMaxActiveSessions) {
             QString oldestId;
-            qint64 oldestTime = std::numeric_limits<qint64>::max();
+            qint64 oldestTime = (std::numeric_limits<qint64>::max)();
             for (auto it = m_sessions.constBegin(); it != m_sessions.constEnd(); ++it) {
                 if (it.value().createdAtMs < oldestTime) {
                     oldestTime = it.value().createdAtMs;
