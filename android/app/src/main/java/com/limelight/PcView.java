@@ -22,6 +22,7 @@ import com.limelight.nvstream.http.PairingManager.PairState;
 import com.limelight.nvstream.wol.WakeOnLanSender;
 import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
+import com.limelight.preferences.LuarNetworkProfiles;
 import com.limelight.preferences.LuarQuickPresets;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
@@ -116,6 +117,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 }
             };
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
+    private boolean autoPingBusy = false;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, IBinder binder) {
             final ComputerManagerService.ComputerManagerBinder localBinder =
@@ -283,6 +285,15 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             });
         }
 
+        View autoPingChip = findViewById(R.id.ultimatePresetAutoPing);
+        if (autoPingChip != null) {
+            autoPingChip.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    runAutoPingPreset();
+                }
+            });
+        }
         bindQuickPresetChip(R.id.ultimatePresetMobile, LuarQuickPresets.ID_MOBILE);
         bindQuickPresetChip(R.id.ultimatePresetPortable, LuarQuickPresets.ID_PORTABLE);
         bindQuickPresetChip(R.id.ultimatePresetTv4k, LuarQuickPresets.ID_TV4K);
@@ -981,11 +992,62 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void runAutoPingPreset() {
+        if (autoPingBusy) {
+            return;
+        }
+        final ComputerDetails target = (homeGamesComputer != null
+                && homeGamesComputer.state == ComputerDetails.State.ONLINE)
+                ? homeGamesComputer
+                : findFirstOnlinePairedPc();
+        if (target == null) {
+            Toast.makeText(this, R.string.ultimate_auto_ping_no_pc, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        autoPingBusy = true;
+        final TextView autoChip = findViewById(R.id.ultimatePresetAutoPing);
+        if (autoChip != null) {
+            autoChip.setText(R.string.ultimate_auto_ping_testing);
+            autoChip.setEnabled(false);
+        }
+        LuarNetworkProfiles.measureAndApplyAutoPreset(this, target,
+                new LuarNetworkProfiles.AutoPingCallback() {
+                    @Override
+                    public void onComplete(LuarNetworkProfiles.AutoPingResult result) {
+                        autoPingBusy = false;
+                        TextView chip = findViewById(R.id.ultimatePresetAutoPing);
+                        if (chip != null) {
+                            chip.setText(R.string.ultimate_preset_auto_ping_chip);
+                            chip.setEnabled(true);
+                        }
+                        updateQuickPresetChips();
+                        updateHeroCard();
+                        if (!result.reachable || result.applyResult == null) {
+                            Toast.makeText(PcView.this,
+                                    getString(R.string.ultimate_auto_ping_unreachable, result.hostName),
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        LuarQuickPresets.Preset preset = result.applyResult.preset;
+                        String label = getPresetDisplayName(preset.id);
+                        int mbps = preset.bitrateKbps / 1000;
+                        String resShort = preset.resolution.equals(PreferenceConfiguration.RES_4K)
+                                ? "4K"
+                                : (preset.resolution.equals(PreferenceConfiguration.RES_1080P) ? "1080p" : "720p");
+                        Toast.makeText(PcView.this,
+                                getString(R.string.ultimate_auto_ping_result,
+                                        result.medianMs, result.jitterMs, label, resShort, preset.fps, mbps),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
     private void applyQuickPreset(String presetId) {
         LuarQuickPresets.ApplyResult result = LuarQuickPresets.applyPreset(this, presetId);
         if (result == null) {
             return;
         }
+        LuarNetworkProfiles.recordManualPresetForCurrentZone(this, presetId);
         updateQuickPresetChips();
         updateHeroCard();
         String label = getPresetDisplayName(result.preset.id);
@@ -1026,6 +1088,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
     private void updateQuickPresetChips() {
         LuarTheme.Palette p = LuarTheme.current(this);
+        TextView autoChip = findViewById(R.id.ultimatePresetAutoPing);
+        if (autoChip != null) {
+            autoChip.setBackground(createThemePill(Color.TRANSPARENT, p.accent));
+            autoChip.setTextColor(p.accent);
+        }
         String activeId = LuarQuickPresets.getActivePresetId(this);
         int[] ids = new int[] {
                 R.id.ultimatePresetMobile,
@@ -1083,6 +1150,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     R.id.ultimateJoinInviteButton,
                     R.id.ultimateRefreshGamesButton,
                     R.id.ultimatePromptPill,
+                    R.id.ultimatePresetAutoPing,
                     R.id.ultimatePresetMobile,
                     R.id.ultimatePresetPortable,
                     R.id.ultimatePresetTv4k,
@@ -1122,7 +1190,16 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             inputListenerRegistered = true;
         }
 
+        LuarNetworkProfiles.ZoneSwitchResult switched =
+                LuarNetworkProfiles.syncPresetForCurrentNetwork(this);
         applyActiveTheme();
+        if (switched != null && switched.applyResult != null) {
+            String presetName = getPresetDisplayName(switched.applyResult.preset.id);
+            int msgRes = LuarNetworkProfiles.ZONE_AWAY.equals(switched.zone)
+                    ? R.string.ultimate_net_profile_switched_away
+                    : R.string.ultimate_net_profile_switched_home;
+            Toast.makeText(this, getString(msgRes, presetName), Toast.LENGTH_SHORT).show();
+        }
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
         UltimateUpdateHelper.resumePendingInstallIfAllowed(this);
