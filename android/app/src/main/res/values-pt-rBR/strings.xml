@@ -394,7 +394,16 @@ Internet disponível: %2$s
     <string name="ultimate_hero_title">PRONTO PARA JOGAR</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">PRESETS RÁPIDOS</string>
-    <string name="ultimate_whats_new_body">• Novo «Modo IDE &amp; Janelas (Experimental)» (DESLIGADO por padrão em Definições → Avançadas): adaptação automática Vertical ↔ Horizontal para focar o Chat (Antigravity / VS Code), Código e Terminal.\n• Seletor de janelas abertas e IDEs instalados no PC pelo botão rápido IDE (porta 47996 com PIN do Desktop v6.2.0-ultimate.19).\n• Sem impacto nos jogos quando desligado.</string>
+    <string name="ultimate_whats_new_body">• Protocolo v2 no Modo IDE (desafio-resposta HMAC-SHA256, sessões com expiração, proteção anti-replay e reconexão automática após suspensão/troca de rede).\n• Mensagens claras para janelas elevadas (Admin), bloqueio de foco do Windows, janela fechada, IDE não instalado, bloqueio por tentativas e restrição de rede.\n• Indicadores de múltiplos monitores, minimizada, janela ativa e IDEs já em execução (14 IDEs suportados com Desktop v6.2.0-ultimate.20).</string>
+    <string name="ultimate_ide_err_elevated">Esta janela está rodando como Administrador. Execute o Luar Play Desktop como Admin para focar.</string>
+    <string name="ultimate_ide_err_focus_blocked">O Windows bloqueou a troca de foco neste momento. Toque diretamente na janela no stream.</string>
+    <string name="ultimate_ide_err_window_closed">Essa janela foi fechada ou não está mais visível.</string>
+    <string name="ultimate_ide_err_not_installed">Esse IDE não está instalado no PC Host.</string>
+    <string name="ultimate_ide_err_protocol_upgrade">O PC exige o Protocolo v2. Atualize o Luar Play Desktop ou ative a compatibilidade v1 no Host.</string>
+    <string name="ultimate_ide_err_network_not_allowed">Conexão recusada: o Modo IDE aceita apenas endereços LAN, Tailscale ou loopback.</string>
+    <string name="ultimate_ide_err_locked_out">Muitas tentativas de PIN incorretas. Aguarde 60 segundos e tente novamente.</string>
+    <string name="ultimate_ide_running_suffix"> (Em execução)</string>
+    <string name="ultimate_ide_focused_existing">Alternado para %1$s já aberto</string>
     <string name="ultimate_ide_mode_pref_title">Modo IDE &amp; Janelas (Experimental)</string>
     <string name="ultimate_ide_mode_pref_summary">Desligado por padrão. Ativa auto-foco Vertical/Horizontal para Chat e seletor de janelas/IDEs no PC (porta 47996 + PIN).</string>
     <string name="ultimate_stream_ide_chip">IDE</string>
