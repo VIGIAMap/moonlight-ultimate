@@ -26,7 +26,7 @@ public class LuarStreamZoomControllerTest {
         assertEquals(1.0f, LuarStreamZoomController.clampScale(Float.NaN), EPS);
         assertEquals(1.0f, LuarStreamZoomController.clampScale(Float.POSITIVE_INFINITY), EPS);
         assertEquals(2.2f, LuarStreamZoomController.clampScale(2.2f), EPS);
-        assertEquals(3.5f, LuarStreamZoomController.clampScale(8.0f), EPS);
+        assertEquals(3.0f, LuarStreamZoomController.clampScale(8.0f), EPS);
     }
 
     @Test
@@ -61,21 +61,22 @@ public class LuarStreamZoomControllerTest {
         assertEquals(-250f, z.getPanY(), EPS);
 
         z.applyZoomAtFocalPoint(5.0f, 500f, 250f, 0f, 0f, 1000f, 500f);
-        assertEquals(3.5f, z.getScale(), EPS);
+        assertEquals(3.0f, z.getScale(), EPS);
+        // At 3.0x, maxPanX = 1000 * 2.0 * 0.5 = 1000; maxPanY = 500 * 2.0 * 0.5 = 500.
         z.applyPanDelta(5000f, -5000f, 1000f, 500f);
-        assertEquals(1250f, z.getPanX(), EPS);
-        assertEquals(-625f, z.getPanY(), EPS);
+        assertEquals(1000f, z.getPanX(), EPS);
+        assertEquals(-500f, z.getPanY(), EPS);
     }
 
     @Test
     public void zoomInOutStepsAndReset_workAsExpected() {
         LuarStreamZoomController z = new LuarStreamZoomController();
         z.zoomInStep(1000f, 500f);
-        assertEquals(1.5f, z.getScale(), EPS);
+        assertEquals(1.25f, z.getScale(), EPS);
         z.zoomInStep(1000f, 500f);
-        assertEquals(2.0f, z.getScale(), EPS);
-        z.zoomOutStep(1000f, 500f);
         assertEquals(1.5f, z.getScale(), EPS);
+        z.zoomOutStep(1000f, 500f);
+        assertEquals(1.25f, z.getScale(), EPS);
         z.zoomOutStep(1000f, 500f);
         assertEquals(1.0f, z.getScale(), EPS);
         assertFalse(z.isZoomed());
@@ -88,6 +89,63 @@ public class LuarStreamZoomControllerTest {
         assertEquals(1.0f, z.getScale(), EPS);
         assertEquals(0.0f, z.getPanX(), EPS);
         assertEquals(0.0f, z.getPanY(), EPS);
+    }
+
+    @Test
+    public void touchGestureGate_threeFingerTapNeverBlockedByPinch() {
+        LuarStreamZoomController.TouchGestureGate gate = new LuarStreamZoomController.TouchGestureGate();
+        gate.onPrimaryDown();
+        assertFalse(gate.isPinchActive());
+        assertFalse(gate.isThreeFingerActive());
+
+        // 2nd finger touches down briefly during a 3-finger tap
+        assertTrue(gate.beginOrContinueTwoFingerPinch(2, false, true));
+        assertTrue(gate.isPinchActive());
+
+        // 3rd finger touches down -> cancels pinch and enters 3-finger state
+        gate.onThreeOrMoreFingersDown();
+        assertFalse(gate.isPinchActive());
+        assertTrue(gate.isThreeFingerActive());
+
+        // Releasing 3rd finger leaves 2 fingers -> MUST NOT re-enter pinch
+        assertFalse(gate.beginOrContinueTwoFingerPinch(2, false, true));
+        assertFalse(gate.consumePostPinchEvent(false));
+
+        // Releasing 2nd finger leaves 1 finger -> MUST NOT be swallowed
+        assertFalse(gate.beginOrContinueTwoFingerPinch(1, false, true));
+        assertFalse(gate.consumePostPinchEvent(false));
+
+        // Final ACTION_UP (1 pointer left) -> MUST NOT be swallowed so toggleKeyboard() runs
+        assertFalse(gate.consumePostPinchEvent(true));
+        gate.onAllFingersUpOrCancel();
+        assertFalse(gate.isPinchActive());
+        assertFalse(gate.isThreeFingerActive());
+    }
+
+    @Test
+    public void touchGestureGate_twoFingerPinchSwallowsTrailingLift() {
+        LuarStreamZoomController.TouchGestureGate gate = new LuarStreamZoomController.TouchGestureGate();
+        gate.onPrimaryDown();
+        assertTrue(gate.beginOrContinueTwoFingerPinch(2, false, true));
+        assertTrue(gate.beginOrContinueTwoFingerPinch(2, false, true));
+
+        // One finger lifts (pointerCount = 2 -> ACTION_POINTER_UP, then 1 finger left moving)
+        assertFalse(gate.beginOrContinueTwoFingerPinch(1, false, true));
+        assertTrue(gate.consumePostPinchEvent(false));
+
+        // Final finger lifts (ACTION_UP) -> consumed once, then gate resets
+        assertTrue(gate.consumePostPinchEvent(true));
+        assertFalse(gate.isPinchActive());
+        assertFalse(gate.consumePostPinchEvent(false));
+    }
+
+    @Test
+    public void touchGestureGate_zoomDisabledIgnoresTwoFingerPinch() {
+        LuarStreamZoomController.TouchGestureGate gate = new LuarStreamZoomController.TouchGestureGate();
+        gate.onPrimaryDown();
+        assertFalse(gate.beginOrContinueTwoFingerPinch(2, false, false));
+        assertFalse(gate.isPinchActive());
+        assertFalse(gate.consumePostPinchEvent(false));
     }
 
     @Test

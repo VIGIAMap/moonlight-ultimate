@@ -80,6 +80,7 @@ import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.view.inputmethod.InputMethodManager;
@@ -123,15 +124,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private boolean perfOverlayRuntimeVisible;
 
     private final LuarStreamZoomController streamZoomController = new LuarStreamZoomController();
+    private final LuarStreamZoomController.TouchGestureGate touchGestureGate =
+            new LuarStreamZoomController.TouchGestureGate();
     private ScaleGestureDetector streamScaleDetector;
-    private boolean streamPinchActive = false;
     private float lastTwoFingerFocusX = 0f, lastTwoFingerFocusY = 0f;
     private boolean hasLastTwoFingerFocus = false;
     private View streamQuickBar;
     private TextView quickOscToggleView;
+    private TextView quickKeyboardToggleView;
     private View quickZoomGroup;
     private TextView quickZoomOutView, quickZoomResetView, quickZoomInView;
     private boolean hasTouchscreen = false;
+    private boolean softKeyboardVisible = false;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -294,6 +298,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         streamQuickBar = findViewById(R.id.ultimateStreamQuickBar);
         quickOscToggleView = findViewById(R.id.ultimateQuickOscToggle);
+        quickKeyboardToggleView = findViewById(R.id.ultimateQuickKeyboardToggle);
         quickZoomGroup = findViewById(R.id.ultimateQuickZoomGroup);
         quickZoomOutView = findViewById(R.id.ultimateQuickZoomOut);
         quickZoomResetView = findViewById(R.id.ultimateQuickZoomReset);
@@ -308,6 +313,27 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 @Override
                 public void onClick(View v) {
                     toggleQuickVirtualController();
+                }
+            });
+        }
+        if (quickKeyboardToggleView != null) {
+            quickKeyboardToggleView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleKeyboard();
+                }
+            });
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            streamView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    boolean imeVisible = insets.isVisible(WindowInsets.Type.ime());
+                    if (imeVisible != softKeyboardVisible) {
+                        softKeyboardVisible = imeVisible;
+                        updateStreamQuickBar();
+                    }
+                    return insets;
                 }
             });
         }
@@ -1090,8 +1116,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
         }
         else {
-            // Set the surface to scale based on the aspect ratio of the stream
+            // Keep the surface aspect ratio matched to the stream
             streamView.setDesiredAspectRatio((double)prefConfig.width / (double)prefConfig.height);
+            // Keep the underlying buffer at native stream resolution on API 23+ so zooming
+            // samples directly from crisp full-res frames instead of downscaled video.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
+            }
         }
 
         // Set the desired refresh rate that will get passed into setFrameRate() later
@@ -1784,6 +1815,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 ? R.string.ultimate_stream_osc_on
                 : R.string.ultimate_stream_osc_off);
         quickOscToggleView.setTextColor(oscActive ? p.accent : p.fgMuted);
+        if (quickKeyboardToggleView != null) {
+            quickKeyboardToggleView.setTextColor(softKeyboardVisible ? p.accent : p.fgMuted);
+        }
         quickZoomGroup.setVisibility(oscActive ? View.GONE : View.VISIBLE);
         if (quickZoomResetView != null) {
             quickZoomResetView.setText(streamZoomController.getZoomPercent() + "%");
@@ -1842,8 +1876,38 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public void toggleKeyboard() {
         LimeLog.info("Toggling keyboard overlay");
-        InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        inputManager.toggleSoftInput(0, 0);
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) {
+            return;
+        }
+        if (streamView != null) {
+            streamView.requestFocus();
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && streamView != null) {
+            WindowInsets rootInsets = streamView.getRootWindowInsets();
+            boolean currentlyVisible = (rootInsets != null)
+                    ? rootInsets.isVisible(WindowInsets.Type.ime())
+                    : softKeyboardVisible;
+            if (currentlyVisible) {
+                imm.hideSoftInputFromWindow(streamView.getWindowToken(), 0);
+                if (streamView.getWindowInsetsController() != null) {
+                    streamView.getWindowInsetsController().hide(WindowInsets.Type.ime());
+                }
+                softKeyboardVisible = false;
+            } else {
+                boolean shown = imm.showSoftInput(streamView, InputMethodManager.SHOW_FORCED);
+                if (!shown && streamView.getWindowInsetsController() != null) {
+                    streamView.getWindowInsetsController().show(WindowInsets.Type.ime());
+                }
+                if (!shown) {
+                    imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
+                }
+                softKeyboardVisible = true;
+            }
+            updateStreamQuickBar();
+            return;
+        }
+        imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
     }
 
     private byte getLiTouchTypeFromEvent(MotionEvent event) {
@@ -2343,24 +2407,33 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     return true;
                 }
 
-                // When virtual controller emulation is disabled, 2-finger pinch/drag zooms and pans the stream.
+                int actionMasked = event.getActionMasked();
+                if (actionMasked == MotionEvent.ACTION_DOWN) {
+                    touchGestureGate.onPrimaryDown();
+                    hasLastTwoFingerFocus = false;
+                }
+
+                // When virtual controller emulation is disabled, 2-finger pinch/drag zooms and pans
+                // the stream, while 3+ fingers always cancel pinch so the 3-finger keyboard gesture works.
                 if (event.getPointerCount() >= 3) {
-                    streamPinchActive = false;
+                    touchGestureGate.onThreeOrMoreFingersDown();
                     hasLastTwoFingerFocus = false;
                 } else if (!isVirtualControlsActive() && streamScaleDetector != null) {
-                    if (event.getPointerCount() == 2 && event.getActionMasked() != MotionEvent.ACTION_CANCEL) {
-                        if (!streamPinchActive) {
+                    boolean isCancel = (actionMasked == MotionEvent.ACTION_CANCEL);
+                    boolean isAllUpOrCancel = (actionMasked == MotionEvent.ACTION_UP || isCancel);
+                    boolean wasPinching = touchGestureGate.isPinchActive();
+                    if (touchGestureGate.beginOrContinueTwoFingerPinch(event.getPointerCount(), isCancel, true)) {
+                        if (!wasPinching) {
                             for (TouchContext aTouchContext : touchContextMap) {
                                 aTouchContext.cancelTouch();
                                 aTouchContext.setPointerCount(0);
                             }
-                            streamPinchActive = true;
                             hasLastTwoFingerFocus = false;
                         }
                         streamScaleDetector.onTouchEvent(event);
                         float focusX = (event.getX(0) + event.getX(1)) * 0.5f;
                         float focusY = (event.getY(0) + event.getY(1)) * 0.5f;
-                        if (event.getActionMasked() == MotionEvent.ACTION_MOVE
+                        if (actionMasked == MotionEvent.ACTION_MOVE
                                 && hasLastTwoFingerFocus && streamZoomController.isZoomed()) {
                             streamZoomController.applyPanDelta(
                                     focusX - lastTwoFingerFocusX,
@@ -2371,15 +2444,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         lastTwoFingerFocusX = focusX;
                         lastTwoFingerFocusY = focusY;
                         hasLastTwoFingerFocus = true;
-                        if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
+                        if (actionMasked == MotionEvent.ACTION_POINTER_UP) {
                             hasLastTwoFingerFocus = false;
                         }
                         return true;
                     }
-                    if (streamPinchActive) {
-                        if (event.getActionMasked() == MotionEvent.ACTION_UP
-                                || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                            streamPinchActive = false;
+                    if (touchGestureGate.consumePostPinchEvent(isAllUpOrCancel)) {
+                        if (isAllUpOrCancel) {
                             hasLastTwoFingerFocus = false;
                         }
                         return true;
@@ -2431,10 +2502,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     break;
                 case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_UP:
-                    if (event.getPointerCount() == 1 &&
-                            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)) {
-                        // All fingers up
-                        if (event.getEventTime() - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD) {
+                    if (event.getPointerCount() == 1) {
+                        boolean wasThreeFingerTap =
+                                (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                                        || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)
+                                && (event.getEventTime() - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD);
+                        touchGestureGate.onAllFingersUpOrCancel();
+                        hasLastTwoFingerFocus = false;
+                        if (wasThreeFingerTap) {
                             // This is a 3 finger tap to bring up the keyboard
                             toggleKeyboard();
                             return true;
@@ -2488,6 +2563,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     }
                     break;
                 case MotionEvent.ACTION_CANCEL:
+                    touchGestureGate.onAllFingersUpOrCancel();
+                    hasLastTwoFingerFocus = false;
                     for (TouchContext aTouchContext : touchContextMap) {
                         aTouchContext.cancelTouch();
                         aTouchContext.setPointerCount(0);

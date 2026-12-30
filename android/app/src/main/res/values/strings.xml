@@ -461,7 +461,8 @@ Internet available: %2$s
     <string name="ultimate_hero_title">READY TO PLAY</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New floating quick bar during streaming: 1-tap toggle to enable or disable the on-screen virtual controller at any time.\n• Screen zoom (100%–350%) when the virtual controller is off: pinch with 2 fingers or use the − / 100% / + buttons, with touch/mouse alignment.\n• 100% compatible with Luar Play Desktop v6.2.0-ultimate.18.</string>
+    <string name="ultimate_whats_new_body">• Added a 1-tap keyboard button (⌨) to the floating stream bar and fixed the 3-finger tap keyboard gesture when virtual controls are off.\n• Reliable soft keyboard toggle on Android 11–16.\n• Sharp native-resolution screen zoom (100%–300%, 25% steps) on Android 6+.</string>
+    <string name="ultimate_stream_keyboard_chip">⌨</string>
     <string name="ultimate_stream_osc_on">🎮 ON</string>
     <string name="ultimate_stream_osc_off">🎮 OFF</string>
     <string name="ultimate_stream_osc_enabled_toast">On-screen controller enabled (zoom reset to 100%)</string>
