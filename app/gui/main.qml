@@ -1912,7 +1912,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("• Novo Diagnóstico de Rede & Firewall no separador Host com botão «Abrir Portas na Firewall (1 Clique)» (regras TCP 47984–48010 e UDP 47998–48000) e dicas automáticas de Tailscale / VPN / CGNAT.\n• Recuperação rápida do Host: botões «Reiniciar Limpo» e «Cortar Sessão Atual» (encerra sessões presas via API local).\n• Nova suite automática de testes C++ e validação QML / sincronização de versão no GitHub Actions para prevenir regressões.\n• Visual Clancy Crimson (2 colunas limpas, 5 temas disponíveis).")
+                text: qsTr("• Novo «Modo IDE & Janelas (Experimental)» no separador Host — desligado por defeito. Quando ativado, deteta Antigravity, VS Code, Cursor e outros IDEs, lista janelas abertas no PC e permite ao app Android alternar janelas em tempo real (porta TCP 47996 protegida por PIN de 6 dígitos).\n• Regra de Firewall 1-Clique atualizada para incluir a porta 47996.\n• Compatível com o app Android 12.2-ultimate.31+ (adaptação automática Vertical ↔ Horizontal para focar o Chat).")
                 color: luarTheme.fg
                 font.pixelSize: 12
                 lineHeight: 1.35

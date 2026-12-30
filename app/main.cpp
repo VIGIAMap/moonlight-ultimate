@@ -66,6 +66,7 @@
 #include "backend/localgameoverlay.h"
 #include "backend/qrcodeprovider.h"
 #include "backend/systemoptimizer.h"
+#include "backend/idecompanion.h"
 #include "backend/sunshinehostmanager.h"
 #include "backend/computermanager.h"
 #include "backend/systemproperties.h"
@@ -1016,6 +1017,11 @@ int main(int argc, char *argv[])
                                               [](QQmlEngine*, QJSEngine*) -> QObject* {
                                                   return new SystemOptimizer();
                                               });
+    qmlRegisterSingletonType<IdeCompanion>("IdeCompanion", 1, 0,
+                                           "IdeCompanion",
+                                           [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                               return new IdeCompanion();
+                                           });
     qmlRegisterSingletonType<SunshineHostManager>("SunshineHostManager", 1, 0,
                                                   "SunshineHostManager",
                                                   [](QQmlEngine*, QJSEngine*) -> QObject* {
