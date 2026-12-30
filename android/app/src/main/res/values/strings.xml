@@ -461,7 +461,11 @@ Internet available: %2$s
     <string name="ultimate_hero_title">READY TO PLAY</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New Auto (Ping) preset chip measures real TCP latency &amp; jitter to your Host and picks the best streaming preset automatically.\n• Automatic Home Wi-Fi / Away Cellular profile switching remembers your preferred preset for each network.\n• Matches Luar Play Desktop v6.2.0-ultimate.18 (Crimson theme, Firewall 1-Click Fix, Clean Host Recovery).</string>
+    <string name="ultimate_whats_new_body">• New floating quick bar during streaming: 1-tap toggle to enable or disable the on-screen virtual controller at any time.\n• Screen zoom (100%–350%) when the virtual controller is off: pinch with 2 fingers or use the − / 100% / + buttons, with touch/mouse alignment.\n• 100% compatible with Luar Play Desktop v6.2.0-ultimate.18.</string>
+    <string name="ultimate_stream_osc_on">🎮 ON</string>
+    <string name="ultimate_stream_osc_off">🎮 OFF</string>
+    <string name="ultimate_stream_osc_enabled_toast">On-screen controller enabled (zoom reset to 100%)</string>
+    <string name="ultimate_stream_osc_disabled_zoom_toast">On-screen controller hidden — pinch with 2 fingers or tap + / − to zoom</string>
     <string name="ultimate_preset_auto_ping_chip">Auto (Ping)</string>
     <string name="ultimate_auto_ping_testing">Testing…</string>
     <string name="ultimate_auto_ping_no_pc">No online paired PC found to measure latency.</string>

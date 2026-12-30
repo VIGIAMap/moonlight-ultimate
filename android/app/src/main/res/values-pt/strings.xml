@@ -387,7 +387,11 @@ Internet disponível: %2$s
     <string name="ultimate_hero_title">PRONTO A JOGAR</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">PRESETS RÁPIDOS</string>
-    <string name="ultimate_whats_new_body">• Novo chip Auto (Ping): mede a latência TCP e jitter reais até ao Host e escolhe automaticamente o melhor preset.\n• Troca automática de perfil Casa (Wi-Fi) / Fora (Dados móveis), memorizando o preset preferido em cada rede.\n• Alinhado com o Luar Play Desktop v6.2.0-ultimate.18 (tema Crimson, Firewall 1-Clique e recuperação do Host).</string>
+    <string name="ultimate_whats_new_body">• Nova barra rápida flutuante durante o jogo: ativa ou desativa a emulação do comando no ecrã com 1 toque.\n• Zoom de ecrã (100%–350%) quando o comando virtual está desligado: gesto de pinça com 2 dedos ou botões − / 100% / +, com toques e rato alinhados.\n• 100% compatível com o Luar Play Desktop v6.2.0-ultimate.18.</string>
+    <string name="ultimate_stream_osc_on">🎮 ON</string>
+    <string name="ultimate_stream_osc_off">🎮 OFF</string>
+    <string name="ultimate_stream_osc_enabled_toast">Comando no ecrã ativado (zoom reposto a 100%)</string>
+    <string name="ultimate_stream_osc_disabled_zoom_toast">Comando oculto — faça pinça com 2 dedos ou use + / − para zoom</string>
     <string name="ultimate_preset_auto_ping_chip">Auto (Ping)</string>
     <string name="ultimate_auto_ping_testing">A medir…</string>
     <string name="ultimate_auto_ping_no_pc">Nenhum PC pareado online encontrado para medir a latência.</string>

@@ -30,8 +30,10 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.GameGestures;
+import com.limelight.ui.LuarStreamZoomController;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
@@ -70,6 +72,7 @@ import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
@@ -118,6 +121,17 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private VirtualController virtualController;
     private InputManager.InputDeviceListener oscAutoHideDeviceListener;
     private boolean perfOverlayRuntimeVisible;
+
+    private final LuarStreamZoomController streamZoomController = new LuarStreamZoomController();
+    private ScaleGestureDetector streamScaleDetector;
+    private boolean streamPinchActive = false;
+    private float lastTwoFingerFocusX = 0f, lastTwoFingerFocusY = 0f;
+    private boolean hasLastTwoFingerFocus = false;
+    private View streamQuickBar;
+    private TextView quickOscToggleView;
+    private View quickZoomGroup;
+    private TextView quickZoomOutView, quickZoomResetView, quickZoomInView;
+    private boolean hasTouchscreen = false;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -277,6 +291,73 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         notificationOverlayView = findViewById(R.id.notificationOverlay);
 
         performanceOverlayView = findViewById(R.id.performanceOverlay);
+
+        streamQuickBar = findViewById(R.id.ultimateStreamQuickBar);
+        quickOscToggleView = findViewById(R.id.ultimateQuickOscToggle);
+        quickZoomGroup = findViewById(R.id.ultimateQuickZoomGroup);
+        quickZoomOutView = findViewById(R.id.ultimateQuickZoomOut);
+        quickZoomResetView = findViewById(R.id.ultimateQuickZoomReset);
+        quickZoomInView = findViewById(R.id.ultimateQuickZoomIn);
+        hasTouchscreen = getPackageManager() != null
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        if (streamQuickBar != null) {
+            streamQuickBar.setVisibility(hasTouchscreen ? View.VISIBLE : View.GONE);
+        }
+        if (quickOscToggleView != null) {
+            quickOscToggleView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleQuickVirtualController();
+                }
+            });
+        }
+        if (quickZoomOutView != null) {
+            quickZoomOutView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    streamZoomController.zoomOutStep(streamView.getWidth(), streamView.getHeight());
+                    applyStreamZoomTransform();
+                }
+            });
+        }
+        if (quickZoomResetView != null) {
+            quickZoomResetView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    resetStreamZoom();
+                }
+            });
+        }
+        if (quickZoomInView != null) {
+            quickZoomInView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    streamZoomController.zoomInStep(streamView.getWidth(), streamView.getHeight());
+                    applyStreamZoomTransform();
+                }
+            });
+        }
+        streamView.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                streamZoomController.clampToBounds(right - left, bottom - top);
+                applyStreamZoomTransform();
+            }
+        });
+        streamScaleDetector = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(ScaleGestureDetector detector) {
+                streamZoomController.applyZoomAtFocalPoint(
+                        detector.getScaleFactor(),
+                        detector.getFocusX(), detector.getFocusY(),
+                        streamView.getLeft(), streamView.getTop(),
+                        streamView.getWidth(), streamView.getHeight());
+                applyStreamZoomTransform();
+                return true;
+            }
+        });
+        updateStreamQuickBar();
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this);
 
@@ -513,38 +594,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
 
         if (prefConfig.onscreenController) {
-            // create virtual onscreen controller
-            virtualController = new VirtualController(controllerHandler,
-                    (FrameLayout)streamView.getParent(),
-                    this);
-            virtualController.setQuickMenuHost(new VirtualController.QuickMenuHost() {
-                @Override
-                public void onToggleKeyboard() {
-                    toggleKeyboard();
-                }
-
-                @Override
-                public boolean isPerfOverlayVisible() {
-                    return perfOverlayRuntimeVisible;
-                }
-
-                @Override
-                public void onTogglePerfOverlay() {
-                    perfOverlayRuntimeVisible = !perfOverlayRuntimeVisible;
-                    performanceOverlayView.setVisibility(perfOverlayRuntimeVisible ? View.VISIBLE : View.GONE);
-                }
-
-                @Override
-                public void onSendKeyShortcut(int androidKeyCode, byte modifiers) {
-                    sendKeyShortcut(androidKeyCode, modifiers);
-                }
-
-                @Override
-                public void onDisconnectStream() {
-                    finish();
-                }
-            });
-            virtualController.refreshLayout();
+            ensureVirtualControllerCreated();
             if (prefConfig.autoHideOsc) {
                 virtualController.setControlsVisible(!hasPhysicalGamepad());
                 oscAutoHideDeviceListener = new InputManager.InputDeviceListener() {
@@ -567,6 +617,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
             virtualController.show();
         }
+        updateStreamQuickBar();
 
         if (prefConfig.usbDriver) {
             // Start the USB driver
@@ -752,6 +803,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 virtualController.hide();
             }
 
+            if (streamQuickBar != null) {
+                streamQuickBar.setVisibility(View.GONE);
+            }
+            resetStreamZoom();
+
             performanceOverlayView.setVisibility(View.GONE);
             notificationOverlayView.setVisibility(View.GONE);
 
@@ -770,6 +826,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
             if (virtualController != null) {
                 virtualController.show();
+            }
+
+            if (streamQuickBar != null) {
+                streamQuickBar.setVisibility(hasTouchscreen ? View.VISIBLE : View.GONE);
             }
 
             if (perfOverlayRuntimeVisible) {
@@ -1631,6 +1691,121 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return false;
     }
 
+    private void ensureVirtualControllerCreated() {
+        if (virtualController != null) {
+            return;
+        }
+        virtualController = new VirtualController(controllerHandler,
+                (FrameLayout) streamView.getParent(),
+                this);
+        virtualController.setQuickMenuHost(new VirtualController.QuickMenuHost() {
+            @Override
+            public void onToggleKeyboard() {
+                toggleKeyboard();
+            }
+
+            @Override
+            public boolean isPerfOverlayVisible() {
+                return perfOverlayRuntimeVisible;
+            }
+
+            @Override
+            public void onTogglePerfOverlay() {
+                perfOverlayRuntimeVisible = !perfOverlayRuntimeVisible;
+                performanceOverlayView.setVisibility(perfOverlayRuntimeVisible ? View.VISIBLE : View.GONE);
+            }
+
+            @Override
+            public void onSendKeyShortcut(int androidKeyCode, byte modifiers) {
+                sendKeyShortcut(androidKeyCode, modifiers);
+            }
+
+            @Override
+            public void onDisconnectStream() {
+                finish();
+            }
+
+            @Override
+            public void onControlsVisibilityChanged(boolean visible) {
+                if (visible) {
+                    resetStreamZoom();
+                } else {
+                    updateStreamQuickBar();
+                }
+            }
+        });
+        virtualController.refreshLayout();
+    }
+
+    private boolean isVirtualControlsActive() {
+        return virtualController != null && virtualController.areControlsVisible();
+    }
+
+    private void toggleQuickVirtualController() {
+        if (virtualController == null) {
+            ensureVirtualControllerCreated();
+            virtualController.setControlsVisible(true);
+            virtualController.show();
+            Toast.makeText(this, R.string.ultimate_stream_osc_enabled_toast, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean nextVisible = !virtualController.areControlsVisible();
+        virtualController.setControlsVisible(nextVisible);
+        Toast.makeText(this,
+                nextVisible
+                        ? R.string.ultimate_stream_osc_enabled_toast
+                        : R.string.ultimate_stream_osc_disabled_zoom_toast,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void applyStreamZoomTransform() {
+        if (streamView == null) {
+            return;
+        }
+        streamView.setScaleX(streamZoomController.getScale());
+        streamView.setScaleY(streamZoomController.getScale());
+        streamView.setTranslationX(streamZoomController.getPanX());
+        streamView.setTranslationY(streamZoomController.getPanY());
+        updateStreamQuickBar();
+    }
+
+    private void resetStreamZoom() {
+        streamZoomController.reset();
+        applyStreamZoomTransform();
+    }
+
+    private void updateStreamQuickBar() {
+        if (streamQuickBar == null || quickOscToggleView == null || quickZoomGroup == null) {
+            return;
+        }
+        LuarTheme.Palette p = LuarTheme.current(this);
+        boolean oscActive = isVirtualControlsActive();
+        quickOscToggleView.setText(oscActive
+                ? R.string.ultimate_stream_osc_on
+                : R.string.ultimate_stream_osc_off);
+        quickOscToggleView.setTextColor(oscActive ? p.accent : p.fgMuted);
+        quickZoomGroup.setVisibility(oscActive ? View.GONE : View.VISIBLE);
+        if (quickZoomResetView != null) {
+            quickZoomResetView.setText(streamZoomController.getZoomPercent() + "%");
+            quickZoomResetView.setTextColor(streamZoomController.isZoomed() ? p.accent : p.fg);
+        }
+        streamQuickBar.setAlpha(oscActive ? 0.72f : (streamZoomController.isZoomed() ? 0.85f : 0.45f));
+    }
+
+    private float mapFingerX(View view, float rawX) {
+        if (view != streamView && !prefConfig.touchscreenTrackpad) {
+            return streamZoomController.mapParentToStreamX(rawX, streamView.getLeft(), streamView.getWidth());
+        }
+        return rawX;
+    }
+
+    private float mapFingerY(View view, float rawY) {
+        if (view != streamView && !prefConfig.touchscreenTrackpad) {
+            return streamZoomController.mapParentToStreamY(rawY, streamView.getTop(), streamView.getHeight());
+        }
+        return rawY;
+    }
+
     private void updateOscAutoHideVisibility() {
         if (virtualController == null || !prefConfig.autoHideOsc) {
             return;
@@ -1716,11 +1891,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         float normalizedX = event.getX(pointerIndex);
         float normalizedY = event.getY(pointerIndex);
 
-        // For the containing background view, we must subtract the origin
-        // of the StreamView to get video-relative coordinates.
+        // For the containing background view, convert through zoom/pan and subtract StreamView origin.
         if (view != streamView) {
-            normalizedX -= streamView.getX();
-            normalizedY -= streamView.getY();
+            normalizedX = streamZoomController.mapParentToStreamX(
+                    normalizedX, streamView.getLeft(), streamView.getWidth());
+            normalizedY = streamZoomController.mapParentToStreamY(
+                    normalizedY, streamView.getTop(), streamView.getHeight());
         }
 
         normalizedX = Math.max(normalizedX, 0.0f);
@@ -2167,22 +2343,53 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     return true;
                 }
 
-                // If this is the parent view, we'll offset our coordinates to appear as if they
-                // are relative to the StreamView like our StreamView touch events are.
-                float xOffset, yOffset;
-                if (view != streamView && !prefConfig.touchscreenTrackpad) {
-                    xOffset = -streamView.getX();
-                    yOffset = -streamView.getY();
-                }
-                else {
-                    xOffset = 0.f;
-                    yOffset = 0.f;
+                // When virtual controller emulation is disabled, 2-finger pinch/drag zooms and pans the stream.
+                if (event.getPointerCount() >= 3) {
+                    streamPinchActive = false;
+                    hasLastTwoFingerFocus = false;
+                } else if (!isVirtualControlsActive() && streamScaleDetector != null) {
+                    if (event.getPointerCount() == 2 && event.getActionMasked() != MotionEvent.ACTION_CANCEL) {
+                        if (!streamPinchActive) {
+                            for (TouchContext aTouchContext : touchContextMap) {
+                                aTouchContext.cancelTouch();
+                                aTouchContext.setPointerCount(0);
+                            }
+                            streamPinchActive = true;
+                            hasLastTwoFingerFocus = false;
+                        }
+                        streamScaleDetector.onTouchEvent(event);
+                        float focusX = (event.getX(0) + event.getX(1)) * 0.5f;
+                        float focusY = (event.getY(0) + event.getY(1)) * 0.5f;
+                        if (event.getActionMasked() == MotionEvent.ACTION_MOVE
+                                && hasLastTwoFingerFocus && streamZoomController.isZoomed()) {
+                            streamZoomController.applyPanDelta(
+                                    focusX - lastTwoFingerFocusX,
+                                    focusY - lastTwoFingerFocusY,
+                                    streamView.getWidth(), streamView.getHeight());
+                            applyStreamZoomTransform();
+                        }
+                        lastTwoFingerFocusX = focusX;
+                        lastTwoFingerFocusY = focusY;
+                        hasLastTwoFingerFocus = true;
+                        if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
+                            hasLastTwoFingerFocus = false;
+                        }
+                        return true;
+                    }
+                    if (streamPinchActive) {
+                        if (event.getActionMasked() == MotionEvent.ACTION_UP
+                                || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                            streamPinchActive = false;
+                            hasLastTwoFingerFocus = false;
+                        }
+                        return true;
+                    }
                 }
 
                 int actionIndex = event.getActionIndex();
 
-                int eventX = (int)(event.getX(actionIndex) + xOffset);
-                int eventY = (int)(event.getY(actionIndex) + yOffset);
+                int eventX = (int) mapFingerX(view, event.getX(actionIndex));
+                int eventY = (int) mapFingerY(view, event.getY(actionIndex));
 
                 // Special handling for 3 finger gesture
                 if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN &&
@@ -2247,8 +2454,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     if (actionIndex == 0 && event.getPointerCount() > 1 && !context.isCancelled()) {
                         // The original secondary touch now becomes primary
                         context.touchDownEvent(
-                                (int)(event.getX(1) + xOffset),
-                                (int)(event.getY(1) + yOffset),
+                                (int) mapFingerX(view, event.getX(1)),
+                                (int) mapFingerY(view, event.getY(1)),
                                 event.getEventTime(), false);
                     }
                     break;
@@ -2262,8 +2469,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                             if (aTouchContextMap.getActionIndex() < event.getPointerCount())
                             {
                                 aTouchContextMap.touchMoveEvent(
-                                        (int)(event.getHistoricalX(aTouchContextMap.getActionIndex(), i) + xOffset),
-                                        (int)(event.getHistoricalY(aTouchContextMap.getActionIndex(), i) + yOffset),
+                                        (int) mapFingerX(view, event.getHistoricalX(aTouchContextMap.getActionIndex(), i)),
+                                        (int) mapFingerY(view, event.getHistoricalY(aTouchContextMap.getActionIndex(), i)),
                                         event.getHistoricalEventTime(i));
                             }
                         }
@@ -2274,8 +2481,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         if (aTouchContextMap.getActionIndex() < event.getPointerCount())
                         {
                             aTouchContextMap.touchMoveEvent(
-                                    (int)(event.getX(aTouchContextMap.getActionIndex()) + xOffset),
-                                    (int)(event.getY(aTouchContextMap.getActionIndex()) + yOffset),
+                                    (int) mapFingerX(view, event.getX(aTouchContextMap.getActionIndex())),
+                                    (int) mapFingerY(view, event.getY(aTouchContextMap.getActionIndex())),
                                     event.getEventTime());
                         }
                     }
@@ -2315,10 +2522,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             eventY = event.getY(0);
         }
         else {
-            // For the containing background view, we must subtract the origin
-            // of the StreamView to get video-relative coordinates.
-            eventX = event.getX(0) - streamView.getX();
-            eventY = event.getY(0) - streamView.getY();
+            // For the containing background view, map through zoom/pan and StreamView origin.
+            eventX = streamZoomController.mapParentToStreamX(
+                    event.getX(0), streamView.getLeft(), streamView.getWidth());
+            eventY = streamZoomController.mapParentToStreamY(
+                    event.getY(0), streamView.getTop(), streamView.getHeight());
         }
 
         if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&
