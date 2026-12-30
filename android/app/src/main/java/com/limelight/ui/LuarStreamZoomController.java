@@ -6,9 +6,65 @@ package com.limelight.ui;
  */
 public final class LuarStreamZoomController {
     public static final float MIN_SCALE = 1.0f;
-    public static final float MAX_SCALE = 3.5f;
-    public static final float ZOOM_STEP = 0.5f;
+    public static final float MAX_SCALE = 3.0f;
+    public static final float ZOOM_STEP = 0.25f;
     private static final float SNAP_RESET_THRESHOLD = 1.01f;
+
+    /**
+     * Tracks 2-finger pinch vs 3-finger tap transitions so lifting fingers after a
+     * 3-finger tap never triggers pinch-zoom and always lets the keyboard gesture fire,
+     * while lifting fingers after a 2-finger pinch swallows trailing ghost clicks.
+     */
+    public static final class TouchGestureGate {
+        private boolean pinchActive = false;
+        private boolean threeFingerActive = false;
+
+        public void reset() {
+            pinchActive = false;
+            threeFingerActive = false;
+        }
+
+        public void onPrimaryDown() {
+            pinchActive = false;
+            threeFingerActive = false;
+        }
+
+        public void onThreeOrMoreFingersDown() {
+            threeFingerActive = true;
+            pinchActive = false;
+        }
+
+        public boolean isThreeFingerActive() {
+            return threeFingerActive;
+        }
+
+        public boolean isPinchActive() {
+            return pinchActive;
+        }
+
+        public boolean beginOrContinueTwoFingerPinch(int pointerCount, boolean isCancel, boolean zoomEnabled) {
+            if (threeFingerActive || !zoomEnabled || isCancel || pointerCount != 2) {
+                return false;
+            }
+            pinchActive = true;
+            return true;
+        }
+
+        public boolean consumePostPinchEvent(boolean isAllFingersUpOrCancel) {
+            if (!pinchActive) {
+                return false;
+            }
+            if (isAllFingersUpOrCancel) {
+                pinchActive = false;
+            }
+            return true;
+        }
+
+        public void onAllFingersUpOrCancel() {
+            pinchActive = false;
+            threeFingerActive = false;
+        }
+    }
 
     private float scale = MIN_SCALE;
     private float panX = 0.0f;
