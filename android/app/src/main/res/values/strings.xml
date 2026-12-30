@@ -461,7 +461,16 @@ Internet available: %2$s
     <string name="ultimate_hero_title">READY TO PLAY</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New Experimental IDE &amp; Window Companion Mode (OFF by default in Advanced Settings): unlocks portrait/landscape auto-focus for Chat (Antigravity / VS Code), Code, and Terminal.\n• Real-time PC window switcher &amp; installed IDE launcher via the quick IDE button (connects to Desktop v6.2.0-ultimate.19 on PIN-protected port 47996).\n• Zero impact on gaming when disabled.</string>
+    <string name="ultimate_whats_new_body">• IDE Companion Protocol v2 (HMAC-SHA256 challenge-response, expiring sessions, replay protection &amp; automatic reconnect after sleep/network changes).\n• Clear error feedback for elevated windows, OS focus blocks, closed windows, uninstalled IDEs, lockouts &amp; network restrictions.\n• Better multi-monitor, minimized, active &amp; running IDE indicators (14 supported IDEs with Desktop v6.2.0-ultimate.20).</string>
+    <string name="ultimate_ide_err_elevated">This window is running as Administrator. Run Luar Play Desktop as Admin to focus it.</string>
+    <string name="ultimate_ide_err_focus_blocked">Windows blocked changing focus right now. Tap the window inside the stream.</string>
+    <string name="ultimate_ide_err_window_closed">That window was closed or is no longer visible. Refreshing…</string>
+    <string name="ultimate_ide_err_not_installed">That IDE is not installed on the Host PC.</string>
+    <string name="ultimate_ide_err_protocol_upgrade">Desktop requires Protocol v2. Update Luar Play Desktop or enable legacy compatibility in Host settings.</string>
+    <string name="ultimate_ide_err_network_not_allowed">Connection refused: IDE Companion only accepts LAN, Tailscale, or loopback addresses.</string>
+    <string name="ultimate_ide_err_locked_out">Too many failed PIN attempts. Wait 60 seconds and try again.</string>
+    <string name="ultimate_ide_running_suffix"> (Running)</string>
+    <string name="ultimate_ide_focused_existing">Switched to running %1$s</string>
     <string name="ultimate_ide_mode_pref_title">IDE &amp; Windows Mode (Experimental)</string>
     <string name="ultimate_ide_mode_pref_summary">Off by default. Enables vertical/horizontal Chat auto-focus and PC IDE/window switcher (port 47996 + PIN).</string>
     <string name="ultimate_stream_ide_chip">IDE</string>

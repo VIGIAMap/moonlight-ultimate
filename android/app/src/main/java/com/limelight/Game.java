@@ -35,6 +35,7 @@ import com.limelight.ui.LuarStreamZoomController;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.LuarIdeClient;
+import com.limelight.utils.LuarIdeProtocol;
 import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -1255,6 +1256,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     protected void onDestroy() {
         super.onDestroy();
 
+        LuarIdeClient.clearSessionForHost(ideHostAddress);
         if (controllerHandler != null) {
             controllerHandler.destroy();
         }
@@ -1987,6 +1989,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                             return;
                         }
                         LuarIdeMode.savePinForComputer(Game.this, pcUuid, entered);
+                        LuarIdeClient.clearSessionForHost(ideHostAddress);
                         if (onSaved != null) {
                             onSaved.run();
                         }
@@ -2016,9 +2019,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             public void onComplete(LuarIdeClient.StatusResult result) {
                 if (!result.ok) {
                     Toast.makeText(Game.this,
-                            result.authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable,
+                            resolveIdeErrorMessage(result.errorCode, result.authError),
                             Toast.LENGTH_LONG).show();
-                    if (result.authError) {
+                    if (result.authError && !"locked_out".equals(result.errorCode)) {
                         showIdePinDialog(null);
                     }
                     return;
@@ -2032,6 +2035,31 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         });
     }
 
+    private String resolveIdeErrorMessage(String errorCode, boolean authError) {
+        if ("elevated_window_requires_admin".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_elevated);
+        }
+        if ("focus_blocked_by_os".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_focus_blocked);
+        }
+        if ("window_closed".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_window_closed);
+        }
+        if ("ide_not_installed".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_not_installed);
+        }
+        if ("protocol_upgrade_required".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_protocol_upgrade);
+        }
+        if ("network_not_allowed".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_network_not_allowed);
+        }
+        if ("locked_out".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_locked_out);
+        }
+        return getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable);
+    }
+
     private void showOpenWindowsPicker(final List<LuarIdeClient.WindowEntry> windows, final String pin) {
         if (windows == null || windows.isEmpty()) {
             Toast.makeText(this, R.string.ultimate_ide_empty_windows, Toast.LENGTH_SHORT).show();
@@ -2040,9 +2068,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         CharSequence[] labels = new CharSequence[windows.size()];
         for (int i = 0; i < windows.size(); i++) {
             LuarIdeClient.WindowEntry w = windows.get(i);
-            String badge = "ide".equals(w.category) ? "[IDE] "
-                    : ("terminal".equals(w.category) ? "[TERM] " : "");
-            labels[i] = badge + w.title;
+            labels[i] = LuarIdeProtocol.formatWindowLabel(
+                    w.title, w.category, w.focused, w.minimized, w.monitor);
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ultimate_ide_pick_window)
@@ -2053,11 +2080,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         LuarIdeClient.focusWindow(Game.this, ideHostAddress, pin, chosen.hwnd,
                                 new LuarIdeClient.ActionCallback() {
                                     @Override
-                                    public void onComplete(boolean ok, boolean authError, String errorMessage) {
+                                    public void onComplete(LuarIdeClient.ActionResult result) {
                                         Toast.makeText(Game.this,
-                                                ok ? getString(R.string.ultimate_ide_window_focused, chosen.title)
-                                                   : getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable),
-                                                Toast.LENGTH_SHORT).show();
+                                                result.ok
+                                                        ? getString(R.string.ultimate_ide_window_focused, chosen.title)
+                                                        : resolveIdeErrorMessage(result.errorCode, result.authError),
+                                                Toast.LENGTH_LONG).show();
                                     }
                                 });
                     }
@@ -2073,7 +2101,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
         CharSequence[] labels = new CharSequence[ides.size()];
         for (int i = 0; i < ides.size(); i++) {
-            labels[i] = ides.get(i).name;
+            LuarIdeClient.IdeEntry ide = ides.get(i);
+            labels[i] = ide.running
+                    ? ide.name + getString(R.string.ultimate_ide_running_suffix)
+                    : ide.name;
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ultimate_ide_launch_ide)
@@ -2084,11 +2115,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         LuarIdeClient.launchIde(Game.this, ideHostAddress, pin, chosen.id,
                                 new LuarIdeClient.ActionCallback() {
                                     @Override
-                                    public void onComplete(boolean ok, boolean authError, String errorMessage) {
-                                        Toast.makeText(Game.this,
-                                                ok ? getString(R.string.ultimate_ide_ide_launched, chosen.name)
-                                                   : getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable),
-                                                Toast.LENGTH_SHORT).show();
+                                    public void onComplete(LuarIdeClient.ActionResult result) {
+                                        if (result.ok) {
+                                            int msgRes = "focused_existing".equals(result.action)
+                                                    ? R.string.ultimate_ide_focused_existing
+                                                    : R.string.ultimate_ide_ide_launched;
+                                            Toast.makeText(Game.this, getString(msgRes, chosen.name),
+                                                    Toast.LENGTH_SHORT).show();
+                                        } else {
+                                            Toast.makeText(Game.this,
+                                                    resolveIdeErrorMessage(result.errorCode, result.authError),
+                                                    Toast.LENGTH_LONG).show();
+                                        }
                                     }
                                 });
                     }
