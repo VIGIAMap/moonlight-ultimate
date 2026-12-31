@@ -193,8 +193,27 @@ static void testIdeUtils()
     CHECK(LuarIdeUtils::sanitizeWindowTitle(QStringLiteral("  Hello\nWorld\x7F  ")) == QStringLiteral("HelloWorld"));
     CHECK(LuarIdeUtils::sanitizeWindowTitle(QString(150, QLatin1Char('X'))).size() == 96);
 
-    // Network origin allowlist: loopback, LAN, Tailscale/CGNAT, IPv6 link-local/ULA only
+    // Network origin classification & allowlist: loopback, LAN, Tailscale/CGNAT, IPv6 link-local/ULA only
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("127.0.0.1"))) == QStringLiteral("loopback"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("::1"))) == QStringLiteral("loopback"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("192.168.1.42"))) == QStringLiteral("lan_ipv4"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("10.0.0.15"))) == QStringLiteral("lan_ipv4"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("172.16.5.9"))) == QStringLiteral("lan_ipv4"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("100.80.12.34"))) == QStringLiteral("tailscale_ipv4"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("::ffff:192.168.1.10"))) == QStringLiteral("lan_ipv4"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("::ffff:8.8.8.8"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("fe80::1"))) == QStringLiteral("ipv6_link_local"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("fd7a:115c:a1e0::1"))) == QStringLiteral("ipv6_ula"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("0.0.0.0"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("::"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("169.254.1.1"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("224.0.0.1"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("ff02::1"))) == QStringLiteral("blocked"));
+    CHECK(LuarIdeUtils::classifyClientAddress(QHostAddress(QStringLiteral("203.0.113.5"))) == QStringLiteral("blocked"));
+
     CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("127.0.0.1"))));
+    CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("127.0.0.1")), true));
+    CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("192.168.1.42")), true));
     CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("192.168.1.42"))));
     CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("10.0.0.15"))));
     CHECK(LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("172.16.5.9"))));
@@ -208,6 +227,33 @@ static void testIdeUtils()
     CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("203.0.113.5"))));
     CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress(QStringLiteral("2001:4860:4860::8888"))));
     CHECK(!LuarIdeUtils::isAllowedClientAddress(QHostAddress()));
+
+    // Project path validation & fingerprint formatting
+    CHECK(LuarIdeUtils::isSafeProjectPath(QStringLiteral("C:/Users/dev/project")));
+    CHECK(!LuarIdeUtils::isSafeProjectPath(QString()));
+    CHECK(!LuarIdeUtils::isSafeProjectPath(QStringLiteral("--exec=calc")));
+    CHECK(!LuarIdeUtils::isSafeProjectPath(QStringLiteral("C:/bad\npath")));
+    CHECK(!LuarIdeUtils::isSafeProjectPath(QString(600, QLatin1Char('a'))));
+    CHECK(LuarIdeUtils::formatFingerprintShort(QStringLiteral("0123456789abcdef0123456789abcdef")) ==
+          QStringLiteral("01:23:45:67:89:AB:CD:EF"));
+    CHECK(LuarIdeUtils::isValidSha256Hex(QByteArrayLiteral("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")));
+    CHECK(!LuarIdeUtils::isValidSha256Hex(QByteArrayLiteral("0123456789abcdef")));
+
+    // Cross-platform PBKDF2-HMAC-SHA256 (100k) + TLS channel-bound golden vectors
+    const QString kFp = QStringLiteral("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    CHECK(LuarIdeUtils::derivePinKeyPbkdf2(
+              QStringLiteral("482913"),
+              QByteArrayLiteral("00112233445566778899aabbccddeeff"),
+              100000).toHex() ==
+          QByteArrayLiteral("1faabb3c8ee8f38345433317fef44e6904bf158bed9bad52c62dadfd4e55eb1e"));
+    CHECK(LuarIdeUtils::computeChallengeProofV2Hex(
+              QStringLiteral("482913"),
+              QByteArrayLiteral("00112233445566778899aabbccddeeff"),
+              100000,
+              QStringLiteral("ch-test-01"),
+              QStringLiteral("ffeeddccbbaa99887766554433221100"),
+              kFp) ==
+          QByteArrayLiteral("36d57c81126d91b8e0e07172146ad312b0a630364e1b1764f3e5f699ed48d162"));
 
     // Cross-platform HMAC-SHA256 golden test vectors (must match Android LuarIdeProtocolTest.java!)
     CHECK(LuarIdeUtils::computeChallengeProofHex(
@@ -260,6 +306,13 @@ static void testIdeUtils()
         QByteArrayLiteral("POST /focus HTTP/1.1\r\nContent-Length: 99\r\n\r\n{}"), strictReq));
     CHECK(!LuarIdeUtils::parseHttpRequest(
         QByteArrayLiteral("POST /focus HTTP/1.1\r\nContent-Length: -5\r\n\r\n"), strictReq));
+    // Reject browser CSRF (Origin) and proxy IP spoofing (X-Forwarded-For / Forwarded) headers
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("GET /status HTTP/1.1\r\nOrigin: https://evil.example\r\n\r\n"), strictReq));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("GET /status HTTP/1.1\r\nX-Forwarded-For: 127.0.0.1\r\n\r\n"), strictReq));
+    CHECK(!LuarIdeUtils::parseHttpRequest(
+        QByteArrayLiteral("GET /status HTTP/1.1\r\nForwarded: for=127.0.0.1\r\n\r\n"), strictReq));
 }
 
 int main(int argc, char* argv[])

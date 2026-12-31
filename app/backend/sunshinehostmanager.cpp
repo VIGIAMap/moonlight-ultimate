@@ -2112,18 +2112,22 @@ void SunshineHostManager::checkNetworkAndFirewall()
     };
 
     runRuleCheck(QStringLiteral("Luar Play Host TCP"), [this, runRuleCheck](bool tcpOk) {
-        runRuleCheck(QStringLiteral("Luar Play Host UDP"), [this, tcpOk](bool udpOk) {
-            m_firewallReady = tcpOk && udpOk;
-            m_firewallBusy = false;
-            if (m_firewallReady) {
-                m_firewallStatusText = tr("Firewall pronta: regras TCP (47984–48010) e UDP (47998–48000) do Luar Play ativas.");
-            } else if (tcpOk || udpOk) {
-                m_firewallStatusText = tr("Regras da Firewall incompletas (%1). Clique em «Abrir Portas (1 Clique)».")
-                                           .arg(tcpOk ? QStringLiteral("falta UDP") : QStringLiteral("falta TCP"));
-            } else {
-                m_firewallStatusText = tr("Regras dedicadas do Luar Play não encontradas na Firewall. Se o telemóvel não conseguir ligar, clique em «Abrir Portas (1 Clique)».");
-            }
-            emit firewallStateChanged();
+        runRuleCheck(QStringLiteral("Luar Play Host UDP"), [this, runRuleCheck, tcpOk](bool udpOk) {
+            runRuleCheck(QStringLiteral("Luar Play IDE Companion TCP"), [this, tcpOk, udpOk](bool ideRuleOk) {
+                m_firewallReady = tcpOk && udpOk;
+                m_firewallBusy = false;
+                if (m_firewallReady) {
+                    m_firewallStatusText = ideRuleOk
+                        ? tr("Firewall pronta: regras de streaming TCP/UDP e regra privada do IDE Companion (TCP 47996 · LAN/Tailscale) ativas.")
+                        : tr("Firewall pronta para streaming (TCP 47984–48010 e UDP 47998–48000). Para o modo IDE Companion, clique em «Abrir Portas (1 Clique)» para criar a regra privada TCP 47996.");
+                } else if (tcpOk || udpOk) {
+                    m_firewallStatusText = tr("Regras da Firewall incompletas (%1). Clique em «Abrir Portas (1 Clique)».")
+                                               .arg(tcpOk ? QStringLiteral("falta UDP") : QStringLiteral("falta TCP"));
+                } else {
+                    m_firewallStatusText = tr("Regras dedicadas do Luar Play não encontradas na Firewall. Se o telemóvel não conseguir ligar, clique em «Abrir Portas (1 Clique)».");
+                }
+                emit firewallStateChanged();
+            });
         });
     });
 #else
@@ -2147,8 +2151,10 @@ void SunshineHostManager::configureWindowsFirewall()
     const wchar_t* params =
         L"/s /c \"netsh advfirewall firewall delete rule name=\"Luar Play Host TCP\" >nul 2>&1 "
         L"& netsh advfirewall firewall delete rule name=\"Luar Play Host UDP\" >nul 2>&1 "
-        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,47996,48010 "
-        L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000\"";
+        L"& netsh advfirewall firewall delete rule name=\"Luar Play IDE Companion TCP\" >nul 2>&1 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,48010 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play IDE Companion TCP\" dir=in action=allow protocol=TCP localport=47996 profile=private remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fe80::/10,fc00::/7\"";
 
     SHELLEXECUTEINFOW sei;
     ZeroMemory(&sei, sizeof(sei));

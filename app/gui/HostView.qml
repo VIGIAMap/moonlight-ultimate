@@ -23,6 +23,7 @@ Flickable {
     property bool inviteCopied: false
     property bool hostDiagCopied: false
     property bool idePinCopied: false
+    property bool ideFpCopied: false
     property string credsFeedback: ""
     property bool credsOk: false
 
@@ -69,6 +70,7 @@ Flickable {
             hostPage.inviteCopied = false
             hostPage.hostDiagCopied = false
             hostPage.idePinCopied = false
+            hostPage.ideFpCopied = false
         }
     }
 
@@ -1180,7 +1182,7 @@ Flickable {
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Opcional e desligado por defeito. Quando ativo, permite ao app Android listar janelas abertas no PC e abrir IDEs instalados (porta TCP 47996 protegida por PIN). Não afeta jogos quando desligado.")
+                    text: qsTr("Opcional e desligado por defeito. Quando ativo, permite ao app Android listar janelas abertas no PC e abrir IDEs instalados (porta TCP 47996 em TLS 1.2+ com PBKDF2 + PIN). Não afeta jogos quando desligado.")
                     color: luarTheme.fgMuted
                     font.pixelSize: 12
                 }
@@ -1204,7 +1206,7 @@ Flickable {
 
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Protocolo v%1 (HMAC-SHA256) · Sessões ativas: %2")
+                            text: qsTr("Protocolo v%1 (TLS 1.2+ · PBKDF2 + HMAC-SHA256) · Sessões ativas: %2")
                                   .arg(IdeCompanion.protocolVersion)
                                   .arg(IdeCompanion.activeSessionCount)
                             color: luarTheme.fgSubtle
@@ -1217,6 +1219,74 @@ Flickable {
                             enabled: IdeCompanion.activeSessionCount > 0
                             implicitHeight: 30
                             onClicked: IdeCompanion.revokeAllSessions()
+                        }
+                    }
+
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+
+                        Rectangle {
+                            radius: 8
+                            color: luarTheme.bgElevated
+                            border.color: IdeCompanion.tlsEnabled ? luarTheme.ok : luarTheme.warn
+                            border.width: 1
+                            implicitWidth: ideFpLabel.implicitWidth + 20
+                            implicitHeight: 32
+
+                            Label {
+                                id: ideFpLabel
+                                anchors.centerIn: parent
+                                text: qsTr("TLS SHA-256: %1").arg(IdeCompanion.certFingerprintShort)
+                                color: IdeCompanion.tlsEnabled ? luarTheme.ok : luarTheme.warn
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+
+                        Button {
+                            text: hostPage.ideFpCopied ? qsTr("Fingerprint Copiada!") : qsTr("Copiar Fingerprint")
+                            implicitHeight: 32
+                            onClicked: {
+                                SunshineHostManager.copyText(IdeCompanion.certFingerprint)
+                                hostPage.ideFpCopied = true
+                                copyResetTimer.restart()
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("Renovar Cert.")
+                            implicitHeight: 32
+                            onClicked: IdeCompanion.regenerateTlsCertificate()
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: IdeCompanion.pinStoredSecurely
+                              ? qsTr("PIN protegido no disco com Windows DPAPI (nunca guardado em texto simples).")
+                              : qsTr("PIN mantido apenas em memória nesta sessão (nunca guardado em texto simples no disco).")
+                        color: IdeCompanion.pinStoredSecurely ? luarTheme.ok : luarTheme.fgSubtle
+                        font.pixelSize: 11
+                    }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Apenas este PC (loopback 127.0.0.1) — desliga acesso via LAN/Tailscale")
+                            color: luarTheme.fgMuted
+                            font.pixelSize: 11
+                        }
+
+                        Switch {
+                            checked: IdeCompanion.networkScope === "loopback_only"
+                            Material.accent: luarTheme.accent
+                            onToggled: IdeCompanion.networkScope = checked ? "loopback_only" : "lan_tailscale"
                         }
                     }
 

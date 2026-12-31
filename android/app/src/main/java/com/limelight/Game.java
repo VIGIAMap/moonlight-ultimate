@@ -35,6 +35,7 @@ import com.limelight.ui.LuarStreamZoomController;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.LuarIdeClient;
+import com.limelight.utils.LuarIdeSecureStore;
 import com.limelight.utils.LuarIdeProtocol;
 import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
@@ -461,6 +462,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         String host = Game.this.getIntent().getStringExtra(EXTRA_HOST);
         ideHostAddress = host;
+        if (prefConfig != null && prefConfig.experimentalIdeMode
+                && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
+            pendingIdeOrientationFocus = true;
+        }
         int port = Game.this.getIntent().getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT);
         int httpsPort = Game.this.getIntent().getIntExtra(EXTRA_HTTPS_PORT, 0); // 0 is treated as unknown
         int appId = Game.this.getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID);
@@ -1915,6 +1920,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void showIdeQuickMenu() {
         final boolean autoPortrait = LuarIdeMode.isAutoFocusChatInPortrait(this);
+        final LuarIdeSecureStore store = new LuarIdeSecureStore(this);
+        String pinnedShort = LuarIdeProtocol.formatFingerprintShort(store.getPinnedFingerprint(pcUuid));
+        String tlsLabel = getString(R.string.ultimate_ide_reset_tls,
+                pinnedShort.isEmpty() ? getString(R.string.ultimate_ide_tls_unpinned) : pinnedShort);
         String[] items = new String[] {
                 getString(R.string.ultimate_ide_focus_full),
                 getString(R.string.ultimate_ide_focus_chat_right),
@@ -1926,7 +1935,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         : R.string.ultimate_ide_auto_portrait_off),
                 getString(R.string.ultimate_ide_pick_window),
                 getString(R.string.ultimate_ide_launch_ide),
-                getString(R.string.ultimate_ide_change_pin)
+                getString(R.string.ultimate_ide_change_pin),
+                getString(R.string.ultimate_ide_revoke_session),
+                tlsLabel
         };
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ultimate_ide_menu_title)
@@ -1960,6 +1971,22 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                 break;
                             case 8:
                                 showIdePinDialog(null);
+                                break;
+                            case 9:
+                                LuarIdeClient.logoutSession(Game.this, ideHostAddress, pcUuid,
+                                        new LuarIdeClient.ActionCallback() {
+                                            @Override
+                                            public void onComplete(LuarIdeClient.ActionResult result) {
+                                                Toast.makeText(Game.this, R.string.ultimate_ide_session_revoked,
+                                                        Toast.LENGTH_SHORT).show();
+                                            }
+                                        });
+                                break;
+                            case 10:
+                                store.setPinnedFingerprint(pcUuid, "");
+                                LuarIdeClient.clearSessionForHost(ideHostAddress);
+                                Toast.makeText(Game.this, R.string.ultimate_ide_tls_reset_done,
+                                        Toast.LENGTH_LONG).show();
                                 break;
                         }
                     }
@@ -2014,14 +2041,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             });
             return;
         }
-        LuarIdeClient.fetchStatus(this, ideHostAddress, pin, new LuarIdeClient.StatusCallback() {
+        LuarIdeClient.fetchStatus(this, ideHostAddress, pcUuid, pin, new LuarIdeClient.StatusCallback() {
             @Override
             public void onComplete(LuarIdeClient.StatusResult result) {
                 if (!result.ok) {
                     Toast.makeText(Game.this,
-                            resolveIdeErrorMessage(result.errorCode, result.authError),
+                            resolveIdeErrorMessage(result.errorCode, result.authError, result.retryAfterSec),
                             Toast.LENGTH_LONG).show();
-                    if (result.authError && !"locked_out".equals(result.errorCode)) {
+                    if (result.authError
+                            && !"locked_out".equals(result.errorCode)
+                            && !"cert_pin_mismatch".equals(result.errorCode)
+                            && !"legacy_v1_disabled".equals(result.errorCode)
+                            && !"host_not_private".equals(result.errorCode)) {
                         showIdePinDialog(null);
                     }
                     return;
@@ -2035,7 +2066,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         });
     }
 
-    private String resolveIdeErrorMessage(String errorCode, boolean authError) {
+    private String resolveIdeErrorMessage(String errorCode, boolean authError, int retryAfterSec) {
         if ("elevated_window_requires_admin".equals(errorCode)) {
             return getString(R.string.ultimate_ide_err_elevated);
         }
@@ -2051,11 +2082,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if ("protocol_upgrade_required".equals(errorCode)) {
             return getString(R.string.ultimate_ide_err_protocol_upgrade);
         }
+        if ("legacy_v1_disabled".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_legacy_v1_disabled);
+        }
+        if ("cert_pin_mismatch".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_cert_mismatch);
+        }
+        if ("host_not_private".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_host_not_private);
+        }
+        if ("invalid_project_path".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_invalid_project);
+        }
         if ("network_not_allowed".equals(errorCode)) {
             return getString(R.string.ultimate_ide_err_network_not_allowed);
         }
         if ("locked_out".equals(errorCode)) {
-            return getString(R.string.ultimate_ide_err_locked_out);
+            return getString(R.string.ultimate_ide_err_locked_out, retryAfterSec > 0 ? retryAfterSec : 60);
         }
         return getString(authError ? R.string.ultimate_ide_auth_failed : R.string.ultimate_ide_unreachable);
     }
@@ -2077,14 +2120,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         final LuarIdeClient.WindowEntry chosen = windows.get(which);
-                        LuarIdeClient.focusWindow(Game.this, ideHostAddress, pin, chosen.hwnd,
+                        LuarIdeClient.focusWindow(Game.this, ideHostAddress, pcUuid, pin, chosen.hwnd,
                                 new LuarIdeClient.ActionCallback() {
                                     @Override
                                     public void onComplete(LuarIdeClient.ActionResult result) {
                                         Toast.makeText(Game.this,
                                                 result.ok
                                                         ? getString(R.string.ultimate_ide_window_focused, chosen.title)
-                                                        : resolveIdeErrorMessage(result.errorCode, result.authError),
+                                                        : resolveIdeErrorMessage(result.errorCode, result.authError, result.retryAfterSec),
                                                 Toast.LENGTH_LONG).show();
                                     }
                                 });
@@ -2102,9 +2145,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         CharSequence[] labels = new CharSequence[ides.size()];
         for (int i = 0; i < ides.size(); i++) {
             LuarIdeClient.IdeEntry ide = ides.get(i);
-            labels[i] = ide.running
-                    ? ide.name + getString(R.string.ultimate_ide_running_suffix)
-                    : ide.name;
+            String base = ide.version.isEmpty() ? ide.name : (ide.name + " " + ide.version);
+            if (ide.running) {
+                labels[i] = base + getString(R.string.ultimate_ide_running_suffix)
+                        + (ide.runningCount > 1 ? " (" + ide.runningCount + ")" : "");
+            } else {
+                labels[i] = base;
+            }
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ultimate_ide_launch_ide)
@@ -2112,19 +2159,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         final LuarIdeClient.IdeEntry chosen = ides.get(which);
-                        LuarIdeClient.launchIde(Game.this, ideHostAddress, pin, chosen.id,
+                        LuarIdeClient.launchIde(Game.this, ideHostAddress, pcUuid, pin, chosen.id,
                                 new LuarIdeClient.ActionCallback() {
                                     @Override
                                     public void onComplete(LuarIdeClient.ActionResult result) {
                                         if (result.ok) {
-                                            int msgRes = "focused_existing".equals(result.action)
-                                                    ? R.string.ultimate_ide_focused_existing
-                                                    : R.string.ultimate_ide_ide_launched;
-                                            Toast.makeText(Game.this, getString(msgRes, chosen.name),
-                                                    Toast.LENGTH_SHORT).show();
+                                            if (result.matchingWindows != null && result.matchingWindows.size() > 1) {
+                                                showOpenWindowsPicker(result.matchingWindows, pin);
+                                            } else {
+                                                int msgRes = "focused_existing".equals(result.action)
+                                                        ? R.string.ultimate_ide_focused_existing
+                                                        : R.string.ultimate_ide_ide_launched;
+                                                Toast.makeText(Game.this, getString(msgRes, chosen.name),
+                                                        Toast.LENGTH_SHORT).show();
+                                            }
                                         } else {
                                             Toast.makeText(Game.this,
-                                                    resolveIdeErrorMessage(result.errorCode, result.authError),
+                                                    resolveIdeErrorMessage(result.errorCode, result.authError, result.retryAfterSec),
                                                     Toast.LENGTH_LONG).show();
                                         }
                                     }

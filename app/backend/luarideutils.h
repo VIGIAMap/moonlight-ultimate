@@ -6,6 +6,7 @@
 #include <QList>
 #include <QMap>
 #include <QMessageAuthenticationCode>
+#include <QPasswordDigestor>
 #include <QString>
 #include <QStringList>
 
@@ -14,11 +15,16 @@ namespace LuarIdeUtils {
 constexpr int kIdeProtocolVersion = 2;
 constexpr int kMaxHttpRequestBytes = 4096;
 constexpr int kMaxConcurrentSockets = 16;
+constexpr int kMaxSocketsPerPeer = 6;
 constexpr int kChallengeTtlSeconds = 30;
 constexpr int kSessionTtlSeconds = 1800;
 constexpr int kMaxActiveSessions = 8;
 constexpr int kTimestampSkewSeconds = 60;
 constexpr int kReplayWindowSeconds = 90;
+constexpr int kPbkdf2Iterations = 100000;
+constexpr int kPbkdf2KeyBytes = 32;
+constexpr int kCertFingerprintHexLen = 64;
+constexpr int kMaxProjectPathLen = 512;
 
 struct IdeAdapterSpec
 {
@@ -168,51 +174,141 @@ inline QString sanitizeWindowTitle(const QString& raw)
     return cleaned.trimmed();
 }
 
-inline bool isAllowedClientAddress(const QHostAddress& rawAddr)
+inline bool isValidSha256Hex(const QByteArray& hex)
+{
+    if (hex.size() != kCertFingerprintHexLen) {
+        return false;
+    }
+    for (int i = 0; i < hex.size(); ++i) {
+        const char ch = hex.at(i);
+        const bool isDigit = (ch >= '0' && ch <= '9');
+        const bool isLowerHex = (ch >= 'a' && ch <= 'f');
+        const bool isUpperHex = (ch >= 'A' && ch <= 'F');
+        if (!isDigit && !isLowerHex && !isUpperHex) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline QString formatFingerprintShort(const QString& sha256Hex)
+{
+    const QString upper = sha256Hex.trimmed().toUpper();
+    if (upper.size() < 16) {
+        return upper;
+    }
+    QStringList pairs;
+    pairs.reserve(8);
+    for (int i = 0; i < 16; i += 2) {
+        pairs.append(upper.mid(i, 2));
+    }
+    return pairs.join(QLatin1Char(':'));
+}
+
+inline bool isSafeProjectPath(const QString& rawPath)
+{
+    if (rawPath.isEmpty() || rawPath.size() > kMaxProjectPathLen) {
+        return false;
+    }
+    if (rawPath.startsWith(QLatin1Char('-'))) {
+        return false;
+    }
+    for (int i = 0; i < rawPath.size(); ++i) {
+        const ushort ch = rawPath.at(i).unicode();
+        if (ch < 0x20 || ch == 0x7F) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline QString classifyClientAddress(const QHostAddress& rawAddr)
 {
     if (rawAddr.isNull()) {
-        return false;
+        return QStringLiteral("blocked");
     }
 
     bool ok = false;
     const quint32 ipv4Mapped = rawAddr.toIPv4Address(&ok);
     if (ok) {
-        const QHostAddress v4(ipv4Mapped);
-        if (v4.isLoopback()) {
-            return true;
+        // Reject unspecified (0.0.0.0/8), broadcast, multicast (224.0.0.0/4),
+        // APIPA link-local (169.254.0.0/16), and RFC 5737 documentation ranges.
+        if ((ipv4Mapped & 0xFF000000U) == 0x00000000U) { // 0.0.0.0/8
+            return QStringLiteral("blocked");
+        }
+        if (ipv4Mapped == 0xFFFFFFFFU) { // 255.255.255.255
+            return QStringLiteral("blocked");
+        }
+        if ((ipv4Mapped & 0xF0000000U) == 0xE0000000U) { // 224.0.0.0/4 multicast
+            return QStringLiteral("blocked");
+        }
+        if ((ipv4Mapped & 0xFFFF0000U) == 0xA9FE0000U) { // 169.254.0.0/16 APIPA
+            return QStringLiteral("blocked");
+        }
+        if ((ipv4Mapped & 0xFFFFFF00U) == 0xC0000200U || // 192.0.2.0/24 TEST-NET-1
+            (ipv4Mapped & 0xFFFFFF00U) == 0xC6336400U || // 198.51.100.0/24 TEST-NET-2
+            (ipv4Mapped & 0xFFFFFF00U) == 0xCB007100U) { // 203.0.113.0/24 TEST-NET-3
+            return QStringLiteral("blocked");
+        }
+
+        if ((ipv4Mapped & 0xFF000000U) == 0x7F000000U) { // 127.0.0.0/8
+            return QStringLiteral("loopback");
         }
         // RFC 1918 private LAN ranges
-        if ((ipv4Mapped & 0xFF000000U) == 0x0A000000U) { // 10.0.0.0/8
-            return true;
-        }
-        if ((ipv4Mapped & 0xFFF00000U) == 0xAC100000U) { // 172.16.0.0/12
-            return true;
-        }
-        if ((ipv4Mapped & 0xFFFF0000U) == 0xC0A80000U) { // 192.168.0.0/16
-            return true;
+        if ((ipv4Mapped & 0xFF000000U) == 0x0A000000U || // 10.0.0.0/8
+            (ipv4Mapped & 0xFFF00000U) == 0xAC100000U || // 172.16.0.0/12
+            (ipv4Mapped & 0xFFFF0000U) == 0xC0A80000U) { // 192.168.0.0/16
+            return QStringLiteral("lan_ipv4");
         }
         // Tailscale / CGNAT VPN range (100.64.0.0/10)
         if ((ipv4Mapped & 0xFFC00000U) == 0x64400000U) {
-            return true;
+            return QStringLiteral("tailscale_ipv4");
         }
-        return false;
+        return QStringLiteral("blocked");
     }
 
     if (rawAddr.protocol() == QAbstractSocket::IPv6Protocol) {
-        if (rawAddr.isLoopback()) {
-            return true;
-        }
         const Q_IPV6ADDR bytes = rawAddr.toIPv6Address();
+        // Reject unspecified (::)
+        bool allZero = true;
+        for (int i = 0; i < 16; ++i) {
+            if (bytes[i] != 0) {
+                allZero = false;
+                break;
+            }
+        }
+        if (allZero) {
+            return QStringLiteral("blocked");
+        }
+        // Reject multicast (ff00::/8)
+        if (bytes[0] == 0xFF) {
+            return QStringLiteral("blocked");
+        }
+        if (rawAddr.isLoopback()) {
+            return QStringLiteral("loopback");
+        }
         // fe80::/10 (link-local)
         if (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80) {
-            return true;
+            return QStringLiteral("ipv6_link_local");
         }
         // fc00::/7 (unique local address / private IPv6 / Tailscale IPv6 fd7a:...)
         if ((bytes[0] & 0xFE) == 0xFC) {
-            return true;
+            return QStringLiteral("ipv6_ula");
         }
     }
-    return false;
+    return QStringLiteral("blocked");
+}
+
+inline bool isAllowedClientAddress(const QHostAddress& rawAddr, bool loopbackOnly = false)
+{
+    const QString cls = classifyClientAddress(rawAddr);
+    if (cls == QLatin1String("blocked")) {
+        return false;
+    }
+    if (loopbackOnly) {
+        return cls == QLatin1String("loopback");
+    }
+    return true;
 }
 
 inline QByteArray sha256Hex(const QByteArray& data)
@@ -220,6 +316,7 @@ inline QByteArray sha256Hex(const QByteArray& data)
     return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
 }
 
+// Legacy single-round SHA-256 key derivation (kept only for compatibility tests).
 inline QByteArray derivePinKey(const QString& pin)
 {
     return QCryptographicHash::hash((QStringLiteral("luar-ide-v2:") + pin).toUtf8(),
@@ -232,6 +329,33 @@ inline QByteArray computeChallengeProofHex(const QString& pin,
 {
     const QByteArray message = (challengeId + QLatin1Char(':') + nonce).toUtf8();
     return QMessageAuthenticationCode::hash(message, derivePinKey(pin), QCryptographicHash::Sha256).toHex();
+}
+
+// Hardened PBKDF2-HMAC-SHA256 + TLS channel-bound challenge proof.
+inline QByteArray derivePinKeyPbkdf2(const QString& pin,
+                                     const QByteArray& saltHex,
+                                     int iterations = kPbkdf2Iterations)
+{
+    const QByteArray saltBytes = QByteArrayLiteral("luar-ide-v2:") + saltHex.toLower();
+    const int safeIter = iterations < 1000 ? 1000 : iterations;
+    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256,
+                                              pin.toUtf8(),
+                                              saltBytes,
+                                              safeIter,
+                                              kPbkdf2KeyBytes);
+}
+
+inline QByteArray computeChallengeProofV2Hex(const QString& pin,
+                                             const QByteArray& saltHex,
+                                             int iterations,
+                                             const QString& challengeId,
+                                             const QString& nonce,
+                                             const QString& certFingerprintHex)
+{
+    const QByteArray message = (challengeId + QLatin1Char(':') + nonce + QLatin1Char(':') +
+                                certFingerprintHex.trimmed().toLower()).toUtf8();
+    const QByteArray derivedKey = derivePinKeyPbkdf2(pin, saltHex, iterations);
+    return QMessageAuthenticationCode::hash(message, derivedKey, QCryptographicHash::Sha256).toHex();
 }
 
 inline QByteArray computeRequestSignatureHex(const QByteArray& sessionSecretHex,
@@ -294,6 +418,7 @@ inline bool isUniqueSecurityHeader(const QByteArray& lowerName)
            lowerName == "x-luar-ide-timestamp" ||
            lowerName == "x-luar-ide-nonce" ||
            lowerName == "x-luar-ide-protocol" ||
+           lowerName == "x-luar-ide-cert-fp" ||
            lowerName == "content-length";
 }
 
@@ -354,6 +479,13 @@ inline bool parseHttpRequest(const QByteArray& rawRequest, ParsedHttpRequest& ou
             return false;
         }
         out.headers.insert(name, value);
+    }
+
+    if (out.headers.contains("origin") ||
+        out.headers.contains("x-forwarded-for") ||
+        out.headers.contains("forwarded")) {
+        // Block browser CSRF/DNS-rebinding and proxy IP spoofing headers.
+        return false;
     }
 
     if (out.headers.contains("content-length")) {
