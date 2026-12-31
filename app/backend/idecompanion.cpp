@@ -33,6 +33,7 @@
 #include <openssl/bio.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
+#include <openssl/opensslv.h>
 #include <openssl/pem.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
@@ -1044,9 +1045,16 @@ bool IdeCompanion::generateSelfSignedTlsIdentity(QByteArray& outCertPem, QByteAr
 
     X509_set_version(x509, 2); // X.509 v3
     const qint64 serialVal = static_cast<qint64>(QRandomGenerator::system()->generate64() & 0x7FFFFFFFFFFFFFFFULL);
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
     ASN1_INTEGER_set_int64(X509_get_serialNumber(x509), serialVal > 0 ? serialVal : 1);
     X509_gmtime_adj(X509_getm_notBefore(x509), 0);
     X509_gmtime_adj(X509_getm_notAfter(x509), 60L * 60L * 24L * 365L * 10L);
+#else
+    const long legacySerial = static_cast<long>(serialVal & 0x7FFFFFFFL);
+    ASN1_INTEGER_set(X509_get_serialNumber(x509), legacySerial > 0 ? legacySerial : 1L);
+    X509_gmtime_adj(X509_get_notBefore(x509), 0);
+    X509_gmtime_adj(X509_get_notAfter(x509), 60L * 60L * 24L * 365L * 10L);
+#endif
     X509_set_pubkey(x509, pkey);
 
     X509_NAME* name = X509_get_subject_name(x509);
