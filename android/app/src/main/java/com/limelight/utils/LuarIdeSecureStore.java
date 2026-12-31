@@ -287,7 +287,7 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
                         Build.VERSION.SDK_INT, info.getSecurityLevel(), false);
             }
             return classifyAndroidKeySecurityLevel(
-                    Build.VERSION.SDK_INT, -99, info.isInsideSecurityHardware());
+                    Build.VERSION.SDK_INT, -99, info.isInsideSecureHardware());
         } catch (Exception ignored) {
             return KeyProtectionLevel.KEYSTORE_UNKNOWN;
         }
