@@ -108,7 +108,7 @@ public:
     void setOverrideChallengeTtlSeconds(int seconds);
     void setOverridePbkdf2IterationsForTest(int iterations);
     void setPairingPinForTest(const QString& pin);
-    void setTlsEnabledForTest(bool enabled);
+    void setForceTlsIdentityFailureForTest(bool fail);
     void setSystemBackendForTest(IdeSystemBackend* backend);
     void setAllowLoopbackOnlyForTest(bool loopbackOnly);
     QByteArray pinSaltHexForTest() const { return m_pinSaltHex; }
@@ -172,7 +172,8 @@ private:
 
     bool m_enabled = false;
     bool m_listening = false;
-    bool m_tlsEnabled = true;
+    bool m_tlsEnabled = false;
+    bool m_forceTlsIdentityFailureForTest = false;
     bool m_pinStoredSecurely = false;
     bool m_allowLegacyPinAuth = false;
     bool m_loopbackOnlyOverride = false;

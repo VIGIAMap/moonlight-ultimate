@@ -256,6 +256,21 @@ static void testIdeUtils()
               QStringLiteral("ffeeddccbbaa99887766554433221100"),
               kFp) ==
           QByteArrayLiteral("36d57c81126d91b8e0e07172146ad312b0a630364e1b1764f3e5f699ed48d162"));
+    // Changing fingerprint must change PBKDF2 channel-bound proof
+    CHECK(LuarIdeUtils::computeChallengeProofV2Hex(
+              QStringLiteral("482913"),
+              QByteArrayLiteral("00112233445566778899aabbccddeeff"),
+              1000,
+              QStringLiteral("ch-test-01"),
+              QStringLiteral("ffeeddccbbaa99887766554433221100"),
+              QString(64, QLatin1Char('a'))) !=
+          LuarIdeUtils::computeChallengeProofV2Hex(
+              QStringLiteral("482913"),
+              QByteArrayLiteral("00112233445566778899aabbccddeeff"),
+              1000,
+              QStringLiteral("ch-test-01"),
+              QStringLiteral("ffeeddccbbaa99887766554433221100"),
+              QString(64, QLatin1Char('b'))));
 
     // Cross-platform HMAC-SHA256 golden test vectors (must match Android LuarIdeProtocolTest.java!)
     CHECK(LuarIdeUtils::computeChallengeProofHex(

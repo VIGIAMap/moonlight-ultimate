@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
@@ -15,18 +16,28 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Hardware-backed secure storage for IDE Companion credentials and TLS pinning.
+ * Credential and TLS pin storage for IDE Companion.
  *
- * Security invariants:
+ * Security invariants (API 21+ compatible):
  * - Never writes plaintext PINs to SharedPreferences or disk.
- * - On Android API 23+, encrypts PINs with AES-256-GCM inside AndroidKeyStore.
+ * - On Android API 23+, wraps PINs with AES-256-GCM inside AndroidKeyStore.
+ *   Note: AndroidKeyStore is NOT guaranteed to be hardware-backed on every device;
+ *   call {@link #inspectKeyProtectionLevel()} to verify TEE/StrongBox vs software backing.
  * - Automatically migrates and permanently removes legacy plaintext "ide_pc_pin_<uuid>" keys.
- * - If AndroidKeyStore is unavailable (or API < 23), keeps PIN strictly in process memory.
+ * - If AndroidKeyStore is unavailable (or API 21–22), keeps PIN strictly in process memory.
  */
 public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
+    public enum KeyProtectionLevel {
+        MEMORY_ONLY,
+        KEYSTORE_SOFTWARE,
+        KEYSTORE_HARDWARE_TEE,
+        KEYSTORE_HARDWARE_STRONGBOX,
+        KEYSTORE_UNKNOWN
+    }
     private static final String PREFS_NAME = "luar_play_ui";
     private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
     private static final String KEY_ALIAS = "luar_play_ide_pin_key_v1";
@@ -222,10 +233,92 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
         }
     }
 
+    /**
+     * Pure testable classifier mapping Android API version and KeyInfo values
+     * to an honest KeyProtectionLevel without over-claiming hardware backing.
+     */
+    static KeyProtectionLevel classifyAndroidKeySecurityLevel(int sdkInt,
+                                                              int keyInfoSecurityLevel,
+                                                              boolean legacyInsideHardware) {
+        if (sdkInt < Build.VERSION_CODES.M) {
+            return KeyProtectionLevel.MEMORY_ONLY;
+        }
+        if (sdkInt >= 31) {
+            // KeyProperties.SECURITY_LEVEL_STRONGBOX == 2
+            if (keyInfoSecurityLevel == 2) {
+                return KeyProtectionLevel.KEYSTORE_HARDWARE_STRONGBOX;
+            }
+            // TRUSTED_ENVIRONMENT == 1, UNKNOWN_SECURE == -1
+            if (keyInfoSecurityLevel == 1 || keyInfoSecurityLevel == -1) {
+                return KeyProtectionLevel.KEYSTORE_HARDWARE_TEE;
+            }
+            // SOFTWARE == 0
+            if (keyInfoSecurityLevel == 0) {
+                return KeyProtectionLevel.KEYSTORE_SOFTWARE;
+            }
+            return KeyProtectionLevel.KEYSTORE_UNKNOWN;
+        }
+        return legacyInsideHardware
+                ? KeyProtectionLevel.KEYSTORE_HARDWARE_TEE
+                : KeyProtectionLevel.KEYSTORE_SOFTWARE;
+    }
+
+    /**
+     * Inspects whether the IDE Companion AES key is actually backed by TEE/StrongBox
+     * hardware or software-only AndroidKeyStore (or memory-only on API 21–22).
+     */
+    @SuppressWarnings("deprecation")
+    public KeyProtectionLevel inspectKeyProtectionLevel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return KeyProtectionLevel.MEMORY_ONLY;
+        }
+        SecretKey key = getOrCreateKey();
+        if (key == null) {
+            return KeyProtectionLevel.MEMORY_ONLY;
+        }
+        try {
+            SecretKeyFactory factory = SecretKeyFactory.getInstance(key.getAlgorithm(), KEYSTORE_PROVIDER);
+            KeyInfo info = (KeyInfo) factory.getKeySpec(key, KeyInfo.class);
+            if (info == null) {
+                return KeyProtectionLevel.KEYSTORE_UNKNOWN;
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                return classifyAndroidKeySecurityLevel(
+                        Build.VERSION.SDK_INT, info.getSecurityLevel(), false);
+            }
+            return classifyAndroidKeySecurityLevel(
+                    Build.VERSION.SDK_INT, -99, info.isInsideSecureHardware());
+        } catch (Exception ignored) {
+            return KeyProtectionLevel.KEYSTORE_UNKNOWN;
+        }
+    }
+
+    public String describeKeyProtectionLevel() {
+        KeyProtectionLevel level = inspectKeyProtectionLevel();
+        if (level == KeyProtectionLevel.KEYSTORE_HARDWARE_STRONGBOX) {
+            return "AndroidKeyStore (StrongBox hardware)";
+        }
+        if (level == KeyProtectionLevel.KEYSTORE_HARDWARE_TEE) {
+            return "AndroidKeyStore (TEE hardware)";
+        }
+        if (level == KeyProtectionLevel.KEYSTORE_SOFTWARE) {
+            return "AndroidKeyStore (software-backed)";
+        }
+        if (level == KeyProtectionLevel.MEMORY_ONLY) {
+            return "memory-only (API < 23 or KeyStore unavailable)";
+        }
+        return "AndroidKeyStore (backing unknown)";
+    }
+
     @Override
     public boolean isLegacyV1ExplicitlyAllowed() {
         SharedPreferences p = prefs();
         return p != null && p.getBoolean(KEY_ALLOW_LEGACY_V1, false);
+    }
+
+    @Override
+    public boolean isExplicitFirstTrustRequired() {
+        return true;
     }
 
     public void setLegacyV1ExplicitlyAllowed(boolean allow) {

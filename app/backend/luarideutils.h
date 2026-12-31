@@ -6,9 +6,11 @@
 #include <QList>
 #include <QMap>
 #include <QMessageAuthenticationCode>
-#include <QPasswordDigestor>
 #include <QString>
 #include <QStringList>
+
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
 
 namespace LuarIdeUtils {
 
@@ -332,17 +334,34 @@ inline QByteArray computeChallengeProofHex(const QString& pin,
 }
 
 // Hardened PBKDF2-HMAC-SHA256 + TLS channel-bound challenge proof.
+// Uses OpenSSL PKCS5_PBKDF2_HMAC directly for portability across Qt 5.14 (Steam Link) and Qt 6.
 inline QByteArray derivePinKeyPbkdf2(const QString& pin,
                                      const QByteArray& saltHex,
                                      int iterations = kPbkdf2Iterations)
 {
+    QByteArray pinBytes = pin.toUtf8();
     const QByteArray saltBytes = QByteArrayLiteral("luar-ide-v2:") + saltHex.toLower();
     const int safeIter = iterations < 1000 ? 1000 : iterations;
-    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256,
-                                              pin.toUtf8(),
-                                              saltBytes,
-                                              safeIter,
-                                              kPbkdf2KeyBytes);
+    QByteArray out(kPbkdf2KeyBytes, Qt::Uninitialized);
+    const int rc = PKCS5_PBKDF2_HMAC(
+        pinBytes.constData(),
+        pinBytes.size(),
+        reinterpret_cast<const unsigned char*>(saltBytes.constData()),
+        saltBytes.size(),
+        safeIter,
+        EVP_sha256(),
+        out.size(),
+        reinterpret_cast<unsigned char*>(out.data()));
+    if (!pinBytes.isEmpty()) {
+        OPENSSL_cleanse(pinBytes.data(), static_cast<size_t>(pinBytes.size()));
+    }
+    if (rc != 1) {
+        if (!out.isEmpty()) {
+            OPENSSL_cleanse(out.data(), static_cast<size_t>(out.size()));
+        }
+        return QByteArray();
+    }
+    return out;
 }
 
 inline QByteArray computeChallengeProofV2Hex(const QString& pin,

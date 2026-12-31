@@ -478,6 +478,10 @@ Internet available: %2$s
     <string name="ultimate_ide_err_network_not_allowed">Connection refused: IDE Companion only accepts LAN, Tailscale, or loopback addresses.</string>
     <string name="ultimate_ide_err_locked_out">Too many failed PIN attempts. Wait %1$d seconds and try again.</string>
     <string name="ultimate_ide_err_cert_mismatch">TLS certificate mismatch! The Host PC certificate changed. Verify its fingerprint in Desktop Host settings before resetting trust.</string>
+    <string name="ultimate_ide_err_first_trust_required">First connection requires confirming the Host PC TLS fingerprint before sending your PIN.</string>
+    <string name="ultimate_ide_first_trust_title">Verify Host TLS Fingerprint</string>
+    <string name="ultimate_ide_first_trust_message">No PIN has been sent yet.\n\nCompare this SHA-256 fingerprint with Luar Play Desktop → Share PC → IDE Companion:\n\nPrefix: %1$s\n\nFull SHA-256:\n%2$s\n\nOnly confirm if it matches your PC exactly.</string>
+    <string name="ultimate_ide_first_trust_confirm">Confirm &amp; Trust</string>
     <string name="ultimate_ide_err_legacy_v1_disabled">Legacy v1 protocol blocked for security. Update Luar Play Desktop to use TLS + PBKDF2 v2.</string>
     <string name="ultimate_ide_err_host_not_private">Refused: IDE Companion only connects to private LAN, Tailscale, or loopback IP addresses.</string>
     <string name="ultimate_ide_err_invalid_project">Invalid project path rejected by Host PC.</string>

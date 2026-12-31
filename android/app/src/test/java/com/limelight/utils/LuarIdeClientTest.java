@@ -51,6 +51,7 @@ public class LuarIdeClientTest {
         final Map<String, String> pins = new HashMap<>();
         final Map<String, Integer> minProtos = new HashMap<>();
         boolean allowLegacyV1 = false;
+        boolean requireExplicitFirstTrust = false;
 
         @Override
         public String getPinnedFingerprint(String hostKey) {
@@ -85,6 +86,11 @@ public class LuarIdeClientTest {
         public boolean isLegacyV1ExplicitlyAllowed() {
             return allowLegacyV1;
         }
+
+        @Override
+        public boolean isExplicitFirstTrustRequired() {
+            return requireExplicitFirstTrust;
+        }
     }
 
     private File tempKeystoreFile;
@@ -95,6 +101,8 @@ public class LuarIdeClientTest {
 
     private final AtomicInteger authCount = new AtomicInteger(0);
     private final AtomicBoolean force404Challenge = new AtomicBoolean(false);
+    private final AtomicBoolean forceWeakKdfChallenge = new AtomicBoolean(false);
+    private final AtomicBoolean forceTamperedBodyFp = new AtomicBoolean(false);
     private final AtomicBoolean force401Once = new AtomicBoolean(false);
     private final AtomicBoolean force429LockedOut = new AtomicBoolean(false);
     private final AtomicBoolean forceAbruptClose = new AtomicBoolean(false);
@@ -268,10 +276,12 @@ public class LuarIdeClientTest {
             obj.put("ok", true);
             obj.put("protocol", 2);
             obj.put("tls", true);
-            obj.put("kdf", "pbkdf2-sha256");
+            obj.put("kdf", forceWeakKdfChallenge.get() ? "sha256" : "pbkdf2-sha256");
             obj.put("kdfIterations", TEST_ITERS);
             obj.put("salt", TEST_SALT);
-            obj.put("certFingerprint", serverCertFp);
+            obj.put("certFingerprint", forceTamperedBodyFp.get()
+                    ? "0000000000000000000000000000000000000000000000000000000000000000"
+                    : serverCertFp);
             obj.put("challengeId", "cid-01");
             obj.put("nonce", "00112233445566778899aabbccddeeff");
             obj.put("expiresIn", 30);
@@ -473,5 +483,109 @@ public class LuarIdeClientTest {
                 "127.0.0.1", serverSocket.getLocalPort(), TEST_PIN, "pc-1", store);
         assertFalse(status.ok);
         assertEquals("network_error", status.errorCode);
+    }
+
+    @Test
+    public void explicitFirstTrust_requiresConfirmationBeforeSendingPinProof() {
+        InMemoryTrustStore store = new InMemoryTrustStore();
+        store.requireExplicitFirstTrust = true;
+        int port = serverSocket.getLocalPort();
+
+        // First contact MUST stop before POST /auth and expose observed fingerprint
+        LuarIdeClient.StatusResult first = LuarIdeClient.fetchStatusSync(
+                "127.0.0.1", port, TEST_PIN, "pc-confirm", store);
+        assertFalse(first.ok);
+        assertTrue(first.authError);
+        assertEquals("cert_untrusted_first_use", first.errorCode);
+        assertEquals(serverCertFp, first.observedFingerprint);
+        assertEquals(0, authCount.get());
+        assertEquals("", store.getPinnedFingerprint("pc-confirm"));
+
+        // After user explicitly confirms & pins fingerprint, auth succeeds
+        store.setPinnedFingerprint("pc-confirm", first.observedFingerprint);
+        LuarIdeClient.StatusResult second = LuarIdeClient.fetchStatusSync(
+                "127.0.0.1", port, TEST_PIN, "pc-confirm", store);
+        assertTrue(second.ok);
+        assertEquals(1, authCount.get());
+        assertEquals(2, store.getMinProtocol("pc-confirm"));
+    }
+
+    @Test
+    public void probeServerCertificate_readsFingerprintWithoutAuthAndBlocksWan() {
+        LuarIdeClient.CertProbeResult okProbe = LuarIdeClient.probeServerCertificateSync(
+                "127.0.0.1", serverSocket.getLocalPort());
+        assertTrue(okProbe.ok);
+        assertEquals(serverCertFp, okProbe.fingerprintSha256);
+        assertEquals(0, authCount.get());
+
+        LuarIdeClient.CertProbeResult wanProbe = LuarIdeClient.probeServerCertificateSync(
+                "8.8.8.8", serverSocket.getLocalPort());
+        assertFalse(wanProbe.ok);
+        assertEquals("host_not_private", wanProbe.errorCode);
+    }
+
+    @Test
+    public void downgradeAttack_weakKdfAndPinnedFloorAreBlocked() {
+        // 1. Weak non-PBKDF2 KDF rejected without sending proof
+        InMemoryTrustStore store = new InMemoryTrustStore();
+        forceWeakKdfChallenge.set(true);
+        LuarIdeClient.StatusResult weak = LuarIdeClient.fetchStatusSync(
+                "127.0.0.1", serverSocket.getLocalPort(), TEST_PIN, "pc-kdf", store);
+        forceWeakKdfChallenge.set(false);
+        assertFalse(weak.ok);
+        assertEquals("protocol_upgrade_required", weak.errorCode);
+        assertEquals(0, authCount.get());
+
+        // 2. Even with allowLegacyV1=true, pinned minProtocol >= 2 refuses v1 downgrade
+        InMemoryTrustStore floorStore = new InMemoryTrustStore();
+        floorStore.allowLegacyV1 = true;
+        floorStore.setMinProtocol("pc-floor", 2);
+        force404Challenge.set(true);
+        LuarIdeClient.StatusResult downgraded = LuarIdeClient.fetchStatusSync(
+                "127.0.0.1", serverSocket.getLocalPort(), TEST_PIN, "pc-floor", floorStore);
+        force404Challenge.set(false);
+        assertFalse(downgraded.ok);
+        assertEquals("legacy_v1_disabled", downgraded.errorCode);
+        assertFalse(sawLegacyPinHeader.get());
+    }
+
+    @Test
+    public void tamperedBodyFingerprint_isRejectedBeforeSendingPinProof() {
+        InMemoryTrustStore store = new InMemoryTrustStore();
+        forceTamperedBodyFp.set(true);
+        LuarIdeClient.StatusResult res = LuarIdeClient.fetchStatusSync(
+                "127.0.0.1", serverSocket.getLocalPort(), TEST_PIN, "pc-tamper", store);
+        forceTamperedBodyFp.set(false);
+        assertFalse(res.ok);
+        assertTrue(res.authError);
+        assertEquals("cert_pin_mismatch", res.errorCode);
+        assertEquals(0, authCount.get());
+    }
+
+    @Test
+    public void plaintextServer_tlsStrippingAttackFailsClosed() throws Exception {
+        java.net.ServerSocket plainServer = new java.net.ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
+        Thread t = new Thread(() -> {
+            try (Socket s = plainServer.accept()) {
+                byte[] resp = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                s.getOutputStream().write(resp);
+                s.getOutputStream().flush();
+            } catch (IOException ignored) {
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+        try {
+            InMemoryTrustStore store = new InMemoryTrustStore();
+            LuarIdeClient.StatusResult res = LuarIdeClient.fetchStatusSync(
+                    "127.0.0.1", plainServer.getLocalPort(), TEST_PIN, "pc-plain", store);
+            assertFalse(res.ok);
+            assertEquals("network_error", res.errorCode);
+            assertFalse(sawLegacyPinHeader.get());
+            assertEquals(0, authCount.get());
+        } finally {
+            plainServer.close();
+            t.join(1000);
+        }
     }
 }

@@ -61,6 +61,7 @@ public final class LuarIdeClient {
         int getMinProtocol(String hostKey);
         void setMinProtocol(String hostKey, int minProtocol);
         boolean isLegacyV1ExplicitlyAllowed();
+        boolean isExplicitFirstTrustRequired();
     }
 
     private static final class CachedSession {
@@ -149,16 +150,24 @@ public final class LuarIdeClient {
         public final String errorMessage;
         public final List<IdeEntry> ides;
         public final List<WindowEntry> windows;
+        public final String observedFingerprint;
 
         public StatusResult(boolean ok, boolean authError, String errorCode,
                             int protocolVersion, boolean upgradeRecommended,
                             String errorMessage, List<IdeEntry> ides, List<WindowEntry> windows) {
-            this(ok, authError, errorCode, protocolVersion, upgradeRecommended, 0, errorMessage, ides, windows);
+            this(ok, authError, errorCode, protocolVersion, upgradeRecommended, 0, errorMessage, ides, windows, "");
         }
 
         public StatusResult(boolean ok, boolean authError, String errorCode,
                             int protocolVersion, boolean upgradeRecommended, int retryAfterSec,
                             String errorMessage, List<IdeEntry> ides, List<WindowEntry> windows) {
+            this(ok, authError, errorCode, protocolVersion, upgradeRecommended, retryAfterSec, errorMessage, ides, windows, "");
+        }
+
+        public StatusResult(boolean ok, boolean authError, String errorCode,
+                            int protocolVersion, boolean upgradeRecommended, int retryAfterSec,
+                            String errorMessage, List<IdeEntry> ides, List<WindowEntry> windows,
+                            String observedFingerprint) {
             this.ok = ok;
             this.authError = authError;
             this.errorCode = errorCode;
@@ -168,6 +177,7 @@ public final class LuarIdeClient {
             this.errorMessage = errorMessage;
             this.ides = ides;
             this.windows = windows;
+            this.observedFingerprint = observedFingerprint == null ? "" : observedFingerprint;
         }
     }
 
@@ -179,15 +189,22 @@ public final class LuarIdeClient {
         public final int retryAfterSec;
         public final String errorMessage;
         public final List<WindowEntry> matchingWindows;
+        public final String observedFingerprint;
 
         public ActionResult(boolean ok, boolean authError, String errorCode,
                             String action, String errorMessage) {
-            this(ok, authError, errorCode, action, 0, errorMessage, new ArrayList<WindowEntry>());
+            this(ok, authError, errorCode, action, 0, errorMessage, new ArrayList<WindowEntry>(), "");
         }
 
         public ActionResult(boolean ok, boolean authError, String errorCode,
                             String action, int retryAfterSec, String errorMessage,
                             List<WindowEntry> matchingWindows) {
+            this(ok, authError, errorCode, action, retryAfterSec, errorMessage, matchingWindows, "");
+        }
+
+        public ActionResult(boolean ok, boolean authError, String errorCode,
+                            String action, int retryAfterSec, String errorMessage,
+                            List<WindowEntry> matchingWindows, String observedFingerprint) {
             this.ok = ok;
             this.authError = authError;
             this.errorCode = errorCode;
@@ -195,7 +212,26 @@ public final class LuarIdeClient {
             this.retryAfterSec = retryAfterSec;
             this.errorMessage = errorMessage;
             this.matchingWindows = matchingWindows == null ? new ArrayList<WindowEntry>() : matchingWindows;
+            this.observedFingerprint = observedFingerprint == null ? "" : observedFingerprint;
         }
+    }
+
+    public static final class CertProbeResult {
+        public final boolean ok;
+        public final String errorCode;
+        public final String fingerprintSha256;
+        public final String errorMessage;
+
+        public CertProbeResult(boolean ok, String errorCode, String fingerprintSha256, String errorMessage) {
+            this.ok = ok;
+            this.errorCode = errorCode == null ? "" : errorCode;
+            this.fingerprintSha256 = fingerprintSha256 == null ? "" : fingerprintSha256;
+            this.errorMessage = errorMessage == null ? "" : errorMessage;
+        }
+    }
+
+    public interface CertProbeCallback {
+        void onComplete(CertProbeResult result);
     }
 
     public interface StatusCallback {
@@ -231,16 +267,24 @@ public final class LuarIdeClient {
         final int retryAfterSec;
         final String errorCode;
         final String errorMessage;
+        final String observedFingerprint;
         final CachedSession session;
 
         AuthOutcome(boolean ok, boolean authError, boolean serverIsLegacyV1,
                     int retryAfterSec, String errorCode, String errorMessage, CachedSession session) {
+            this(ok, authError, serverIsLegacyV1, retryAfterSec, errorCode, errorMessage, "", session);
+        }
+
+        AuthOutcome(boolean ok, boolean authError, boolean serverIsLegacyV1,
+                    int retryAfterSec, String errorCode, String errorMessage,
+                    String observedFingerprint, CachedSession session) {
             this.ok = ok;
             this.authError = authError;
             this.serverIsLegacyV1 = serverIsLegacyV1;
             this.retryAfterSec = retryAfterSec;
             this.errorCode = errorCode;
             this.errorMessage = errorMessage;
+            this.observedFingerprint = observedFingerprint == null ? "" : observedFingerprint;
             this.session = session;
         }
     }
@@ -426,6 +470,11 @@ public final class LuarIdeClient {
     }
 
     private static RawResponse syntheticError(int statusCode, String errorCode, int retryAfterSec) {
+        return syntheticError(statusCode, errorCode, retryAfterSec, "");
+    }
+
+    private static RawResponse syntheticError(int statusCode, String errorCode, int retryAfterSec,
+                                              String observedFingerprint) {
         JSONObject obj = new JSONObject();
         try {
             obj.put("ok", false);
@@ -435,9 +484,12 @@ public final class LuarIdeClient {
             if (retryAfterSec > 0) {
                 obj.put("retryAfterSec", retryAfterSec);
             }
+            if (observedFingerprint != null && !observedFingerprint.isEmpty()) {
+                obj.put("observedFingerprint", observedFingerprint);
+            }
         } catch (JSONException ignored) {
         }
-        return new RawResponse(statusCode, obj.toString(), "");
+        return new RawResponse(statusCode, obj.toString(), observedFingerprint);
     }
 
     private static AuthOutcome authenticateV2(String hostAddress, int port, String pin,
@@ -481,6 +533,15 @@ public final class LuarIdeClient {
             }
             if (!bodyFp.isEmpty() && !LuarIdeProtocol.constantTimeHexEquals(bodyFp, activeFp)) {
                 return new AuthOutcome(false, true, false, 0, "cert_pin_mismatch", "Cert binding mismatch", null);
+            }
+
+            // Anti-MITM first-connection defense: NEVER transmit a PBKDF2 PIN proof
+            // to an unpinned certificate when explicit first-trust confirmation is required.
+            if ((pinnedFp == null || pinnedFp.isEmpty())
+                    && trustStore != null
+                    && trustStore.isExplicitFirstTrustRequired()) {
+                return new AuthOutcome(false, true, false, 0, "cert_untrusted_first_use",
+                        "Confirm host TLS fingerprint before authenticating", activeFp, null);
             }
 
             String proof;
@@ -560,9 +621,10 @@ public final class LuarIdeClient {
                         int code = "locked_out".equals(auth.errorCode) ? 429
                                 : ("network_not_allowed".equals(auth.errorCode)
                                 || "legacy_v1_disabled".equals(auth.errorCode)
-                                || "cert_pin_mismatch".equals(auth.errorCode) ? 403
+                                || "cert_pin_mismatch".equals(auth.errorCode)
+                                || "cert_untrusted_first_use".equals(auth.errorCode) ? 403
                                 : (auth.authError ? 403 : 502));
-                        return syntheticError(code, auth.errorCode, auth.retryAfterSec);
+                        return syntheticError(code, auth.errorCode, auth.retryAfterSec, auth.observedFingerprint);
                     }
                     session = auth.session;
                 }
@@ -584,7 +646,8 @@ public final class LuarIdeClient {
                         resp = sendSignedV2(hostAddress, port, retryAuth.session, method, path, body);
                     } else if (!retryAuth.errorCode.isEmpty()) {
                         int code = "locked_out".equals(retryAuth.errorCode) ? 429 : 403;
-                        return syntheticError(code, retryAuth.errorCode, retryAuth.retryAfterSec);
+                        return syntheticError(code, retryAuth.errorCode, retryAuth.retryAfterSec,
+                                retryAuth.observedFingerprint);
                     }
                 }
             }
@@ -646,6 +709,26 @@ public final class LuarIdeClient {
 
     // --- Synchronous testable entry points (pure JVM JUnit compatible) ---
 
+    /**
+     * Performs a read-only TLS 1.2+ handshake against the Host PC to read its
+     * X.509 certificate SHA-256 fingerprint without sending any PIN or auth proof.
+     */
+    public static CertProbeResult probeServerCertificateSync(String hostAddress, int port) {
+        if (!LuarIdeProtocol.isAllowedIdeHostAddress(hostAddress)) {
+            return new CertProbeResult(false, "host_not_private", "", "Host IP not allowed");
+        }
+        try {
+            RawResponse resp = executeRaw(hostAddress, port, "GET", "/challenge", null, null, "");
+            if (!LuarIdeProtocol.isValidSha256Hex(resp.peerCertFingerprint)) {
+                return new CertProbeResult(false, "cert_pin_mismatch", "", "Missing or invalid server certificate");
+            }
+            return new CertProbeResult(true, "", resp.peerCertFingerprint, "");
+        } catch (IOException | RuntimeException e) {
+            return new CertProbeResult(false, "network_error", "",
+                    e.getMessage() == null ? "" : e.getMessage());
+        }
+    }
+
     public static StatusResult fetchStatusSync(String hostAddress, int port, String pin,
                                                String hostKey, TrustStore trustStore) {
         try {
@@ -658,14 +741,18 @@ public final class LuarIdeClient {
                         || "invalid_pin".equals(errCode)
                         || "invalid_signature".equals(errCode)
                         || "invalid_challenge".equals(errCode)
-                        || "challenge_expired".equals(errCode);
+                        || "challenge_expired".equals(errCode)
+                        || "cert_pin_mismatch".equals(errCode)
+                        || "cert_untrusted_first_use".equals(errCode);
                 return new StatusResult(false, isAuth, errCode, 0, false, retry,
                         "HTTP " + resp.code,
-                        new ArrayList<IdeEntry>(), new ArrayList<WindowEntry>());
+                        new ArrayList<IdeEntry>(), new ArrayList<WindowEntry>(),
+                        resp.peerCertFingerprint);
             } else if (resp.code < 200 || resp.code >= 300) {
                 return new StatusResult(false, false, errCode, 0, false, retry,
                         "HTTP " + resp.code,
-                        new ArrayList<IdeEntry>(), new ArrayList<WindowEntry>());
+                        new ArrayList<IdeEntry>(), new ArrayList<WindowEntry>(),
+                        resp.peerCertFingerprint);
             }
             JSONObject root = new JSONObject(resp.body);
             int protocol = root.optInt("protocol", 1);
@@ -717,9 +804,11 @@ public final class LuarIdeClient {
             }
             boolean isAuth = resp.code == 401 || resp.code == 429
                     || "invalid_pin".equals(errCode)
-                    || "invalid_signature".equals(errCode);
+                    || "invalid_signature".equals(errCode)
+                    || "cert_pin_mismatch".equals(errCode)
+                    || "cert_untrusted_first_use".equals(errCode);
             return new ActionResult(false, isAuth, errCode, "", retry, "HTTP " + resp.code,
-                    new ArrayList<WindowEntry>());
+                    new ArrayList<WindowEntry>(), resp.peerCertFingerprint);
         } catch (CertPinMismatchException e) {
             return new ActionResult(false, true, "cert_pin_mismatch", "", 0, e.getMessage(),
                     new ArrayList<WindowEntry>());

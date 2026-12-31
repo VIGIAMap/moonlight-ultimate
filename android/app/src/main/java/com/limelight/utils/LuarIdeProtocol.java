@@ -97,6 +97,22 @@ public final class LuarIdeProtocol {
         return sb.toString();
     }
 
+    /** Formats a 64-char SHA-256 fingerprint for out-of-band human verification. */
+    public static String formatFingerprintForVerification(String sha256Hex) {
+        if (!isValidSha256Hex(sha256Hex)) {
+            return "";
+        }
+        String upper = sha256Hex.trim().toUpperCase(Locale.ROOT);
+        StringBuilder sb = new StringBuilder(upper.length() + 36);
+        for (int i = 0; i < 64; i += 4) {
+            if (i > 0) {
+                sb.append((i % 16 == 0) ? '\n' : ' ');
+            }
+            sb.append(upper, i, i + 4);
+        }
+        return sb.toString();
+    }
+
     // Legacy single-round derivation (kept only for cross-platform compatibility tests).
     public static byte[] derivePinKey(String pin) {
         String safePin = pin == null ? "" : pin;

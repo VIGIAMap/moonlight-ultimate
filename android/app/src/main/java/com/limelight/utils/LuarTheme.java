@@ -711,12 +711,19 @@ public final class LuarTheme {
             }
         }
 
+        String keyStoreInfo = "unavailable";
+        try {
+            keyStoreInfo = new LuarIdeSecureStore(ctx).describeKeyProtectionLevel();
+        } catch (Exception ignored) {
+        }
+
         return "Luar Play Android — Diagnóstico\n"
                 + "Versão: " + versionName + "\n"
                 + "Dispositivo: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
                 + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n"
                 + "Tema: " + getThemeId(ctx) + "\n"
                 + "Rede: " + netType + "\n"
+                + "IDE KeyStore: " + keyStoreInfo + "\n"
                 + "PCs guardados: " + (savedPcs >= 0 ? String.valueOf(savedPcs) : "indisponível");
     }
 
