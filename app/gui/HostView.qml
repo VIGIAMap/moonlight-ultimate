@@ -83,9 +83,9 @@ Flickable {
 
     Column {
         id: contentColumn
-        width: Math.min(parent.width - 40, 860)
-        x: 20
-        y: 16
+        width: Math.min(parent.width - 56, 1080)
+        x: Math.max(28, Math.floor((parent.width - width) / 2))
+        y: 20
         spacing: 16
 
         // Card 0: Guided 4-step Host Setup Checklist
@@ -1099,7 +1099,7 @@ Flickable {
                         Button {
                             text: SunshineHostManager.firewallBusy
                                   ? qsTr("A verificar…")
-                                  : qsTr("Verificar Rede & Firewall")
+                                  : qsTr("Verificar Rede && Firewall")
                             enabled: !SunshineHostManager.firewallBusy
                             onClicked: SunshineHostManager.checkNetworkAndFirewall()
                         }

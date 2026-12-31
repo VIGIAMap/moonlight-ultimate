@@ -2,6 +2,7 @@
 #include <QStyleHints>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickWindow>
 #include <QIcon>
 #include <QQuickStyle>
 #include <QMutex>
@@ -25,6 +26,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <cstring>
 
 #ifdef Q_OS_UNIX
 #include <errno.h>
@@ -1126,6 +1128,30 @@ int main(int argc, char *argv[])
         engine.load(QUrl(QStringLiteral("qrc:/gui/main.qml")));
         if (engine.rootObjects().isEmpty())
             return -1;
+
+#ifdef Q_OS_WIN32
+        // Apply native Windows 11 rounded corners to the frameless root window
+        // without adding a separate OS title bar.
+        if (auto* rootWin = qobject_cast<QQuickWindow*>(engine.rootObjects().first())) {
+            using DwmSetAttrFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+            HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+            if (!dwm) {
+                dwm = LoadLibraryW(L"dwmapi.dll");
+            }
+            if (dwm) {
+                FARPROC raw = GetProcAddress(dwm, "DwmSetWindowAttribute");
+                DwmSetAttrFn fn = nullptr;
+                if (raw) {
+                    std::memcpy(&fn, &raw, sizeof(fn));
+                    constexpr DWORD kDwmwaWindowCornerPreference = 33;
+                    constexpr DWORD kDwmwcpRound = 2;
+                    DWORD pref = kDwmwcpRound;
+                    fn(reinterpret_cast<HWND>(rootWin->winId()),
+                       kDwmwaWindowCornerPreference, &pref, sizeof(pref));
+                }
+            }
+        }
+#endif
     }
 
     int err = app.exec();

@@ -78,6 +78,7 @@ const QString kCredPassKey = QStringLiteral("passwordDpapi");
 const QString kUiGroup = QStringLiteral("LuarPlay");
 const QString kThemeKey = QStringLiteral("themeId");
 const QString kMigratedCrimsonKey = QStringLiteral("migratedCrimsonV17");
+const QString kMigratedSunsetKey = QStringLiteral("migratedSunsetV22");
 const QString kLastSeenVersionKey = QStringLiteral("lastSeenVersion");
 const QString kOverlayAutoShowKey = QStringLiteral("overlayAutoShow");
 const QString kOverlayCornerKey = QStringLiteral("overlayCorner");
@@ -179,15 +180,18 @@ SunshineHostManager::SunshineHostManager(QObject* parent)
     QSettings uiSettings;
     uiSettings.beginGroup(kUiGroup);
     const QString storedTheme = uiSettings.value(kThemeKey).toString().trimmed().toLower();
-    const bool migratedCrimson = uiSettings.value(kMigratedCrimsonKey, false).toBool();
-    if (!migratedCrimson) {
-        if (storedTheme.isEmpty() || storedTheme == QLatin1String("luar")) {
-            m_themeId = QStringLiteral("crimson");
+    const bool migratedSunset = uiSettings.value(kMigratedSunsetKey, false).toBool();
+    if (!migratedSunset) {
+        if (storedTheme.isEmpty() ||
+            storedTheme == QLatin1String("luar") ||
+            storedTheme == QLatin1String("crimson")) {
+            m_themeId = QStringLiteral("sunset");
             uiSettings.setValue(kThemeKey, m_themeId);
         } else {
             m_themeId = normalizeThemeId(storedTheme);
         }
         uiSettings.setValue(kMigratedCrimsonKey, true);
+        uiSettings.setValue(kMigratedSunsetKey, true);
         uiSettings.sync();
     } else {
         m_themeId = normalizeThemeId(storedTheme);
