@@ -584,6 +584,57 @@ int main(int argc, char* argv[])
         rateServer.stopServer();
     }
 
+    // Server 4: Strict TLS fail-closed & certificate substitution tests
+    {
+        IdeCompanion failClosedServer;
+        failClosedServer.setOverridePbkdf2IterationsForTest(1000);
+        failClosedServer.setPairingPinForTest(kTestPin);
+
+        // 4a. Certificate creation failure prevents server startup completely (no plaintext fallback)
+        failClosedServer.setForceTlsIdentityFailureForTest(true);
+        failClosedServer.regenerateTlsCertificate();
+        CHECK(!failClosedServer.isTlsEnabled());
+        CHECK(failClosedServer.certFingerprint().isEmpty());
+        CHECK(!failClosedServer.startServerOnPort(0, QHostAddress::LocalHost));
+        CHECK(!failClosedServer.isListening());
+        CHECK(failClosedServer.serverPort() == 0);
+        CHECK(failClosedServer.statusText().contains(QStringLiteral("TLS")));
+
+        // 4b. Recovering certificate creation allows TLS server to start cleanly
+        failClosedServer.setForceTlsIdentityFailureForTest(false);
+        CHECK(failClosedServer.startServerOnPort(0, QHostAddress::LocalHost));
+        CHECK(failClosedServer.isListening());
+        CHECK(failClosedServer.isTlsEnabled());
+        const quint16 port = failClosedServer.serverPort();
+        const QString firstFp = failClosedServer.certFingerprint();
+        CHECK(LuarIdeUtils::isValidSha256Hex(firstFp.toLatin1()));
+        const SessionCreds c1 = authenticateV2(port, kTestPin);
+        CHECK(c1.ok);
+        CHECK(c1.certFingerprint == firstFp);
+
+        // 4c. Certificate rotation invalidates old pinned fingerprint & revokes sessions
+        failClosedServer.regenerateTlsCertificate();
+        const QString secondFp = failClosedServer.certFingerprint();
+        CHECK(LuarIdeUtils::isValidSha256Hex(secondFp.toLatin1()));
+        CHECK(secondFp != firstFp);
+        CHECK(failClosedServer.activeSessionCount() == 0);
+        CHECK(failClosedServer.startServerOnPort(0, QHostAddress::LocalHost));
+        const HttpResponse oldPinRejected = sendTlsHttp(
+            failClosedServer.serverPort(),
+            "GET /challenge HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+            firstFp);
+        CHECK(oldPinRejected.statusCode == 0);
+
+        // 4d. Failing renewal stops the server fail-closed rather than serving plaintext
+        failClosedServer.setForceTlsIdentityFailureForTest(true);
+        failClosedServer.regenerateTlsCertificate();
+        CHECK(!failClosedServer.isListening());
+        CHECK(!failClosedServer.isTlsEnabled());
+        CHECK(failClosedServer.serverPort() == 0);
+        CHECK(failClosedServer.activeSessionCount() == 0);
+        CHECK(failClosedServer.statusText().contains(QStringLiteral("TLS")));
+    }
+
     if (g_failures > 0) {
         qCritical().noquote() << QStringLiteral("IDE Companion integration tests FAILED (%1 failure(s)).").arg(g_failures);
         return 1;

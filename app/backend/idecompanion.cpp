@@ -85,9 +85,8 @@ qint64 lockoutDurationForStageMs(int stage)
 class IdeTlsServer final : public QTcpServer
 {
 public:
-    IdeTlsServer(bool tlsEnabled, const QSslCertificate& cert, const QSslKey& key, QObject* parent = nullptr)
+    IdeTlsServer(const QSslCertificate& cert, const QSslKey& key, QObject* parent = nullptr)
         : QTcpServer(parent)
-        , m_tlsEnabled(tlsEnabled)
         , m_cert(cert)
         , m_key(key)
     {
@@ -96,13 +95,13 @@ public:
 protected:
     void incomingConnection(qintptr socketDescriptor) override
     {
-        if (!m_tlsEnabled || m_cert.isNull() || m_key.isNull()) {
-            auto* plain = new QTcpSocket(this);
-            if (plain->setSocketDescriptor(socketDescriptor)) {
-                addPendingConnection(plain);
-            } else {
-                plain->deleteLater();
+        // Fail closed: never accept or enqueue a plaintext TCP socket.
+        if (!QSslSocket::supportsSsl() || m_cert.isNull() || m_key.isNull()) {
+            auto* dropSocket = new QTcpSocket(this);
+            if (dropSocket->setSocketDescriptor(socketDescriptor)) {
+                dropSocket->abort();
             }
+            dropSocket->deleteLater();
             return;
         }
 
@@ -127,7 +126,6 @@ protected:
     }
 
 private:
-    bool m_tlsEnabled = true;
     QSslCertificate m_cert;
     QSslKey m_key;
 };
@@ -899,9 +897,9 @@ void IdeCompanion::setPairingPinForTest(const QString& pin)
     }
 }
 
-void IdeCompanion::setTlsEnabledForTest(bool enabled)
+void IdeCompanion::setForceTlsIdentityFailureForTest(bool fail)
 {
-    m_tlsEnabled = enabled;
+    m_forceTlsIdentityFailureForTest = fail;
 }
 
 void IdeCompanion::setSystemBackendForTest(IdeSystemBackend* backend)
@@ -1022,6 +1020,9 @@ bool IdeCompanion::generateSelfSignedTlsIdentity(QByteArray& outCertPem, QByteAr
 {
     outCertPem.clear();
     outKeyPem.clear();
+    if (m_forceTlsIdentityFailureForTest) {
+        return false;
+    }
 
     EVP_PKEY* pkey = nullptr;
     EVP_PKEY_CTX* pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr);
@@ -1112,6 +1113,11 @@ void IdeCompanion::loadOrCreateTlsIdentity(bool forceRegenerate)
     m_tlsCertPem.clear();
     m_tlsCert.clear();
     m_certFingerprint.clear();
+    m_tlsEnabled = false;
+
+    if (m_forceTlsIdentityFailureForTest) {
+        return;
+    }
 
     QSettings settings;
     settings.beginGroup(kExpGroup);
@@ -1151,6 +1157,7 @@ void IdeCompanion::loadOrCreateTlsIdentity(bool forceRegenerate)
             m_tlsKeyPem = keyPem;
             m_tlsCert = cert;
             m_tlsKey = key;
+            m_tlsEnabled = true;
             m_certFingerprint = QString::fromLatin1(
                 QCryptographicHash::hash(cert.toDer(), QCryptographicHash::Sha256).toHex());
 
@@ -1196,6 +1203,13 @@ void IdeCompanion::regenerateTlsCertificate()
     m_pinSaltHex = generateRandomHex(16);
     persistPin(m_pairingPin, m_pinSaltHex);
     cleanseSessionsAndChallenges();
+    if (m_tlsCert.isNull() || m_tlsKey.isNull() || m_certFingerprint.isEmpty()) {
+        m_tlsEnabled = false;
+        m_listening = false;
+        m_statusText = tr("Erro TLS: falha ao renovar o certificado. O servidor permanece parado por segurança.");
+        emit stateChanged();
+        return;
+    }
     if (wasListening && m_enabled) {
         startServerOnPort(oldPort > 0 ? oldPort : kIdeCompanionPort,
                           m_networkScope == kScopeLoopbackOnly ? QHostAddress::LocalHost : QHostAddress::Any);
@@ -1331,11 +1345,26 @@ bool IdeCompanion::startServerOnPort(quint16 port, const QHostAddress& bindAddre
     if (m_server != nullptr) {
         return m_listening;
     }
-    if (m_tlsEnabled && (m_tlsCert.isNull() || m_tlsKey.isNull())) {
+    if (!QSslSocket::supportsSsl()) {
+        m_listening = false;
+        m_tlsEnabled = false;
+        m_statusText = tr("Erro TLS: suporte SSL/TLS indisponível. O servidor não foi iniciado em texto simples.");
+        emit stateChanged();
+        return false;
+    }
+    if (m_tlsCert.isNull() || m_tlsKey.isNull() || m_certFingerprint.isEmpty()) {
         loadOrCreateTlsIdentity(true);
     }
+    if (m_tlsCert.isNull() || m_tlsKey.isNull() || m_certFingerprint.isEmpty()) {
+        m_listening = false;
+        m_tlsEnabled = false;
+        m_statusText = tr("Erro TLS: falha ao gerar ou carregar certificado/chave privada. O servidor não foi iniciado em texto simples.");
+        emit stateChanged();
+        return false;
+    }
 
-    m_server = new IdeTlsServer(m_tlsEnabled, m_tlsCert, m_tlsKey, this);
+    m_tlsEnabled = true;
+    m_server = new IdeTlsServer(m_tlsCert, m_tlsKey, this);
     connect(m_server, &QTcpServer::newConnection, this, &IdeCompanion::handleNewConnection);
 
     if (m_server->listen(bindAddress, port)) {
@@ -1343,10 +1372,8 @@ bool IdeCompanion::startServerOnPort(quint16 port, const QHostAddress& bindAddre
         const QString scopeLabel = (m_networkScope == kScopeLoopbackOnly || bindAddress.isLoopback())
             ? tr("Apenas local")
             : tr("LAN + Tailscale");
-        m_statusText = m_tlsEnabled
-            ? tr("Ativo em TLS 1.2+ porta %1 · %2 · PBKDF2 + HMAC-SHA256.")
-                  .arg(m_server->serverPort()).arg(scopeLabel)
-            : tr("Ativo em modo de teste porta %1.").arg(m_server->serverPort());
+        m_statusText = tr("Ativo em TLS 1.2+ porta %1 · %2 · PBKDF2 + HMAC-SHA256.")
+                           .arg(m_server->serverPort()).arg(scopeLabel);
     } else {
         m_listening = false;
         m_statusText = tr("Falha ao abrir porta TCP %1: %2")
@@ -1497,6 +1524,12 @@ void IdeCompanion::handleNewConnection()
     while (m_server && m_server->hasPendingConnections()) {
         QTcpSocket* socket = m_server->nextPendingConnection();
         if (!socket) {
+            continue;
+        }
+        // Defense in depth: refuse any non-TLS socket unconditionally.
+        if (qobject_cast<QSslSocket*>(socket) == nullptr) {
+            socket->abort();
+            socket->deleteLater();
             continue;
         }
 
