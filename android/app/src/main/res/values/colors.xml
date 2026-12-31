@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Moonlight Ultimate palette, matching the desktop client's dark
-         Material theme: deep blue-black surfaces with a cyan accent.
-         See ULTIMATE.md at the android/ project root. -->
-    <color name="ultimate_background">#0D1721</color>
-    <color name="ultimate_surface">#12202E</color>
-    <color name="ultimate_accent">#35D6E8</color>
-    <color name="ultimate_muted">#91A8B8</color>
-    <color name="ultimate_online">#27C58B</color>
+    <!-- Luar Play unified palette (Luar Sunset default, shared with Desktop). -->
+    <color name="ultimate_background">#120B0F</color>
+    <color name="ultimate_surface">#21161C</color>
+    <color name="ultimate_accent">#F5A64B</color>
+    <color name="ultimate_muted">#BCA7B0</color>
+    <color name="ultimate_online">#4ADE80</color>
 </resources>

@@ -2,12 +2,19 @@ package com.limelight.utils;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.UiModeManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -28,6 +35,7 @@ import com.limelight.computers.ComputerDatabaseManager;
  * Shares exact color tokens with Luar Play Desktop (Qt/QML) and Web.
  */
 public final class LuarTheme {
+    public static final String THEME_SUNSET = "sunset";
     public static final String THEME_CRIMSON = "crimson";
     public static final String THEME_LUAR = "luar";
     public static final String THEME_OBSIDIAN = "obsidian";
@@ -37,6 +45,7 @@ public final class LuarTheme {
     private static final String PREFS_NAME = "luar_play_ui";
     private static final String KEY_THEME_ID = "theme_id";
     private static final String KEY_MIGRATED_CRIMSON_V27 = "migrated_crimson_v27";
+    private static final String KEY_MIGRATED_SUNSET_V34 = "migrated_sunset_v34";
     private static final String KEY_LAST_SEEN_VERSION = "last_seen_version";
 
     public static final class Palette {
@@ -82,6 +91,14 @@ public final class LuarTheme {
         }
     }
 
+    private static final Palette PALETTE_SUNSET = new Palette(
+            THEME_SUNSET, false,
+            0xFF120B0F, 0xFF1A1116, 0xFF21161C, 0xFF2E1F27,
+            0xFF34232C, 0xFF4E3643,
+            0xFFFBF5EE, 0xFFBCA7B0, 0xFF86707A,
+            0xFFF5A64B, 0xFF160D0B,
+            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185);
+
     private static final Palette PALETTE_CRIMSON = new Palette(
             THEME_CRIMSON, false,
             0xFF0B0B0D, 0xFF111114, 0xFF16161B, 0xFF222229,
@@ -126,23 +143,27 @@ public final class LuarTheme {
     }
 
     public static String[] themeIds() {
-        return new String[] { THEME_CRIMSON, THEME_LUAR, THEME_OBSIDIAN, THEME_EMBER, THEME_PAPER };
+        return new String[] { THEME_SUNSET, THEME_CRIMSON, THEME_LUAR, THEME_OBSIDIAN, THEME_EMBER, THEME_PAPER };
     }
 
     public static String normalizeThemeId(String raw) {
         if (raw == null) {
-            return THEME_CRIMSON;
+            return THEME_SUNSET;
         }
         String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
-        if (THEME_LUAR.equals(lower) || THEME_OBSIDIAN.equals(lower)
-                || THEME_EMBER.equals(lower) || THEME_PAPER.equals(lower)) {
+        if (THEME_CRIMSON.equals(lower) || THEME_LUAR.equals(lower)
+                || THEME_OBSIDIAN.equals(lower) || THEME_EMBER.equals(lower)
+                || THEME_PAPER.equals(lower)) {
             return lower;
         }
-        return THEME_CRIMSON;
+        return THEME_SUNSET;
     }
 
     public static Palette paletteFor(String rawId) {
         String id = normalizeThemeId(rawId);
+        if (THEME_CRIMSON.equals(id)) {
+            return PALETTE_CRIMSON;
+        }
         if (THEME_LUAR.equals(id)) {
             return PALETTE_LUAR;
         }
@@ -155,11 +176,14 @@ public final class LuarTheme {
         if (THEME_PAPER.equals(id)) {
             return PALETTE_PAPER;
         }
-        return PALETTE_CRIMSON;
+        return PALETTE_SUNSET;
     }
 
     public static String displayName(Context ctx, String rawId) {
         String id = normalizeThemeId(rawId);
+        if (THEME_CRIMSON.equals(id)) {
+            return ctx.getString(R.string.ultimate_theme_crimson);
+        }
         if (THEME_LUAR.equals(id)) {
             return ctx.getString(R.string.ultimate_theme_luar);
         }
@@ -172,23 +196,95 @@ public final class LuarTheme {
         if (THEME_PAPER.equals(id)) {
             return ctx.getString(R.string.ultimate_theme_paper);
         }
-        return ctx.getString(R.string.ultimate_theme_crimson);
+        return ctx.getString(R.string.ultimate_theme_sunset);
     }
 
     public static String getThemeId(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String stored = sp.getString(KEY_THEME_ID, "");
-        if (!sp.getBoolean(KEY_MIGRATED_CRIMSON_V27, false)) {
-            String next = (stored == null || stored.trim().isEmpty() || THEME_LUAR.equalsIgnoreCase(stored.trim()))
-                    ? THEME_CRIMSON
-                    : normalizeThemeId(stored);
+        if (!sp.getBoolean(KEY_MIGRATED_SUNSET_V34, false)) {
+            String trimmed = stored == null ? "" : stored.trim();
+            String next = (trimmed.isEmpty()
+                    || THEME_LUAR.equalsIgnoreCase(trimmed)
+                    || THEME_CRIMSON.equalsIgnoreCase(trimmed))
+                    ? THEME_SUNSET
+                    : normalizeThemeId(trimmed);
             sp.edit()
                     .putString(KEY_THEME_ID, next)
                     .putBoolean(KEY_MIGRATED_CRIMSON_V27, true)
+                    .putBoolean(KEY_MIGRATED_SUNSET_V34, true)
                     .apply();
             return next;
         }
         return normalizeThemeId(stored);
+    }
+
+    public static boolean isTelevision(Context ctx) {
+        if (ctx == null) {
+            return false;
+        }
+        try {
+            UiModeManager uiModeManager = (UiModeManager) ctx.getSystemService(Context.UI_MODE_SERVICE);
+            if (uiModeManager != null
+                    && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
+                return true;
+            }
+            PackageManager pm = ctx.getPackageManager();
+            return pm != null && pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** Creates a pill drawable with a high-contrast D-Pad focus ring for TV Box / Android TV. */
+    public static Drawable createFocusablePill(int fillColor, int borderColor,
+                                               int focusBorderColor, float radiusPx,
+                                               int borderPx, int focusBorderPx) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setShape(GradientDrawable.RECTANGLE);
+        focused.setCornerRadius(radiusPx);
+        focused.setColor(fillColor == Color.TRANSPARENT ? 0x33FFFFFF : fillColor);
+        focused.setStroke(Math.max(2, focusBorderPx), focusBorderColor);
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setCornerRadius(radiusPx);
+        pressed.setColor(fillColor == Color.TRANSPARENT ? 0x26FFFFFF : fillColor);
+        pressed.setStroke(Math.max(2, focusBorderPx), focusBorderColor);
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setShape(GradientDrawable.RECTANGLE);
+        normal.setCornerRadius(radiusPx);
+        normal.setColor(fillColor);
+        normal.setStroke(Math.max(1, borderPx), borderColor);
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_focused }, focused);
+        states.addState(new int[] { android.R.attr.state_pressed }, pressed);
+        states.addState(new int[] {}, normal);
+        return states;
+    }
+
+    public static GradientDrawable createHeroSunsetBackground(Palette p, float radiusPx, int borderPx) {
+        int[] colors;
+        if (THEME_SUNSET.equals(p.id)) {
+            colors = new int[] { 0xFF3B1531, 0xFFA63A46, 0xFFEC8142 };
+        } else if (THEME_CRIMSON.equals(p.id)) {
+            colors = new int[] { 0xFF250D14, 0xFF7B1A26, 0xFF301218 };
+        } else if (THEME_EMBER.equals(p.id)) {
+            colors = new int[] { 0xFF2D1247, 0xFF7A2D66, 0xFF3B1C54 };
+        } else if (THEME_OBSIDIAN.equals(p.id)) {
+            colors = new int[] { 0xFF18181C, 0xFF26262E, 0xFF121215 };
+        } else if (THEME_PAPER.equals(p.id)) {
+            colors = new int[] { 0xFF3F2138, 0xFF9F4754, 0xFFE8934E };
+        } else {
+            colors = new int[] { 0xFF0C2133, 0xFF1B4E6B, 0xFF12202E };
+        }
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(radiusPx);
+        bg.setStroke(Math.max(1, borderPx), p.borderStrong);
+        return bg;
     }
 
     public static void setThemeId(Context ctx, String themeId) {

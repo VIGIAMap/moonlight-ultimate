@@ -938,19 +938,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         LuarTheme.Palette p = LuarTheme.current(this);
         View card = findViewById(R.id.ultimateHeroCard);
         if (card != null) {
-            int heroStart = LuarTheme.THEME_CRIMSON.equals(p.id) ? 0xFF2B1115
-                    : (LuarTheme.THEME_EMBER.equals(p.id) ? 0xFF3B1C54 : p.surfaceHover);
-            GradientDrawable bg = new GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[] { heroStart, p.surface });
-            bg.setShape(GradientDrawable.RECTANGLE);
-            bg.setCornerRadius(dpToPx(12));
-            bg.setStroke(Math.max(1, dpToPx(1)), p.borderStrong);
-            card.setBackground(bg);
+            card.setBackground(LuarTheme.createHeroSunsetBackground(p, dpToPx(16), dpToPx(1)));
         }
         View accentBar = findViewById(R.id.ultimateHeroAccentBar);
         if (accentBar != null) {
             accentBar.setBackgroundColor(p.accent);
+            accentBar.setVisibility(View.GONE);
         }
         int[] tickIds = new int[] {
                 R.id.ultimateComputersTick,
@@ -965,7 +958,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
         TextView heroTitle = findViewById(R.id.ultimateHeroTitle);
         if (heroTitle != null) {
-            heroTitle.setTextColor(p.fg);
+            heroTitle.setTextColor(0xFFFBF5EE);
         }
         TextView heroSpec = findViewById(R.id.ultimateHeroSpecText);
         if (heroSpec != null) {
@@ -978,17 +971,21 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     this, LuarControllerPrompts.getEffectiveStyle(this));
             heroSpec.setText(getString(R.string.ultimate_hero_spec_format,
                     resShort, cfg.fps, mbps, promptLabel));
-            heroSpec.setTextColor(p.fgMuted);
+            heroSpec.setTextColor(0xFFEADCE2);
         }
+        int focusRing = LuarTheme.THEME_PAPER.equals(p.id) ? 0xFF160D0B : 0xFFFBF5EE;
         TextView scanBtn = findViewById(R.id.ultimateHeroScanQrButton);
         if (scanBtn != null) {
-            scanBtn.setBackground(createThemePill(p.accent, p.accent));
-            scanBtn.setTextColor(p.accentFg);
+            // Signature Vodka cream-white primary pill with strong TV D-Pad focus ring
+            scanBtn.setBackground(LuarTheme.createFocusablePill(
+                    0xFFF7F1E8, 0xFFF7F1E8, p.accent, dpToPx(22), dpToPx(1), dpToPx(3)));
+            scanBtn.setTextColor(0xFF160D0B);
         }
         TextView invBtn = findViewById(R.id.ultimateHeroInviteButton);
         if (invBtn != null) {
-            invBtn.setBackground(createThemePill(Color.TRANSPARENT, p.borderStrong));
-            invBtn.setTextColor(p.fg);
+            invBtn.setBackground(LuarTheme.createFocusablePill(
+                    0x55120B0F, 0x99FBF5EE, focusRing, dpToPx(22), dpToPx(1), dpToPx(3)));
+            invBtn.setTextColor(0xFFFBF5EE);
         }
     }
 
@@ -1077,13 +1074,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         return presetId;
     }
 
-    private GradientDrawable createThemePill(int fillColor, int strokeColor) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setShape(GradientDrawable.RECTANGLE);
-        drawable.setCornerRadius(dpToPx(20));
-        drawable.setColor(fillColor);
-        drawable.setStroke(Math.max(1, dpToPx(1)), strokeColor);
-        return drawable;
+    private android.graphics.drawable.Drawable createThemePill(int fillColor, int strokeColor) {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        int focusColor = p.isLight ? 0xFF160D0B : 0xFFFBF5EE;
+        return LuarTheme.createFocusablePill(fillColor, strokeColor, focusColor,
+                dpToPx(20), Math.max(1, dpToPx(1)), Math.max(2, dpToPx(3)));
     }
 
     private void updateQuickPresetChips() {
@@ -1176,6 +1171,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         updateQuickPresetChips();
         updateControllerPromptPill();
         updateHeroCard();
+        if (LuarTheme.isTelevision(this) && getCurrentFocus() == null) {
+            View firstFocus = findViewById(R.id.ultimateHeroInviteButton);
+            if (firstFocus != null && firstFocus.getVisibility() == View.VISIBLE) {
+                firstFocus.requestFocus();
+            }
+        }
     }
 
     @Override
