@@ -742,6 +742,7 @@ public final class LuarIdeClient {
                         || "invalid_signature".equals(errCode)
                         || "invalid_challenge".equals(errCode)
                         || "challenge_expired".equals(errCode)
+                        || "cert_pin_mismatch".equals(errCode)
                         || "cert_untrusted_first_use".equals(errCode);
                 return new StatusResult(false, isAuth, errCode, 0, false, retry,
                         "HTTP " + resp.code,
@@ -804,6 +805,7 @@ public final class LuarIdeClient {
             boolean isAuth = resp.code == 401 || resp.code == 429
                     || "invalid_pin".equals(errCode)
                     || "invalid_signature".equals(errCode)
+                    || "cert_pin_mismatch".equals(errCode)
                     || "cert_untrusted_first_use".equals(errCode);
             return new ActionResult(false, isAuth, errCode, "", retry, "HTTP " + resp.code,
                     new ArrayList<WindowEntry>(), resp.peerCertFingerprint);
