@@ -22,13 +22,15 @@ void check(bool condition, const char* expr, int line)
 
 static void testThemeNormalization()
 {
+    CHECK(LuarUtils::normalizeThemeId(QStringLiteral("sunset")) == QStringLiteral("sunset"));
+    CHECK(LuarUtils::normalizeThemeId(QStringLiteral("SUNSET")) == QStringLiteral("sunset"));
     CHECK(LuarUtils::normalizeThemeId(QStringLiteral("crimson")) == QStringLiteral("crimson"));
     CHECK(LuarUtils::normalizeThemeId(QStringLiteral("LUAR")) == QStringLiteral("luar"));
     CHECK(LuarUtils::normalizeThemeId(QStringLiteral("  Obsidian ")) == QStringLiteral("obsidian"));
     CHECK(LuarUtils::normalizeThemeId(QStringLiteral("ember")) == QStringLiteral("ember"));
     CHECK(LuarUtils::normalizeThemeId(QStringLiteral("Paper")) == QStringLiteral("paper"));
-    CHECK(LuarUtils::normalizeThemeId(QStringLiteral("unknown")) == QStringLiteral("crimson"));
-    CHECK(LuarUtils::normalizeThemeId(QString()) == QStringLiteral("crimson"));
+    CHECK(LuarUtils::normalizeThemeId(QStringLiteral("unknown")) == QStringLiteral("sunset"));
+    CHECK(LuarUtils::normalizeThemeId(QString()) == QStringLiteral("sunset"));
 }
 
 static void testOverlayCornerAndPins()

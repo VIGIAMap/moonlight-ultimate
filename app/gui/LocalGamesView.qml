@@ -67,9 +67,9 @@ Flickable {
 
     Column {
         id: contentColumn
-        width: Math.min(parent.width - 40, 980)
-        x: 20
-        y: 16
+        width: Math.min(parent.width - 56, 1080)
+        x: Math.max(28, Math.floor((parent.width - width) / 2))
+        y: 20
         spacing: 14
 
         // Card 1: Scanner & Sunshine Sync

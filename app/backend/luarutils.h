@@ -25,13 +25,14 @@ inline QString normalizeOverlayCorner(const QString& raw)
 inline QString normalizeThemeId(const QString& raw)
 {
     const QString lower = raw.trimmed().toLower();
-    if (lower == QLatin1String("luar") ||
+    if (lower == QLatin1String("crimson") ||
+        lower == QLatin1String("luar") ||
         lower == QLatin1String("obsidian") ||
         lower == QLatin1String("ember") ||
         lower == QLatin1String("paper")) {
         return lower;
     }
-    return QStringLiteral("crimson");
+    return QStringLiteral("sunset");
 }
 
 inline bool constantTimeEquals(const QByteArray& a, const QByteArray& b)

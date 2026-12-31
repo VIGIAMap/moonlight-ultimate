@@ -565,7 +565,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#1C3443" />
+            android:background="#34232C" />
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="62dp"

@@ -17,9 +17,9 @@ CenteredGridView {
     id: pcGrid
     focus: true
     activeFocusOnTab: true
-    topMargin: 20
-    bottomMargin: 5
-    cellWidth: 310; cellHeight: 330;
+    topMargin: 8
+    bottomMargin: 16
+    cellWidth: 280; cellHeight: 196;
     objectName: qsTr("Computers")
 
     Component.onCompleted: {
@@ -121,95 +121,146 @@ CenteredGridView {
     model: computerModel
 
     delegate: NavigableItemDelegate {
-        width: 300; height: 320;
+        width: 266; height: 182;
         grid: pcGrid
 
         property alias pcContextMenu : pcContextMenuLoader.item
 
-        Image {
-            id: pcIcon
-            anchors.horizontalCenter: parent.horizontalCenter
-            source: "qrc:/res/desktop_windows-48px.svg"
-            sourceSize {
-                width: 150
-                height: 150
-            }
-        }
-
-        Image {
-            // TODO: Tooltip
-            id: stateIcon
-            anchors.horizontalCenter: pcIcon.horizontalCenter
-            anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: !model.online ? -18 : -16
-            visible: !model.statusUnknown && (!model.online || !model.paired)
-            source: !model.online ? "qrc:/res/warning_FILL1_wght300_GRAD200_opsz24.svg" : "qrc:/res/baseline-lock-24px.svg"
-            sourceSize {
-                width: !model.online ? 75 : 70
-                height: !model.online ? 75 : 70
-            }
-        }
-
-        BusyIndicator {
-            id: statusUnknownSpinner
-            anchors.horizontalCenter: pcIcon.horizontalCenter
-            anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: -15
-            width: 75
-            height: 75
-            visible: model.statusUnknown
-            running: visible
-        }
-
-        Label {
-            id: pcNameText
-            text: model.name
-
-            width: parent.width - 28
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: pcIcon.bottom
-            anchors.topMargin: 8
-            anchors.bottom: pcStatusBadge.top
-            anchors.bottomMargin: 6
-            font.pointSize: 18
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideRight
-            color: luarTheme.fg
-        }
-
-        Rectangle {
-            id: pcStatusBadge
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
-            width: pcStatusText.implicitWidth + 26
-            height: 28
+        background: Rectangle {
             radius: 14
-            color: luarTheme.surface
-            border.width: 1
-            border.color: model.statusUnknown ? luarTheme.borderStrong : (model.online ? luarTheme.ok : luarTheme.borderStrong)
+            color: (parent.hovered || parent.highlighted) ? luarTheme.surfaceHover : luarTheme.surface
+            border.width: (parent.hovered || parent.highlighted) ? 2 : 1
+            border.color: (parent.hovered || parent.highlighted)
+                          ? luarTheme.accent
+                          : (model.online && model.paired ? luarTheme.borderStrong : luarTheme.border)
+        }
 
-            Row {
-                anchors.centerIn: parent
-                spacing: 7
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
 
                 Rectangle {
-                    width: 7
-                    height: 7
-                    radius: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: model.statusUnknown ? luarTheme.fgSubtle : (model.online ? luarTheme.ok : luarTheme.fgSubtle)
+                    width: 48
+                    height: 48
+                    radius: 12
+                    color: model.online
+                           ? (model.paired ? "#1A4ADE80" : "#1AF5A64B")
+                           : luarTheme.bgElevated
+                    border.width: 1
+                    border.color: model.online
+                                  ? (model.paired ? luarTheme.ok : luarTheme.warn)
+                                  : luarTheme.borderStrong
+
+                    Image {
+                        id: pcIcon
+                        anchors.centerIn: parent
+                        source: !model.statusUnknown && !model.paired && model.online
+                                ? "qrc:/res/baseline-lock-24px.svg"
+                                : (!model.statusUnknown && !model.online
+                                   ? "qrc:/res/warning_FILL1_wght300_GRAD200_opsz24.svg"
+                                   : "qrc:/res/desktop_windows-48px.svg")
+                        sourceSize { width: 24; height: 24 }
+                        visible: !model.statusUnknown
+                        opacity: model.online ? 0.95 : 0.65
+                    }
+
+                    BusyIndicator {
+                        anchors.centerIn: parent
+                        width: 26
+                        height: 26
+                        visible: model.statusUnknown
+                        running: visible
+                    }
                 }
 
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        id: pcNameText
+                        Layout.fillWidth: true
+                        text: model.name
+                        font.pixelSize: 16
+                        font.bold: true
+                        elide: Text.ElideRight
+                        color: luarTheme.fg
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: model.online
+                              ? (model.paired ? qsTr("Pronto para ligar") : qsTr("Requer emparelhamento"))
+                              : qsTr("Offline")
+                        font.pixelSize: 11
+                        color: luarTheme.fgMuted
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    id: pcStatusBadge
+                    height: 26
+                    radius: 13
+                    implicitWidth: pcStatusText.implicitWidth + 22
+                    color: model.statusUnknown
+                           ? luarTheme.bgElevated
+                           : (model.online
+                              ? (model.paired ? "#1A4ADE80" : "#1AF5A64B")
+                              : luarTheme.bgElevated)
+                    border.width: 1
+                    border.color: model.statusUnknown
+                                  ? luarTheme.borderStrong
+                                  : (model.online
+                                     ? (model.paired ? luarTheme.ok : luarTheme.warn)
+                                     : luarTheme.borderStrong)
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Rectangle {
+                            width: 7; height: 7; radius: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: model.statusUnknown
+                                   ? luarTheme.fgSubtle
+                                   : (model.online
+                                      ? (model.paired ? luarTheme.ok : luarTheme.warn)
+                                      : luarTheme.fgSubtle)
+                        }
+
+                        Label {
+                            id: pcStatusText
+                            text: model.statusUnknown ? qsTr("A verificar") :
+                                  (model.online ? (model.paired ? qsTr("Online") : qsTr("Emparelhar")) : qsTr("Offline"))
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: model.online
+                                   ? (model.paired ? luarTheme.ok : luarTheme.warn)
+                                   : luarTheme.fgMuted
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
                 Label {
-                    id: pcStatusText
-                    text: model.statusUnknown ? qsTr("Checking") :
-                          (model.online ? (model.paired ? qsTr("Ready to stream") : qsTr("Pair required")) : qsTr("Offline"))
-                    font.pointSize: 10
-                    color: model.online ? luarTheme.ok : luarTheme.fgMuted
+                    text: model.online ? "→" : "⋯"
+                    color: (parent.parent.parent.hovered || parent.parent.parent.highlighted) ? luarTheme.accent : luarTheme.fgSubtle
+                    font.pixelSize: 15
+                    font.bold: true
                 }
             }
         }
