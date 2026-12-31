@@ -2045,12 +2045,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             @Override
             public void onComplete(LuarIdeClient.StatusResult result) {
                 if (!result.ok) {
+                    if ("cert_untrusted_first_use".equals(result.errorCode)
+                            && LuarIdeProtocol.isValidSha256Hex(result.observedFingerprint)) {
+                        showConfirmFirstTrustDialog(result.observedFingerprint, pickWindows);
+                        return;
+                    }
                     Toast.makeText(Game.this,
                             resolveIdeErrorMessage(result.errorCode, result.authError, result.retryAfterSec),
                             Toast.LENGTH_LONG).show();
                     if (result.authError
                             && !"locked_out".equals(result.errorCode)
                             && !"cert_pin_mismatch".equals(result.errorCode)
+                            && !"cert_untrusted_first_use".equals(result.errorCode)
                             && !"legacy_v1_disabled".equals(result.errorCode)
                             && !"host_not_private".equals(result.errorCode)) {
                         showIdePinDialog(null);
@@ -2066,7 +2072,30 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         });
     }
 
+    private void showConfirmFirstTrustDialog(final String fingerprintHex, final boolean pickWindows) {
+        String shortFp = LuarIdeProtocol.formatFingerprintShort(fingerprintHex);
+        String fullFp = LuarIdeProtocol.formatFingerprintForVerification(fingerprintHex);
+        String message = getString(R.string.ultimate_ide_first_trust_message, shortFp, fullFp);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ultimate_ide_first_trust_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.ultimate_ide_first_trust_confirm,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                new LuarIdeSecureStore(Game.this).setPinnedFingerprint(pcUuid, fingerprintHex);
+                                LuarIdeClient.clearSessionForHost(ideHostAddress);
+                                requestIdeCompanionList(pickWindows);
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private String resolveIdeErrorMessage(String errorCode, boolean authError, int retryAfterSec) {
+        if ("cert_untrusted_first_use".equals(errorCode)) {
+            return getString(R.string.ultimate_ide_err_first_trust_required);
+        }
         if ("elevated_window_requires_admin".equals(errorCode)) {
             return getString(R.string.ultimate_ide_err_elevated);
         }

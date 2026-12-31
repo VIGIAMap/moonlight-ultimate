@@ -51,6 +51,7 @@ public class LuarIdeClientTest {
         final Map<String, String> pins = new HashMap<>();
         final Map<String, Integer> minProtos = new HashMap<>();
         boolean allowLegacyV1 = false;
+        boolean requireExplicitFirstTrust = false;
 
         @Override
         public String getPinnedFingerprint(String hostKey) {
@@ -84,6 +85,11 @@ public class LuarIdeClientTest {
         @Override
         public boolean isLegacyV1ExplicitlyAllowed() {
             return allowLegacyV1;
+        }
+
+        @Override
+        public boolean isExplicitFirstTrustRequired() {
+            return requireExplicitFirstTrust;
         }
     }
 

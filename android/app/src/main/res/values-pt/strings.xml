@@ -406,7 +406,12 @@ Internet disponível: %2$s
     <string name="ultimate_ide_err_not_installed">Esse IDE não está instalado no PC Host.</string>
     <string name="ultimate_ide_err_protocol_upgrade">O PC exige o Protocolo v2. Atualize o Luar Play Desktop ou ative a compatibilidade v1 no Host.</string>
     <string name="ultimate_ide_err_network_not_allowed">Ligação recusada: o Modo IDE aceita apenas endereços LAN, Tailscale ou loopback.</string>
-    <string name="ultimate_ide_err_locked_out">Demasiadas tentativas de PIN incorretas. Aguarde 60 segundos e tente novamente.</string>
+    <string name="ultimate_ide_err_locked_out">Demasiadas tentativas de PIN incorretas. Aguarde %1$d segundos e tente novamente.</string>
+    <string name="ultimate_ide_err_cert_mismatch">Certificado TLS diferente! O certificado do PC mudou. Confirme a fingerprint nas definições do Host antes de repor a confiança.</string>
+    <string name="ultimate_ide_err_first_trust_required">A primeira ligação exige confirmar a fingerprint TLS do PC antes de enviar o PIN.</string>
+    <string name="ultimate_ide_first_trust_title">Confirmar Fingerprint TLS do PC</string>
+    <string name="ultimate_ide_first_trust_message">Nenhum PIN foi enviado ainda.\n\nCompare esta fingerprint SHA-256 com o Luar Play Desktop → Partilhar PC → IDE Companion:\n\nPrefixo: %1$s\n\nSHA-256 completo:\n%2$s\n\nConfirme apenas se coincidir exatamente com o seu PC.</string>
+    <string name="ultimate_ide_first_trust_confirm">Confirmar e Confiar</string>
     <string name="ultimate_ide_running_suffix"> (Em execução)</string>
     <string name="ultimate_ide_focused_existing">Alternado para %1$s já aberto</string>
     <string name="ultimate_ide_mode_pref_title">Modo IDE &amp; Janelas (Experimental)</string>
