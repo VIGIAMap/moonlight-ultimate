@@ -32,12 +32,27 @@ public class LuarThemeTest {
             assertEquals(id, p.id);
             assertNotEquals("accent and accentFg must differ for " + id, p.accent, p.accentFg);
             assertNotEquals("bg and fg must differ for " + id, p.bg, p.fg);
+            assertNotEquals("ctaLight and ctaLightFg must differ for " + id, p.ctaLight, p.ctaLightFg);
+            assertNotEquals("topGradStart and topGradEnd must differ for " + id, p.topGradStart, p.topGradEnd);
+            assertNotEquals("heroSkyTop and heroSkyLow must differ for " + id, p.heroSkyTop, p.heroSkyLow);
         }
-        assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_SUNSET).isLight);
+        // Desktop v6.2.0-ultimate.22 exact parity checks
+        LuarTheme.Palette sunset = LuarTheme.paletteFor(LuarTheme.THEME_SUNSET);
+        assertEquals(0xFF120B0F, sunset.bg);
+        assertEquals(0xFFF5A64B, sunset.accent);
+        assertEquals(0xFF441731, sunset.topGradStart);
+        assertEquals(0xFFFCE9AE, sunset.heroSun);
+
+        LuarTheme.Palette paper = LuarTheme.paletteFor(LuarTheme.THEME_PAPER);
+        assertEquals(0xFFF4F1EC, paper.bg);
+        assertEquals(0xFFC26D1F, paper.accent);
+        assertEquals(0xFF1B1418, paper.ctaLight);
+
+        assertFalse(sunset.isLight);
         assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_CRIMSON).isLight);
         assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_LUAR).isLight);
         assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_OBSIDIAN).isLight);
         assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_EMBER).isLight);
-        assertTrue(LuarTheme.paletteFor(LuarTheme.THEME_PAPER).isLight);
+        assertTrue(paper.isLight);
     }
 }

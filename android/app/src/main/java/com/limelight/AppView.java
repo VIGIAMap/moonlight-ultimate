@@ -18,6 +18,7 @@ import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
@@ -361,6 +362,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         // Lift the bottom nav above the system navigation bar (edge-to-edge).
         applyBottomNavInsets();
+        applyActiveTheme();
 
         // Moonlight Ultimate bottom navigation: Home returns to the PC list,
         // Settings/Add PC open the same screens as on PcView.
@@ -470,9 +472,47 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         bottomNav.requestApplyInsets();
     }
 
+    private void applyActiveTheme() {
+        LuarTheme.Palette p = LuarTheme.current(this);
+        LuarTheme.applyWindowChrome(this, p);
+        float d = getResources().getDisplayMetrics().density;
+
+        View topBar = findViewById(R.id.ultimateAppTopBar);
+        if (topBar != null) {
+            topBar.setBackground(LuarTheme.createTopBarBackground(p));
+            UiHelper.applyStatusBarPadding(topBar);
+        }
+        TextView title = findViewById(R.id.appListText);
+        if (title != null) {
+            title.setTextColor(p.fg);
+        }
+        View refreshBtn = findViewById(R.id.ultimateAppRefreshButton);
+        if (refreshBtn instanceof TextView) {
+            refreshBtn.setBackground(LuarTheme.createFocusablePill(
+                    p.surface, p.borderStrong, p.accent, 20f * d, Math.max(1, Math.round(d)), Math.max(2, Math.round(2.5f * d))));
+            ((TextView) refreshBtn).setTextColor(p.accent);
+        }
+        android.widget.EditText search = findViewById(R.id.appSearchInput);
+        if (search != null) {
+            search.setBackground(LuarTheme.createFocusableCard(
+                    p, 14f * d, Math.max(1, Math.round(d)), Math.max(2, Math.round(2f * d))));
+            search.setTextColor(p.fg);
+            search.setHintTextColor(p.fgSubtle);
+        }
+        View divider = findViewById(R.id.ultimateAppBottomDivider);
+        if (divider != null) {
+            divider.setBackgroundColor(p.border);
+        }
+        View bottomNav = findViewById(R.id.ultimateBottomNav);
+        if (bottomNav != null) {
+            bottomNav.setBackgroundColor(p.bgElevated);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        applyActiveTheme();
 
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);

@@ -28,6 +28,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
+import com.limelight.ui.LuarSunsetHeroView;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
@@ -38,6 +39,7 @@ import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
+import com.limelight.utils.UltimateUpdateChecker;
 import com.limelight.utils.UltimateUpdateHelper;
 
 import android.app.Activity;
@@ -71,6 +73,7 @@ import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 import android.database.DataSetObserver;
@@ -235,6 +238,90 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 @Override
                 public void onClick(View v) {
                     openJoinInviteDialogWithQr();
+                }
+            });
+        }
+
+        View topBar = findViewById(R.id.ultimateTopBar);
+        if (topBar != null) {
+            UiHelper.applyStatusBarPadding(topBar);
+        }
+
+        View themeButton = findViewById(R.id.ultimateThemeButton);
+        if (themeButton != null) {
+            themeButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    LuarTheme.showThemePickerDialog(PcView.this, new Runnable() {
+                        @Override
+                        public void run() {
+                            applyActiveTheme();
+                        }
+                    });
+                }
+            });
+        }
+
+        View heroPlayButton = findViewById(R.id.ultimateHeroPlayButton);
+        if (heroPlayButton != null) {
+            heroPlayButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    triggerPrimaryPlayAction();
+                }
+            });
+        }
+
+        View footerPlayButton = findViewById(R.id.ultimateFooterPlayButton);
+        if (footerPlayButton != null) {
+            footerPlayButton.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    triggerPrimaryPlayAction();
+                }
+            });
+        }
+
+        TextView footerVersionPill = findViewById(R.id.ultimateFooterVersionPill);
+        if (footerVersionPill != null) {
+            footerVersionPill.setText("v" + BuildConfig.VERSION_NAME);
+            footerVersionPill.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Toast.makeText(PcView.this, R.string.ultimate_update_checking, Toast.LENGTH_SHORT).show();
+                    UltimateUpdateChecker.checkLatestAndroidRelease(BuildConfig.VERSION_NAME,
+                            new UltimateUpdateChecker.Callback() {
+                                @Override
+                                public void onResult(final UltimateUpdateChecker.UpdateInfo info) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (isFinishing()) {
+                                                return;
+                                            }
+                                            if (info.updateAvailable) {
+                                                UltimateUpdateHelper.showUpdateDialog(PcView.this, info);
+                                            } else {
+                                                Toast.makeText(PcView.this, R.string.ultimate_update_up_to_date, Toast.LENGTH_SHORT).show();
+                                            }
+                                        }
+                                    });
+                                }
+
+                                @Override
+                                public void onError(final String message) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (!isFinishing()) {
+                                                Toast.makeText(PcView.this,
+                                                        getString(R.string.ultimate_update_error, message),
+                                                        Toast.LENGTH_SHORT).show();
+                                            }
+                                        }
+                                    });
+                                }
+                            });
                 }
             });
         }
@@ -934,11 +1021,30 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 });
     }
 
+    private void triggerPrimaryPlayAction() {
+        ComputerDetails target = (homeGamesComputer != null
+                && homeGamesComputer.state == ComputerDetails.State.ONLINE
+                && homeGamesComputer.pairState == PairState.PAIRED)
+                ? homeGamesComputer
+                : findFirstOnlinePairedPc();
+        if (target != null) {
+            doAppList(target, false, false);
+            return;
+        }
+        Toast.makeText(this, R.string.ultimate_no_paired_pc, Toast.LENGTH_SHORT).show();
+        openJoinInviteDialogWithQr();
+    }
+
     private void updateHeroCard() {
         LuarTheme.Palette p = LuarTheme.current(this);
-        View card = findViewById(R.id.ultimateHeroCard);
-        if (card != null) {
-            card.setBackground(LuarTheme.createHeroSunsetBackground(p, dpToPx(16), dpToPx(1)));
+        View artwork = findViewById(R.id.ultimateHeroArtwork);
+        if (artwork instanceof LuarSunsetHeroView) {
+            ((LuarSunsetHeroView) artwork).setPalette(p);
+        } else {
+            View card = findViewById(R.id.ultimateHeroCard);
+            if (card != null) {
+                card.setBackground(LuarTheme.createHeroSunsetBackground(p, 0f, 0));
+            }
         }
         View accentBar = findViewById(R.id.ultimateHeroAccentBar);
         if (accentBar != null) {
@@ -956,35 +1062,88 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 tick.setBackgroundColor(p.accent);
             }
         }
+        TextView heroBadge = findViewById(R.id.ultimateHeroBadge);
+        if (heroBadge != null) {
+            heroBadge.setBackground(LuarTheme.createFocusablePill(
+                    0x77120B0F, 0x33FFFFFF, p.accent, dpToPx(16), dpToPx(1), dpToPx(2)));
+            heroBadge.setTextColor(0xFFFBF5EE);
+        }
         TextView heroTitle = findViewById(R.id.ultimateHeroTitle);
         if (heroTitle != null) {
             heroTitle.setTextColor(0xFFFBF5EE);
         }
+        PreferenceConfiguration cfg = PreferenceConfiguration.readPreferences(this);
+        String resShort = cfg.height >= 2160 ? "4K"
+                : (cfg.height >= 1440 ? "1440p"
+                : (cfg.height >= 1080 ? "1080p" : cfg.width + "×" + cfg.height));
+        int mbps = Math.max(1, Math.round(cfg.bitrate / 1000.0f));
+        String promptLabel = LuarControllerPrompts.formatPillLabel(
+                this, LuarControllerPrompts.getEffectiveStyle(this));
+        String codecLabel;
+        if (cfg.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1) {
+            codecLabel = "AV1";
+        } else if (cfg.videoFormat == PreferenceConfiguration.FormatOption.FORCE_HEVC) {
+            codecLabel = "HEVC";
+        } else if (cfg.videoFormat == PreferenceConfiguration.FormatOption.FORCE_H264) {
+            codecLabel = "H.264";
+        } else {
+            codecLabel = "Auto";
+        }
+        String hdrLabel = cfg.enableHdr ? "HDR" : "SDR";
+
         TextView heroSpec = findViewById(R.id.ultimateHeroSpecText);
         if (heroSpec != null) {
-            PreferenceConfiguration cfg = PreferenceConfiguration.readPreferences(this);
-            String resShort = cfg.height >= 2160 ? "4K"
-                    : (cfg.height >= 1440 ? "1440p"
-                    : (cfg.height >= 1080 ? "1080p" : cfg.width + "×" + cfg.height));
-            int mbps = Math.max(1, Math.round(cfg.bitrate / 1000.0f));
-            String promptLabel = LuarControllerPrompts.formatPillLabel(
-                    this, LuarControllerPrompts.getEffectiveStyle(this));
             heroSpec.setText(getString(R.string.ultimate_hero_spec_format,
                     resShort, cfg.fps, mbps, promptLabel));
             heroSpec.setTextColor(0xFFEADCE2);
         }
+
+        // Update 4-column telemetry strip (exact mirror of Desktop hero footer)
+        TextView statGraphics = findViewById(R.id.ultimateStatGraphics);
+        if (statGraphics != null) {
+            statGraphics.setText(codecLabel + " · " + hdrLabel);
+            statGraphics.setTextColor(p.fg);
+        }
+        TextView statRes = findViewById(R.id.ultimateStatRes);
+        if (statRes != null) {
+            statRes.setText(resShort + " · " + cfg.fps + " Hz");
+            statRes.setTextColor(p.fg);
+        }
+        TextView statBitrate = findViewById(R.id.ultimateStatBitrate);
+        if (statBitrate != null) {
+            statBitrate.setText(mbps + " Mbps");
+            statBitrate.setTextColor(p.fg);
+        }
+        TextView statInput = findViewById(R.id.ultimateStatInput);
+        if (statInput != null) {
+            statInput.setText(promptLabel);
+            statInput.setTextColor(p.accent);
+        }
+
+        TextView footerSummary = findViewById(R.id.ultimateFooterSummary);
+        if (footerSummary != null) {
+            footerSummary.setText(getString(R.string.ultimate_hero_title) + " · "
+                    + resShort + " · " + cfg.fps + " FPS · " + mbps + " Mbps");
+            footerSummary.setTextColor(p.fgMuted);
+        }
+
         int focusRing = LuarTheme.THEME_PAPER.equals(p.id) ? 0xFF160D0B : 0xFFFBF5EE;
+        TextView playBtn = findViewById(R.id.ultimateHeroPlayButton);
+        if (playBtn != null) {
+            playBtn.setBackground(LuarTheme.createFocusablePill(
+                    p.ctaLight, p.ctaLight, p.accent, dpToPx(24), dpToPx(1), dpToPx(3)));
+            playBtn.setTextColor(p.ctaLightFg);
+        }
         TextView scanBtn = findViewById(R.id.ultimateHeroScanQrButton);
         if (scanBtn != null) {
-            // Signature Vodka cream-white primary pill with strong TV D-Pad focus ring
             scanBtn.setBackground(LuarTheme.createFocusablePill(
-                    0xFFF7F1E8, 0xFFF7F1E8, p.accent, dpToPx(22), dpToPx(1), dpToPx(3)));
-            scanBtn.setTextColor(0xFF160D0B);
+                    0x66120B0F, 0x99FBF5EE, focusRing, dpToPx(22), dpToPx(1), dpToPx(3)));
+            scanBtn.setTextColor(0xFFFBF5EE);
         }
         TextView invBtn = findViewById(R.id.ultimateHeroInviteButton);
         if (invBtn != null) {
             invBtn.setBackground(LuarTheme.createFocusablePill(
-                    0x55120B0F, 0x99FBF5EE, focusRing, dpToPx(22), dpToPx(1), dpToPx(3)));
+                    0x66120B0F, 0x99FBF5EE, focusRing, dpToPx(22), dpToPx(1), dpToPx(3)));
             invBtn.setTextColor(0xFFFBF5EE);
         }
     }
@@ -1138,6 +1297,55 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private void applyActiveTheme() {
         LuarTheme.Palette p = LuarTheme.current(this);
         LuarTheme.applyWindowChrome(this, p);
+
+        View topBar = findViewById(R.id.ultimateTopBar);
+        if (topBar != null) {
+            topBar.setBackground(LuarTheme.createTopBarBackground(p));
+        }
+        TextView brandTitle = findViewById(R.id.ultimateTopBrandTitle);
+        if (brandTitle != null) {
+            brandTitle.setTextColor(p.fg);
+        }
+        View topBarDivider = findViewById(R.id.ultimateTopBarDivider);
+        if (topBarDivider != null) {
+            topBarDivider.setBackgroundColor(p.border);
+        }
+        View themeButton = findViewById(R.id.ultimateThemeButton);
+        if (themeButton != null) {
+            themeButton.setBackground(LuarTheme.createSplitSwatchDrawable(
+                    p.bg, p.accent, true, p.fg, dpToPx(2)));
+        }
+        ImageButton helpButton = findViewById(R.id.helpButton);
+        if (helpButton != null) {
+            helpButton.setColorFilter(p.fgMuted);
+        }
+
+        // Landscape & TV Box centered Vodka Pill Nav
+        View topPillNav = findViewById(R.id.ultimateTopPillNav);
+        if (topPillNav != null) {
+            topPillNav.setBackground(LuarTheme.createPillContainer(p, dpToPx(22), dpToPx(1)));
+            int focusRing = p.isLight ? 0xFF160D0B : 0xFFFBF5EE;
+            View navHome = findViewById(R.id.ultimateNavHome);
+            if (navHome instanceof TextView) {
+                navHome.setBackground(LuarTheme.createFocusablePill(
+                        p.ctaLight, p.ctaLight, p.accent, dpToPx(18), dpToPx(1), dpToPx(3)));
+                ((TextView) navHome).setTextColor(p.ctaLightFg);
+            }
+            int[] idleNavIds = new int[] {
+                    R.id.ultimateNavGames,
+                    R.id.ultimateNavSettings,
+                    R.id.ultimateNavAdd
+            };
+            for (int navId : idleNavIds) {
+                View navItem = findViewById(navId);
+                if (navItem instanceof TextView) {
+                    navItem.setBackground(LuarTheme.createFocusablePill(
+                            Color.TRANSPARENT, Color.TRANSPARENT, focusRing, dpToPx(18), dpToPx(1), dpToPx(3)));
+                    ((TextView) navItem).setTextColor(p.fgMuted);
+                }
+            }
+        }
+
         View scroll = findViewById(R.id.ultimateHomeScroll);
         if (scroll != null) {
             scroll.setBackgroundColor(p.bg);
@@ -1150,16 +1358,62 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     R.id.ultimatePresetPortable,
                     R.id.ultimatePresetTv4k,
                     R.id.ultimatePresetCompetitive,
+                    R.id.ultimateHeroBadge,
                     R.id.ultimateHeroTitle,
                     R.id.ultimateHeroSpecText,
+                    R.id.ultimateHeroPlayButton,
                     R.id.ultimateHeroScanQrButton,
-                    R.id.ultimateHeroInviteButton);
+                    R.id.ultimateHeroInviteButton,
+                    R.id.ultimateStatGraphics,
+                    R.id.ultimateStatRes,
+                    R.id.ultimateStatBitrate,
+                    R.id.ultimateStatInput);
+        }
+
+        View telemetryDivider = findViewById(R.id.ultimateTelemetryDivider);
+        if (telemetryDivider != null) {
+            telemetryDivider.setBackgroundColor(p.border);
+        }
+        View bottomNavDivider = findViewById(R.id.ultimateBottomNavDivider);
+        if (bottomNavDivider != null) {
+            bottomNavDivider.setBackgroundColor(p.border);
         }
         View bottomNav = findViewById(R.id.ultimateBottomNav);
         if (bottomNav != null) {
             bottomNav.setBackgroundColor(p.bgElevated);
-            LuarTheme.applyTextContrast(bottomNav, p);
+            if (topPillNav == null) {
+                LuarTheme.applyTextContrast(bottomNav, p,
+                        R.id.ultimateNavHomeLabel);
+                View homePill = findViewById(R.id.ultimateNavHomePill);
+                if (homePill != null) {
+                    int focusRing = p.isLight ? 0xFF160D0B : 0xFFFBF5EE;
+                    homePill.setBackground(LuarTheme.createFocusablePill(
+                            p.accent, p.accent, focusRing, dpToPx(14), dpToPx(1), dpToPx(3)));
+                }
+                ImageView homeIcon = findViewById(R.id.ultimateNavHomeIcon);
+                if (homeIcon != null) {
+                    homeIcon.setColorFilter(p.accentFg);
+                }
+                TextView homeLabel = findViewById(R.id.ultimateNavHomeLabel);
+                if (homeLabel != null) {
+                    homeLabel.setTextColor(p.accent);
+                }
+            }
         }
+
+        TextView footerVersionPill = findViewById(R.id.ultimateFooterVersionPill);
+        if (footerVersionPill != null) {
+            footerVersionPill.setBackground(LuarTheme.createFocusablePill(
+                    p.accent, p.accent, p.fg, dpToPx(16), dpToPx(1), dpToPx(2)));
+            footerVersionPill.setTextColor(p.accentFg);
+        }
+        TextView footerPlayBtn = findViewById(R.id.ultimateFooterPlayButton);
+        if (footerPlayBtn != null) {
+            footerPlayBtn.setBackground(LuarTheme.createFocusablePill(
+                    p.accent, p.accent, p.fg, dpToPx(18), dpToPx(1), dpToPx(2)));
+            footerPlayBtn.setTextColor(p.accentFg);
+        }
+
         View inviteBtn = findViewById(R.id.ultimateJoinInviteButton);
         if (inviteBtn instanceof TextView) {
             ((TextView) inviteBtn).setTextColor(p.accent);
@@ -1171,8 +1425,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         updateQuickPresetChips();
         updateControllerPromptPill();
         updateHeroCard();
+        if (pcGridAdapter != null) {
+            pcGridAdapter.notifyDataSetChanged();
+        }
         if (LuarTheme.isTelevision(this) && getCurrentFocus() == null) {
-            View firstFocus = findViewById(R.id.ultimateHeroInviteButton);
+            View firstFocus = findViewById(R.id.ultimateHeroPlayButton);
             if (firstFocus != null && firstFocus.getVisibility() == View.VISIBLE) {
                 firstFocus.requestFocus();
             }
