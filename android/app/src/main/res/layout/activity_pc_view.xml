@@ -1,80 +1,212 @@
-<!-- Portrait orientation only. Moonlight Ultimate combined home:
-     COMPUTERS cards on top, GAMES section below (see ULTIMATE.md). -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Portrait Home — 1:1 Vodka / Luar Sunset parity with Luar Play Desktop v6.2.0-ultimate.22 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".PcView" >
+    android:background="@color/ultimate_background"
+    tools:context=".PcView">
 
+    <!-- Integrated Vodka Gradient Top Bar -->
+    <LinearLayout
+        android:id="@+id/ultimateTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="14dp"
+            android:paddingRight="10dp">
+
+            <LinearLayout
+                android:id="@+id/ultimateHeaderText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ultimate_moon_logo"
+                    android:contentDescription="@string/ultimate_header" />
+
+                <TextView
+                    android:id="@+id/ultimateTopBrandTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="10dp"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/ultimate_header"
+                    android:textColor="#FBF5EE"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.04"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+            </LinearLayout>
+
+            <View
+                android:id="@+id/ultimateThemeButton"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginRight="8dp"
+                android:layout_marginEnd="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/ultimate_theme_title" />
+
+            <ImageButton
+                android:id="@+id/helpButton"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_help"
+                android:contentDescription="@string/category_help"
+                android:preferKeepClear="true" />
+
+        </LinearLayout>
+
+        <View
+            android:id="@+id/ultimateTopBarDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#34232C" />
+
+    </LinearLayout>
+
+    <!-- Hidden legacy buttons preserved for safe PcView references -->
+    <ImageButton
+        android:id="@+id/settingsButton"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone"
+        android:src="@drawable/ic_settings"
+        style="?android:attr/borderlessButtonStyle" />
+
+    <ImageButton
+        android:id="@+id/manuallyAddPc"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone"
+        android:src="@drawable/ic_add"
+        style="?android:attr/borderlessButtonStyle" />
+
+    <!-- Scrollable Body: Full-bleed Hero + 4-col Telemetry + Content -->
     <ScrollView
         android:id="@+id/ultimateHomeScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/ultimateHeaderText"
+        android:layout_below="@id/ultimateTopBar"
         android:layout_above="@id/ultimateBottomNav"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="16dp">
+            android:orientation="vertical">
 
-            <!-- Clancy-style READY TO PLAY Hero Card -->
-            <LinearLayout
+            <!-- Full-bleed Sunset Skyline Hero -->
+            <FrameLayout
                 android:id="@+id/ultimateHeroCard"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:background="@drawable/ultimate_pill_outline"
-                android:orientation="horizontal">
+                android:layout_height="228dp">
+
+                <com.limelight.ui.LuarSunsetHeroView
+                    android:id="@+id/ultimateHeroArtwork"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
 
                 <View
                     android:id="@+id/ultimateHeroAccentBar"
-                    android:layout_width="4dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/ultimate_accent" />
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_gravity="bottom"
                     android:orientation="vertical"
-                    android:paddingLeft="14dp"
-                    android:paddingRight="14dp"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp">
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:paddingBottom="16dp">
+
+                    <TextView
+                        android:id="@+id/ultimateHeroBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:text="@string/ultimate_hero_badge"
+                        android:textColor="#FBF5EE"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/ultimateHeroTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
                         android:text="@string/ultimate_hero_title"
-                        android:textColor="@android:color/white"
-                        android:textSize="17sp"
+                        android:textColor="#FBF5EE"
+                        android:textSize="26sp"
                         android:textStyle="bold"
-                        android:letterSpacing="0.06" />
+                        android:shadowColor="#80000000"
+                        android:shadowDx="0"
+                        android:shadowDy="2"
+                        android:shadowRadius="8" />
 
                     <TextView
                         android:id="@+id/ultimateHeroSpecText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
+                        android:layout_marginTop="2dp"
                         android:text="@string/ultimate_tagline"
-                        android:textColor="@color/ultimate_muted"
-                        android:textSize="11sp"
-                        android:maxLines="2"
-                        android:ellipsize="end" />
+                        android:textColor="#EADCE2"
+                        android:textSize="12sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:shadowColor="#99000000"
+                        android:shadowDx="0"
+                        android:shadowDy="1"
+                        android:shadowRadius="6" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/ultimateHeroPlayButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginRight="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="20dp"
+                            android:paddingRight="20dp"
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp"
+                            android:text="@string/ultimate_hero_play"
+                            android:textColor="#160D0B"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/ultimateHeroScanQrButton"
@@ -82,187 +214,462 @@
                             android:layout_height="wrap_content"
                             android:layout_marginRight="8dp"
                             android:layout_marginEnd="8dp"
-                            android:background="@drawable/ultimate_nav_pill"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
                             android:paddingLeft="14dp"
                             android:paddingRight="14dp"
-                            android:paddingTop="7dp"
-                            android:paddingBottom="7dp"
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp"
                             android:text="@string/ultimate_invite_scan_qr"
-                            android:textColor="#08141B"
-                            android:textSize="11sp"
+                            android:textColor="#FBF5EE"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/ultimateHeroInviteButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/ultimate_pill_outline"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
                             android:paddingLeft="14dp"
                             android:paddingRight="14dp"
-                            android:paddingTop="7dp"
-                            android:paddingBottom="7dp"
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp"
                             android:text="@string/ultimate_join_invite"
-                            android:textColor="@android:color/white"
-                            android:textSize="11sp"
+                            android:textColor="#FBF5EE"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
 
                 </LinearLayout>
 
-            </LinearLayout>
+            </FrameLayout>
 
+            <!-- 4-Column Telemetry Strip (matches Desktop hero footer) -->
             <LinearLayout
+                android:id="@+id/ultimateTelemetryStrip"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp">
 
-                <View
-                    android:id="@+id/ultimateComputersTick"
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:layout_marginRight="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@color/ultimate_accent" />
-
-                <TextView
-                    android:id="@+id/ultimateComputersLabel"
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/ultimate_section_computers"
-                    android:textColor="@color/ultimate_muted"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.15" />
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/ultimatePromptPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginRight="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/ultimate_pill_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:paddingLeft="10dp"
-                    android:paddingRight="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/ultimate_prompt_pill_touch"
-                    android:textColor="@color/ultimate_muted"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/ultimateJoinInviteButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/ultimate_pill_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/ultimate_join_invite"
-                    android:textColor="@color/ultimate_accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-            </LinearLayout>
-
-            <RelativeLayout
-                android:id="@+id/pcFragmentContainer"
-                android:layout_width="match_parent"
-                android:layout_height="106dp"
-                android:layout_marginTop="8dp"
-                android:gravity="center">
-
-                <RelativeLayout
-                    android:id="@+id/no_pc_found_layout"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingLeft="@dimen/activity_horizontal_margin"
-                    android:paddingRight="@dimen/activity_horizontal_margin"
-                    android:layout_centerInParent="true"
-                    android:layout_centerVertical="true"
-                    android:layout_centerHorizontal="true">
-                    <ProgressBar
-                        android:id="@+id/pcs_loading"
-                        android:layout_width="75dp"
-                        android:layout_height="75dp"
-                        android:indeterminate="true"/>
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_toRightOf="@id/pcs_loading"
-                        android:layout_toEndOf="@id/pcs_loading"
-                        android:layout_marginLeft="10dp"
-                        android:layout_marginStart="10dp"
-                        android:layout_centerVertical="true"
-                        android:textAppearance="?android:attr/textAppearanceLarge"
-                        android:gravity="center"
-                        android:textColor="@color/ultimate_accent"
-                        android:text="@string/searching_pc"/>
-                </RelativeLayout>
+                        android:text="@string/ultimate_stat_graphics"
+                        android:textColor="#86707A"
+                        android:textSize="10sp" />
 
-            </RelativeLayout>
+                    <TextView
+                        android:id="@+id/ultimateStatGraphics"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Auto · SDR"
+                        android:textColor="#FBF5EE"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
 
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ultimate_stat_resolution"
+                        android:textColor="#86707A"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/ultimateStatRes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="1080p · 60 Hz"
+                        android:textColor="#FBF5EE"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ultimate_stat_bitrate"
+                        android:textColor="#86707A"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/ultimateStatBitrate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="20 Mbps"
+                        android:textColor="#FBF5EE"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ultimate_stat_input"
+                        android:textColor="#86707A"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/ultimateStatInput"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Touch"
+                        android:textColor="#F5A64B"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <View
+                android:id="@+id/ultimateTelemetryDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#34232C" />
+
+            <!-- Main Content Area -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/ultimatePresetsTick"
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:layout_marginRight="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@color/ultimate_accent" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/ultimate_section_presets"
-                    android:textColor="@color/ultimate_muted"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.14" />
-
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:id="@+id/ultimateQuickPresetsScroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:overScrollMode="never"
-                android:scrollbars="none">
+                android:orientation="vertical"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="18dp">
 
                 <LinearLayout
-                    android:id="@+id/ultimateQuickPresetsRow"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <View
+                        android:id="@+id/ultimateComputersTick"
+                        android:layout_width="3dp"
+                        android:layout_height="14dp"
+                        android:layout_marginRight="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@color/ultimate_accent" />
+
                     <TextView
-                        android:id="@+id/ultimatePresetAutoPing"
+                        android:id="@+id/ultimateComputersLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/ultimate_section_computers"
+                        android:textColor="@color/ultimate_muted"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.14" />
+
+                    <TextView
+                        android:id="@+id/ultimatePromptPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginRight="6dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/ultimate_pill_outline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp"
+                        android:text="@string/ultimate_prompt_pill_touch"
+                        android:textColor="@color/ultimate_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/ultimateJoinInviteButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/ultimate_pill_outline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp"
+                        android:text="@string/ultimate_join_invite"
+                        android:textColor="@color/ultimate_accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                </LinearLayout>
+
+                <RelativeLayout
+                    android:id="@+id/pcFragmentContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="106dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center">
+
+                    <RelativeLayout
+                        android:id="@+id/no_pc_found_layout"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerInParent="true"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="16dp">
+                        <ProgressBar
+                            android:id="@+id/pcs_loading"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:indeterminate="true" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_toRightOf="@id/pcs_loading"
+                            android:layout_toEndOf="@id/pcs_loading"
+                            android:layout_marginLeft="10dp"
+                            android:layout_marginStart="10dp"
+                            android:layout_centerVertical="true"
+                            android:textAppearance="?android:attr/textAppearanceMedium"
+                            android:gravity="center"
+                            android:textColor="@color/ultimate_accent"
+                            android:text="@string/searching_pc" />
+                    </RelativeLayout>
+
+                </RelativeLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/ultimatePresetsTick"
+                        android:layout_width="3dp"
+                        android:layout_height="14dp"
+                        android:layout_marginRight="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@color/ultimate_accent" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ultimate_section_presets"
+                        android:textColor="@color/ultimate_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.14" />
+
+                </LinearLayout>
+
+                <HorizontalScrollView
+                    android:id="@+id/ultimateQuickPresetsScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:overScrollMode="never"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/ultimateQuickPresetsRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/ultimatePresetAutoPing"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginRight="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/ultimate_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/ultimate_preset_auto_ping_chip"
+                            android:textColor="@color/ultimate_accent"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ultimatePresetMobile"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginRight="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/ultimate_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/ultimate_preset_mobile_chip"
+                            android:textColor="@color/ultimate_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ultimatePresetPortable"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginRight="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/ultimate_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/ultimate_preset_portable_chip"
+                            android:textColor="@color/ultimate_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ultimatePresetTv4k"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginRight="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/ultimate_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/ultimate_preset_tv4k_chip"
+                            android:textColor="@color/ultimate_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/ultimatePresetCompetitive"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/ultimate_pill_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/ultimate_preset_competitive_chip"
+                            android:textColor="@color/ultimate_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
+
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/ultimateGamesTick"
+                        android:layout_width="3dp"
+                        android:layout_height="16dp"
+                        android:layout_marginRight="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@color/ultimate_accent" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/ultimate_section_games"
+                        android:textColor="@android:color/white"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/ultimateHomePcSelector"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginRight="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:maxWidth="140dp"
+                        android:background="@drawable/ultimate_pill_outline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:paddingTop="7dp"
+                        android:paddingBottom="7dp"
+                        android:textColor="@color/ultimate_accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/ultimateRefreshGamesButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="8dp"
@@ -273,429 +680,202 @@
                         android:gravity="center"
                         android:paddingLeft="12dp"
                         android:paddingRight="12dp"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/ultimate_preset_auto_ping_chip"
+                        android:paddingTop="7dp"
+                        android:paddingBottom="7dp"
+                        android:text="@string/ultimate_sync_short"
                         android:textColor="@color/ultimate_accent"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/ultimatePresetMobile"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginRight="8dp"
-                        android:layout_marginEnd="8dp"
-                        android:background="@drawable/ultimate_pill_outline"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/ultimate_preset_mobile_chip"
-                        android:textColor="@color/ultimate_muted"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/ultimatePresetPortable"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginRight="8dp"
-                        android:layout_marginEnd="8dp"
-                        android:background="@drawable/ultimate_pill_outline"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/ultimate_preset_portable_chip"
-                        android:textColor="@color/ultimate_muted"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/ultimatePresetTv4k"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginRight="8dp"
-                        android:layout_marginEnd="8dp"
-                        android:background="@drawable/ultimate_pill_outline"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/ultimate_preset_tv4k_chip"
-                        android:textColor="@color/ultimate_muted"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/ultimatePresetCompetitive"
+                        android:id="@+id/ultimateAllGamesButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/ultimate_pill_outline"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/ultimate_preset_competitive_chip"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:paddingTop="7dp"
+                        android:paddingBottom="7dp"
+                        android:text="@string/ultimate_all_games"
                         android:textColor="@color/ultimate_muted"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
                 </LinearLayout>
 
-            </HorizontalScrollView>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/ultimateGamesTick"
-                    android:layout_width="3dp"
-                    android:layout_height="16dp"
-                    android:layout_marginRight="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@color/ultimate_accent" />
+                <GridView
+                    android:id="@+id/ultimateGamesGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="10dp"
+                    android:numColumns="3"
+                    android:horizontalSpacing="8dp"
+                    android:verticalSpacing="8dp"
+                    android:clipToPadding="false"
+                    android:focusable="true" />
 
                 <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ultimate_section_games"
-                    android:textColor="@android:color/white"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/ultimateHomePcSelector"
+                    android:id="@+id/ultimateGamesEmpty"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginRight="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:maxWidth="140dp"
-                    android:background="@drawable/ultimate_pill_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:paddingTop="7dp"
-                    android:paddingBottom="7dp"
-                    android:textColor="@color/ultimate_accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/ultimate_games_empty_no_pc"
+                    android:textColor="@color/ultimate_muted"
+                    android:textSize="13sp"
                     android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/ultimateRefreshGamesButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginRight="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/ultimate_pill_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:paddingTop="7dp"
-                    android:paddingBottom="7dp"
-                    android:text="@string/ultimate_sync_short"
-                    android:textColor="@color/ultimate_accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/ultimateAllGamesButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/ultimate_pill_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingLeft="16dp"
-                    android:paddingRight="16dp"
-                    android:paddingTop="7dp"
-                    android:paddingBottom="7dp"
-                    android:text="@string/ultimate_all_games"
-                    android:textColor="@color/ultimate_muted"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
             </LinearLayout>
-
-            <GridView
-                android:id="@+id/ultimateGamesGrid"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="10dp"
-                android:numColumns="3"
-                android:horizontalSpacing="8dp"
-                android:verticalSpacing="8dp"
-                android:clipToPadding="false"
-                android:focusable="true" />
-
-            <TextView
-                android:id="@+id/ultimateGamesEmpty"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/ultimate_games_empty_no_pc"
-                android:textColor="@color/ultimate_muted"
-                android:textSize="14sp"
-                android:visibility="gone" />
 
         </LinearLayout>
 
     </ScrollView>
 
-    <ImageButton
-        android:id="@+id/settingsButton"
-        android:layout_width="70dp"
-        android:layout_height="65dp"
-        android:cropToPadding="false"
-        android:scaleType="fitXY"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentTop="true"
-        android:visibility="gone"
-        android:src="@drawable/ic_settings"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/helpButton"
-        android:layout_width="70dp"
-        android:layout_height="65dp"
-        android:cropToPadding="false"
-        android:scaleType="fitXY"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentEnd="true"
-        android:src="@drawable/ic_help"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <!-- Moonlight Ultimate header (ultimate.8, mockup menu-android-home-v3):
-         moon mark stacked over the two-tone wordmark + tagline, left aligned.
-         The gear/add header buttons are hidden in portrait (the bottom nav
-         owns those actions); Help stays top-right. -->
-    <LinearLayout
-        android:id="@+id/ultimateHeaderText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentTop="true"
-        android:layout_marginLeft="16dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="12dp"
-        android:orientation="vertical">
-
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ultimate_moon_logo"
-            android:contentDescription="@string/ultimate_header" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/ultimate_wordmark_main"
-                android:textColor="@android:color/white"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"
-                android:singleLine="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="6dp"
-                android:layout_marginStart="6dp"
-                android:text="@string/ultimate_wordmark_accent"
-                android:textColor="@color/ultimate_accent"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"
-                android:singleLine="true" />
-
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/ultimate_tagline"
-            android:textColor="@color/ultimate_muted"
-            android:textSize="10sp"
-            android:letterSpacing="0.1"
-            android:singleLine="true"
-            android:ellipsize="end" />
-
-    </LinearLayout>
-
-    <ImageButton
-        android:id="@+id/manuallyAddPc"
-        android:layout_width="70dp"
-        android:layout_height="65dp"
-        android:cropToPadding="false"
-        android:scaleType="fitXY"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentRight="true"
-        android:visibility="gone"
-        android:src="@drawable/ic_add"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <!-- Moonlight Ultimate bottom navigation (see ULTIMATE.md) -->
+    <!-- Portrait Bottom Navigation Bar -->
     <LinearLayout
         android:id="@+id/ultimateBottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         android:orientation="vertical">
+
         <View
+            android:id="@+id/ultimateBottomNavDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="#34232C" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="62dp"
-            android:background="@color/ultimate_background"
             android:orientation="horizontal"
             android:paddingTop="4dp"
             android:paddingBottom="4dp">
-        <LinearLayout
-            android:id="@+id/ultimateNavHome"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="28dp"
-                android:background="@drawable/ultimate_nav_pill"
-                android:gravity="center">
+
+            <LinearLayout
+                android:id="@+id/ultimateNavHome"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:id="@+id/ultimateNavHomePill"
+                    android:layout_width="52dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/ultimate_nav_pill"
+                    android:gravity="center">
+
+                    <ImageView
+                        android:id="@+id/ultimateNavHomeIcon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ultimate_ic_home"
+                        android:tint="#160D0B"
+                        android:contentDescription="@string/ultimate_nav_home" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ultimateNavHomeLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/ultimate_nav_home"
+                    android:textColor="@color/ultimate_accent"
+                    android:textStyle="bold"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ultimateNavGames"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ultimate_ic_home"
-                    android:tint="@android:color/white"
-                    android:contentDescription="@string/ultimate_nav_home" />
-            </FrameLayout>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/ultimate_nav_home"
-                android:textColor="@color/ultimate_accent"
-                android:textStyle="bold"
-                android:textSize="10sp" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ultimate_ic_games"
+                    android:tint="@color/ultimate_muted"
+                    android:contentDescription="@string/ultimate_nav_games" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/ultimate_nav_games"
+                    android:textColor="@color/ultimate_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ultimateNavSettings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_settings"
+                    android:tint="@color/ultimate_muted"
+                    android:contentDescription="@string/ultimate_nav_settings" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/ultimate_nav_settings"
+                    android:textColor="@color/ultimate_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ultimateNavAdd"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_add"
+                    android:tint="@color/ultimate_muted"
+                    android:contentDescription="@string/ultimate_nav_add_pc" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/ultimate_nav_add_pc"
+                    android:textColor="@color/ultimate_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
         </LinearLayout>
-        <LinearLayout
-            android:id="@+id/ultimateNavGames"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ultimate_ic_games"
-                android:tint="@color/ultimate_muted"
-                android:contentDescription="@string/ultimate_nav_games" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/ultimate_nav_games"
-                android:textColor="@color/ultimate_muted"
-                android:textSize="10sp" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/ultimateNavSettings"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_settings"
-                android:tint="@color/ultimate_muted"
-                android:contentDescription="@string/ultimate_nav_settings" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/ultimate_nav_settings"
-                android:textColor="@color/ultimate_muted"
-                android:textSize="10sp" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/ultimateNavAdd"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_add"
-                android:tint="@color/ultimate_muted"
-                android:contentDescription="@string/ultimate_nav_add_pc" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/ultimate_nav_add_pc"
-                android:textColor="@color/ultimate_muted"
-                android:textSize="10sp" />
-        </LinearLayout>
-        </LinearLayout>
+
     </LinearLayout>
 
 </RelativeLayout>

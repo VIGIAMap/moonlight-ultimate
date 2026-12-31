@@ -10,7 +10,13 @@ import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -19,10 +25,12 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -65,13 +73,24 @@ public final class LuarTheme {
         public final int ok;
         public final int warn;
         public final int danger;
+        public final int topGradStart;
+        public final int topGradEnd;
+        public final int heroSkyTop;
+        public final int heroSkyMid;
+        public final int heroSkyLow;
+        public final int heroSun;
+        public final int ctaLight;
+        public final int ctaLightFg;
 
         Palette(String id, boolean isLight,
                 int bg, int bgElevated, int surface, int surfaceHover,
                 int border, int borderStrong,
                 int fg, int fgMuted, int fgSubtle,
                 int accent, int accentFg,
-                int ok, int warn, int danger) {
+                int ok, int warn, int danger,
+                int topGradStart, int topGradEnd,
+                int heroSkyTop, int heroSkyMid, int heroSkyLow, int heroSun,
+                int ctaLight, int ctaLightFg) {
             this.id = id;
             this.isLight = isLight;
             this.bg = bg;
@@ -88,6 +107,14 @@ public final class LuarTheme {
             this.ok = ok;
             this.warn = warn;
             this.danger = danger;
+            this.topGradStart = topGradStart;
+            this.topGradEnd = topGradEnd;
+            this.heroSkyTop = heroSkyTop;
+            this.heroSkyMid = heroSkyMid;
+            this.heroSkyLow = heroSkyLow;
+            this.heroSun = heroSun;
+            this.ctaLight = ctaLight;
+            this.ctaLightFg = ctaLightFg;
         }
     }
 
@@ -97,7 +124,10 @@ public final class LuarTheme {
             0xFF34232C, 0xFF4E3643,
             0xFFFBF5EE, 0xFFBCA7B0, 0xFF86707A,
             0xFFF5A64B, 0xFF160D0B,
-            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185);
+            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185,
+            0xFF441731, 0xFF1C0E17,
+            0xFF3B1531, 0xFFA63A46, 0xFFEC8142, 0xFFFCE9AE,
+            0xFFF7F1E8, 0xFF160D0B);
 
     private static final Palette PALETTE_CRIMSON = new Palette(
             THEME_CRIMSON, false,
@@ -105,7 +135,10 @@ public final class LuarTheme {
             0xFF24242B, 0xFF34343E,
             0xFFF2F2F5, 0xFF9898A6, 0xFF6A6A78,
             0xFFE52535, 0xFFFFFFFF,
-            0xFF2FD17A, 0xFFF5A623, 0xFFFF5A6A);
+            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185,
+            0xFF2A1015, 0xFF120C0E,
+            0xFF250D14, 0xFF7B1A26, 0xFFB5302E, 0xFFFFD3B8,
+            0xFFF7F1E8, 0xFF160D0B);
 
     private static final Palette PALETTE_LUAR = new Palette(
             THEME_LUAR, false,
@@ -113,7 +146,10 @@ public final class LuarTheme {
             0xFF1C3443, 0xFF315365,
             0xFFEAF2F8, 0xFF9FB2C2, 0xFF71899A,
             0xFF35D6E8, 0xFF08141B,
-            0xFF27C58B, 0xFFF5A623, 0xFFFF6B7D);
+            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185,
+            0xFF122938, 0xFF0D1822,
+            0xFF0C2133, 0xFF1B4E6B, 0xFF35A4B8, 0xFFD4F7FC,
+            0xFFF7F1E8, 0xFF160D0B);
 
     private static final Palette PALETTE_OBSIDIAN = new Palette(
             THEME_OBSIDIAN, false,
@@ -121,7 +157,10 @@ public final class LuarTheme {
             0xFF2B2B2B, 0xFF454545,
             0xFFEAF2F8, 0xFF9FB2C2, 0xFF71899A,
             0xFFE6EDF3, 0xFF0C0C0C,
-            0xFF27C58B, 0xFFF5A623, 0xFFFF6B7D);
+            0xFF4ADE80, 0xFFF5A64B, 0xFFFB7185,
+            0xFF1A1A1E, 0xFF111113,
+            0xFF18181C, 0xFF303038, 0xFF4B4B55, 0xFFE6EDF3,
+            0xFFF7F1E8, 0xFF160D0B);
 
     private static final Palette PALETTE_EMBER = new Palette(
             THEME_EMBER, false,
@@ -129,15 +168,21 @@ public final class LuarTheme {
             0xFF4E2A6E, 0xFF7E4AA6,
             0xFFFFF4E8, 0xFFD6B6DD, 0xFFA686BA,
             0xFFFFB64D, 0xFF1B0D2A,
-            0xFF6EE7B0, 0xFFFFDF7A, 0xFFFF6B7D);
+            0xFF6EE7B0, 0xFFFFDF7A, 0xFFFB7185,
+            0xFF36184E, 0xFF200F30,
+            0xFF2D1247, 0xFF7A2D66, 0xFFD97F3A, 0xFFFFE79B,
+            0xFFF7F1E8, 0xFF160D0B);
 
     private static final Palette PALETTE_PAPER = new Palette(
             THEME_PAPER, true,
-            0xFFF2F5F8, 0xFFFFFFFF, 0xFFE6ECF2, 0xFFD9E2EC,
-            0xFFC7D2DE, 0xFF9FB0C2,
-            0xFF13202B, 0xFF4A5D6E, 0xFF6E8294,
-            0xFF0086A8, 0xFFFFFFFF,
-            0xFF0E8A5F, 0xFFB86E00, 0xFFC6384B);
+            0xFFF4F1EC, 0xFFFFFFFF, 0xFFEAE5DE, 0xFFDFD9D0,
+            0xFFCFC8BE, 0xFFA89F92,
+            0xFF1B1418, 0xFF5C4E55, 0xFF7F6E76,
+            0xFFC26D1F, 0xFFFFFFFF,
+            0xFF15803D, 0xFFB45309, 0xFFBE123C,
+            0xFFEFE7DC, 0xFFE5DDD2,
+            0xFF3F2138, 0xFF9F4754, 0xFFE8934E, 0xFFFCE9AE,
+            0xFF1B1418, 0xFFFFFFFF);
 
     private LuarTheme() {
     }
@@ -265,25 +310,244 @@ public final class LuarTheme {
         return states;
     }
 
-    public static GradientDrawable createHeroSunsetBackground(Palette p, float radiusPx, int borderPx) {
-        int[] colors;
-        if (THEME_SUNSET.equals(p.id)) {
-            colors = new int[] { 0xFF3B1531, 0xFFA63A46, 0xFFEC8142 };
-        } else if (THEME_CRIMSON.equals(p.id)) {
-            colors = new int[] { 0xFF250D14, 0xFF7B1A26, 0xFF301218 };
-        } else if (THEME_EMBER.equals(p.id)) {
-            colors = new int[] { 0xFF2D1247, 0xFF7A2D66, 0xFF3B1C54 };
-        } else if (THEME_OBSIDIAN.equals(p.id)) {
-            colors = new int[] { 0xFF18181C, 0xFF26262E, 0xFF121215 };
-        } else if (THEME_PAPER.equals(p.id)) {
-            colors = new int[] { 0xFF3F2138, 0xFF9F4754, 0xFFE8934E };
-        } else {
-            colors = new int[] { 0xFF0C2133, 0xFF1B4E6B, 0xFF12202E };
+    public static GradientDrawable createTopBarBackground(Palette p) {
+        return new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { p.topGradStart, p.topGradEnd });
+    }
+
+    public static GradientDrawable createPillContainer(Palette p, float radiusPx, int borderPx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setCornerRadius(radiusPx);
+        d.setColor(p.isLight ? 0x1A1B1418 : 0x5A000000);
+        d.setStroke(Math.max(1, borderPx), p.border);
+        return d;
+    }
+
+    public static Drawable createFocusableCard(Palette p, float radiusPx, int borderPx, int focusBorderPx) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setShape(GradientDrawable.RECTANGLE);
+        focused.setCornerRadius(radiusPx);
+        focused.setColor(p.surface);
+        focused.setStroke(Math.max(2, focusBorderPx), p.accent);
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setCornerRadius(radiusPx);
+        pressed.setColor(p.surfaceHover);
+        pressed.setStroke(Math.max(2, borderPx), p.accent);
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setShape(GradientDrawable.RECTANGLE);
+        normal.setCornerRadius(radiusPx);
+        normal.setColor(p.bgElevated);
+        normal.setStroke(Math.max(1, borderPx), p.border);
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_focused }, focused);
+        states.addState(new int[] { android.R.attr.state_selected }, focused);
+        states.addState(new int[] { android.R.attr.state_pressed }, pressed);
+        states.addState(new int[] {}, normal);
+        return states;
+    }
+
+    public static Drawable createUnderlineTabBackground(final int accentColor, final boolean active,
+                                                        final int focusRingColor, final int underlinePx,
+                                                        final float focusRadiusPx) {
+        Drawable normal = new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(Canvas canvas) {
+                if (!active) {
+                    return;
+                }
+                Rect b = getBounds();
+                if (b.isEmpty()) {
+                    return;
+                }
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(accentColor);
+                float h = Math.max(2f, underlinePx);
+                canvas.drawRect(b.left, b.bottom - h, b.right, b.bottom, paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+
+        GradientDrawable focused = new GradientDrawable();
+        focused.setShape(GradientDrawable.RECTANGLE);
+        focused.setCornerRadius(focusRadiusPx);
+        focused.setColor(0x22FFFFFF);
+        focused.setStroke(Math.max(2, underlinePx), focusRingColor);
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_focused }, focused);
+        states.addState(new int[] { android.R.attr.state_pressed }, focused);
+        states.addState(new int[] {}, normal);
+        return states;
+    }
+
+    public static Drawable createSplitSwatchDrawable(final int leftColor, final int rightColor,
+                                                       final boolean selected, final int ringColor,
+                                                       final int strokePx) {
+        return new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF oval = new RectF();
+
+            @Override
+            public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                if (b.isEmpty()) {
+                    return;
+                }
+                float inset = Math.max(1f, strokePx * (selected ? 1.4f : 0.9f));
+                oval.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(leftColor);
+                canvas.drawArc(oval, 90f, 180f, true, paint);
+                paint.setColor(rightColor);
+                canvas.drawArc(oval, -90f, 180f, true, paint);
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.5f, strokePx * (selected ? 1.15f : 0.65f)));
+                paint.setColor(ringColor);
+                canvas.drawOval(oval, paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
+    public static void showThemePickerDialog(final Activity activity, final Runnable onThemeChanged) {
+        if (activity == null || activity.isFinishing()) {
+            return;
         }
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        final Palette current = current(activity);
+        final String[] ids = themeIds();
+        final float d = activity.getResources().getDisplayMetrics().density;
+        int pad = Math.round(18 * d);
+
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(current.bgElevated);
+        container.setPadding(pad, Math.round(10 * d), pad, Math.round(10 * d));
+
+        final AlertDialog[] dialogRef = new AlertDialog[1];
+        for (final String id : ids) {
+            final Palette pal = paletteFor(id);
+            final boolean isSelected = id.equals(current.id);
+
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Math.round(12 * d), Math.round(10 * d), Math.round(12 * d), Math.round(10 * d));
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setBackground(createFocusablePill(
+                    isSelected ? current.surface : Color.TRANSPARENT,
+                    isSelected ? current.accent : Color.TRANSPARENT,
+                    current.accent,
+                    14 * d,
+                    Math.round((isSelected ? 1.5f : 1f) * d),
+                    Math.round(2.5f * d)));
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.bottomMargin = Math.round(6 * d);
+            row.setLayoutParams(rowLp);
+
+            View swatch = new View(activity);
+            int swSize = Math.round(30 * d);
+            LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(swSize, swSize);
+            swLp.rightMargin = Math.round(12 * d);
+            swLp.setMarginEnd(Math.round(12 * d));
+            swatch.setLayoutParams(swLp);
+            swatch.setBackground(createSplitSwatchDrawable(
+                    pal.bg, pal.accent, isSelected,
+                    isSelected ? current.fg : current.borderStrong,
+                    Math.round(2 * d)));
+            row.addView(swatch);
+
+            TextView label = new TextView(activity);
+            label.setText(displayName(activity, id));
+            label.setTextColor(isSelected ? current.accent : current.fg);
+            label.setTextSize(14f);
+            label.setTypeface(null, isSelected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            label.setLayoutParams(lblLp);
+            row.addView(label);
+
+            if (isSelected) {
+                TextView check = new TextView(activity);
+                check.setText("✓");
+                check.setTextColor(current.accent);
+                check.setTextSize(15f);
+                check.setTypeface(null, android.graphics.Typeface.BOLD);
+                row.addView(check);
+            }
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    setThemeId(activity, id);
+                    if (dialogRef[0] != null) {
+                        dialogRef[0].dismiss();
+                    }
+                    if (onThemeChanged != null) {
+                        onThemeChanged.run();
+                    }
+                }
+            });
+            container.addView(row);
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(R.string.ultimate_theme_title)
+                .setView(container)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialogRef[0] = dialog;
+        dialog.show();
+    }
+
+    public static GradientDrawable createHeroSunsetBackground(Palette p, float radiusPx, int borderPx) {
+        int[] colors = new int[] { p.heroSkyTop, p.heroSkyMid, p.heroSkyLow };
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(radiusPx);
-        bg.setStroke(Math.max(1, borderPx), p.borderStrong);
+        if (borderPx > 0) {
+            bg.setStroke(borderPx, p.borderStrong);
+        }
         return bg;
     }
 
@@ -308,7 +572,7 @@ public final class LuarTheme {
         }
         window.setBackgroundDrawable(new ColorDrawable(palette.bg));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.setStatusBarColor(palette.bgElevated);
+            window.setStatusBarColor(palette.topGradStart);
             window.setNavigationBarColor(palette.bgElevated);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

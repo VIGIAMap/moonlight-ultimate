@@ -104,7 +104,11 @@ public class StreamSettings extends Activity {
         LuarTheme.applyWindowChrome(this, p);
         View header = findViewById(R.id.settingsHeader);
         if (header != null) {
-            header.setBackgroundColor(p.bgElevated);
+            header.setBackground(LuarTheme.createTopBarBackground(p));
+        }
+        View headerDivider = findViewById(R.id.settingsHeaderDivider);
+        if (headerDivider != null) {
+            headerDivider.setBackgroundColor(p.border);
         }
         View accentBar = findViewById(R.id.settingsHeaderAccentBar);
         if (accentBar != null) {
@@ -112,24 +116,81 @@ public class StreamSettings extends Activity {
         }
         View tabsContainer = findViewById(R.id.settingsTabsContainer);
         if (tabsContainer != null) {
-            tabsContainer.setBackgroundColor(p.bgElevated);
+            tabsContainer.setBackgroundColor(p.bg);
+            if (tabsContainer.getParent() instanceof View) {
+                ((View) tabsContainer.getParent()).setBackgroundColor(p.bg);
+            }
         }
+        View tabsDivider = findViewById(R.id.settingsTabsDivider);
+        if (tabsDivider != null) {
+            tabsDivider.setBackgroundColor(p.border);
+        }
+        updateThemeSwatches();
         updateTabStyles();
+    }
+
+    private void updateThemeSwatches() {
+        View row = findViewById(R.id.settingsThemeSwatchRow);
+        ViewGroup container = findViewById(R.id.settingsThemeSwatchesContainer);
+        TextView label = findViewById(R.id.settingsThemeSwatchLabel);
+        if (row == null || container == null) {
+            return;
+        }
+        LuarTheme.Palette current = LuarTheme.current(this);
+        row.setBackgroundColor(current.surface);
+        if (label != null) {
+            label.setTextColor(current.fg);
+        }
+        row.setVisibility(currentTabIndex == 4 ? View.VISIBLE : View.GONE);
+        if (currentTabIndex != 4) {
+            return;
+        }
+        container.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        int size = Math.round(28 * d);
+        int gap = Math.round(8 * d);
+        for (final String id : LuarTheme.themeIds()) {
+            LuarTheme.Palette pal = LuarTheme.paletteFor(id);
+            boolean selected = id.equals(current.id);
+            View sw = new View(this);
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(size, size);
+            lp.leftMargin = gap;
+            sw.setLayoutParams(lp);
+            sw.setClickable(true);
+            sw.setFocusable(true);
+            sw.setContentDescription(LuarTheme.displayName(this, id));
+            sw.setBackground(LuarTheme.createSplitSwatchDrawable(
+                    pal.bg, pal.accent, selected,
+                    selected ? current.fg : current.borderStrong,
+                    Math.round(2 * d)));
+            sw.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    LuarTheme.setThemeId(StreamSettings.this, id);
+                    applyActiveTheme();
+                    reloadSettings();
+                }
+            });
+            container.addView(sw);
+        }
     }
 
     private void updateTabStyles() {
         LuarTheme.Palette p = LuarTheme.current(this);
+        float d = getResources().getDisplayMetrics().density;
+        int focusRing = p.isLight ? 0xFF160D0B : 0xFFFBF5EE;
         for (int i = 0; i < TAB_IDS.length; i++) {
             TextView tab = findViewById(TAB_IDS[i]);
             if (tab == null) {
                 continue;
             }
-            if (i == currentTabIndex) {
-                tab.setBackground(createTabDrawable(p.accent, p.accent));
-                tab.setTextColor(p.accentFg);
+            boolean active = (i == currentTabIndex);
+            tab.setBackground(LuarTheme.createUnderlineTabBackground(
+                    p.accent, active, focusRing, Math.round(2.5f * d), 10f * d));
+            if (active) {
+                tab.setTextColor(p.fg);
                 tab.setTypeface(null, Typeface.BOLD);
             } else {
-                tab.setBackground(createTabDrawable(p.surface, p.border));
                 tab.setTextColor(p.fgMuted);
                 tab.setTypeface(null, Typeface.NORMAL);
             }
@@ -192,6 +253,7 @@ public class StreamSettings extends Activity {
                         }
                         currentTabIndex = tabIndex;
                         updateTabStyles();
+                        updateThemeSwatches();
                         if (currentFragment != null) {
                             currentFragment.showTab(tabIndex);
                         }
@@ -711,33 +773,17 @@ public class StreamSettings extends Activity {
                         if (activity == null) {
                             return true;
                         }
-                        final String[] ids = LuarTheme.themeIds();
-                        final String[] labels = new String[ids.length];
-                        int checked = 0;
-                        String activeId = LuarTheme.getThemeId(activity);
-                        for (int i = 0; i < ids.length; i++) {
-                            labels[i] = LuarTheme.displayName(activity, ids[i]);
-                            if (ids[i].equals(activeId)) {
-                                checked = i;
+                        LuarTheme.showThemePickerDialog(activity, new Runnable() {
+                            @Override
+                            public void run() {
+                                String chosen = LuarTheme.getThemeId(activity);
+                                themePreference.setSummary(LuarTheme.displayName(activity, chosen));
+                                if (activity instanceof StreamSettings) {
+                                    ((StreamSettings) activity).applyActiveTheme();
+                                    ((StreamSettings) activity).reloadSettings();
+                                }
                             }
-                        }
-                        new AlertDialog.Builder(activity)
-                                .setTitle(R.string.ultimate_theme_title)
-                                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        String chosen = ids[which];
-                                        LuarTheme.setThemeId(activity, chosen);
-                                        themePreference.setSummary(LuarTheme.displayName(activity, chosen));
-                                        dialog.dismiss();
-                                        if (activity instanceof StreamSettings) {
-                                            ((StreamSettings) activity).applyActiveTheme();
-                                            ((StreamSettings) activity).reloadSettings();
-                                        }
-                                    }
-                                })
-                                .setNegativeButton(android.R.string.cancel, null)
-                                .show();
+                        });
                         return true;
                     }
                 });

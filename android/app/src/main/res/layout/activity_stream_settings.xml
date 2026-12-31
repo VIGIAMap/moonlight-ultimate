@@ -68,9 +68,10 @@
         </LinearLayout>
 
         <View
+            android:id="@+id/settingsHeaderDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#1C3443" />
+            android:background="#34232C" />
 
     </LinearLayout>
 
@@ -180,9 +181,42 @@
     </HorizontalScrollView>
 
     <View
+        android:id="@+id/settingsTabsDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#1C3443" />
+        android:background="#34232C" />
+
+    <!-- Split-circle bicolor theme swatch strip (shown on About/Launcher tab) -->
+    <LinearLayout
+        android:id="@+id/settingsThemeSwatchRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/settingsThemeSwatchLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/ultimate_theme_swatches_label"
+            android:textColor="#FBF5EE"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/settingsThemeSwatchesContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+
+    </LinearLayout>
 
     <FrameLayout
         android:id="@+id/stream_settings"

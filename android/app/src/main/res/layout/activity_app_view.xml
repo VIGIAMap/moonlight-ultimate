@@ -16,66 +16,76 @@
         android:layout_above="@id/ultimateBottomNav"
         android:layout_below="@id/appSearchInput"/>
     
-    <TextView
-        android:id="@+id/appListText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:layout_alignParentTop="true"
-        android:layout_marginLeft="72dp"
-        android:layout_marginRight="72dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="1"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp"
-        android:preferKeepClear="true"
-        android:textColor="@color/ultimate_accent"
-        android:textStyle="bold"
-        android:textSize="28sp"/>
-
-    <TextView
-        android:id="@+id/ultimateAppRefreshButton"
-        android:layout_width="wrap_content"
+    <RelativeLayout
+        android:id="@+id/ultimateAppTopBar"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentRight="true"
-        android:layout_marginTop="10dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginRight="12dp"
-        android:background="@drawable/ultimate_pill_outline"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:paddingLeft="12dp"
+        android:paddingLeft="16dp"
         android:paddingRight="12dp"
         android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:text="@string/ultimate_sync_short"
-        android:textColor="@color/ultimate_accent"
-        android:textSize="11sp"
-        android:textStyle="bold" />
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/appListText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_toLeftOf="@id/ultimateAppRefreshButton"
+            android:layout_toStartOf="@id/ultimateAppRefreshButton"
+            android:layout_marginRight="10dp"
+            android:layout_marginEnd="10dp"
+            android:ellipsize="end"
+            android:gravity="start"
+            android:maxLines="1"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:preferKeepClear="true"
+            android:textColor="#FBF5EE"
+            android:textStyle="bold"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/ultimateAppRefreshButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentRight="true"
+            android:layout_centerVertical="true"
+            android:background="@drawable/ultimate_pill_outline"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:text="@string/ultimate_sync_short"
+            android:textColor="@color/ultimate_accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+    </RelativeLayout>
 
     <EditText
         android:id="@+id/appSearchInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/appListText"
+        android:layout_below="@id/ultimateAppTopBar"
         android:layout_marginLeft="12dp"
         android:layout_marginRight="12dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
         android:background="@drawable/ultimate_grid_item_background"
         android:hint="@string/ultimate_search_games_hint"
         android:imeOptions="actionSearch"
         android:inputType="text"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
         android:singleLine="true"
-        android:textColor="#EAF2F8"
+        android:textColor="#FBF5EE"
         android:textColorHint="@color/ultimate_muted"
         android:textSize="14sp" />
 
@@ -88,9 +98,10 @@
         android:layout_alignParentBottom="true"
         android:orientation="vertical">
         <View
+            android:id="@+id/ultimateAppBottomDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#1C3443" />
+            android:background="#34232C" />
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="62dp"
