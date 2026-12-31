@@ -13,12 +13,13 @@ Foram avaliadas bibliotecas reconhecidas para **SPAKE2 (RFC 9382)** nas duas pla
 Como regra de segurança inegociável (**não inventar criptografia própria**), evitou-se implementar aritmética de curva elíptica SPAKE2 à mão.
 
 ### Arquitetura Adotada (Primitivas Padrão e Auditadas)
-1. **Transporte TLS 1.2+ obrigatório (`QSslSocket` / `HttpsURLConnection`):**
+1. **Transporte TLS 1.2+ obrigatório e *fail-closed* (`QSslSocket` / `HttpsURLConnection`):**
    - Certificado X.509 v3 autoassinado **ECDSA P-256** gerado via OpenSSL EVP/X509 no Host.
+   - `IdeTlsServer` **nunca** cria nem aceita sockets TCP em texto simples: se `!QSslSocket::supportsSsl()` ou se o certificado/chave privada falharem ao carregar ou gerar, `startServerOnPort()` recusa iniciar, `regenerateTlsCertificate()` mantém o servidor parado e qualquer descritor entrante é abortado imediatamente.
    - Chave privada guardada **apenas com Windows DPAPI** (`CryptProtectData`); fora do Windows permanece apenas em memória (nunca em texto simples).
-   - No Android, **certificate pinning por fingerprint SHA-256** + **TOFU autenticado** (a fingerprint só é fixada após `POST /auth` bem-sucedido).
+   - No Android, **certificate pinning por fingerprint SHA-256** com **confirmação independente explícita na primeira ligação** (`cert_untrusted_first_use`): nenhuma prova PBKDF2 do PIN é enviada até o utilizador confirmar o prefixo curto e o hash SHA-256 completo face ao apresentado no Desktop (*Partilhar PC → IDE Companion*).
 2. **Derivação de chave PBKDF2-HMAC-SHA256 (`100 000` iterações) + Channel Binding:**
-   - Qt `QPasswordDigestor::deriveKeyPbkdf2` ↔ Java `SecretKeyFactory("PBKDF2WithHmacSHA256")`.
+   - OpenSSL `PKCS5_PBKDF2_HMAC` (compatível com Qt 5.14 / Steam Link e Qt 6) ↔ Java `SecretKeyFactory("PBKDF2WithHmacSHA256")`.
    - Salt aleatório de 16 bytes por Host (`luar-ide-v2:<salt>`).
    - Prova `HMAC-SHA256(dk, challengeId + ":" + nonce + ":" + certFingerprint)` liga o desafio ao certificado TLS efetivamente negociado, impedindo ataques MitM / relay.
 3. **Proteção contra replay e sessões:**
@@ -30,13 +31,14 @@ Como regra de segurança inegociável (**não inventar criptografia própria**),
 4. **Rate limiting e brute force:**
    - Limite de 45 pedidos/min e 12 desafios/min por IP.
    - Bloqueio progressivo após 5 falhas (`60s → 180s → 600s`) com resposta consistente `429 Too Many Requests` + `retryAfterSec` em **todos** os caminhos de falha (`invalid_challenge`, `challenge_expired`, `invalid_pin`, `invalid_signature`).
-5. **Zero PIN em texto simples:**
+5. **Zero PIN em texto simples e distinção honesta de `AndroidKeyStore`:**
    - Desktop Windows: DPAPI (`idePairingPinDpapi`); chaves antigas `idePairingPin` são migradas e removidas.
    - Desktop Linux/macOS: PIN efémero apenas em memória durante a sessão (nunca escrito em disco).
-   - Android API 23+: `AndroidKeyStore` (`AES/GCM/NoPadding`); chaves antigas são migradas e removidas; fallback apenas em memória.
+   - Android API 23+: `AndroidKeyStore` (`AES/GCM/NoPadding`); chaves antigas são migradas e removidas. O método `LuarIdeSecureStore.inspectKeyProtectionLevel()` verifica via `KeyInfo` se a chave é efetivamente protegida por hardware (**TEE** / **StrongBox**) ou **software-backed**, reportando o estado real nos diagnósticos (sem prometer hardware em todos os dispositivos).
+   - Android API 21–22 (ou se o KeyStore estiver indisponível): mantido estritamente em memória do processo.
 6. **Sem downgrade automático para Protocolo v1:**
    - Desktop rejeita `X-Luar-Ide-Pin` com `426 Upgrade Required` salvo ativação explícita do utilizador.
-   - Android recusa fallback silencioso quando `/challenge` devolve `404` (`legacy_v1_disabled`), e mantém *protocol floor pinning* (`minProtocol >= 2`).
+   - Android recusa fallback silencioso quando `/challenge` devolve `404` (`legacy_v1_disabled`), rejeita KDF não-PBKDF2 (`protocol_upgrade_required`) e mantém *protocol floor pinning* (`minProtocol >= 2`), bloqueando downgrade mesmo que `allowLegacyV1` esteja ativo.
 
 ## 2. Segurança de Rede e Firewall do Windows
 
@@ -57,3 +59,9 @@ IDEs suportadas: **Antigravity, Visual Studio Code, VS Code Insiders, Cursor, Wi
 - **Windows:** deteção por caminhos padrão (`Program Files`, `Program Files (x86)` para VS 2019), `vswhere.exe` (VS custom/2022/2026), JetBrains Toolbox (varredura limitada até 4 níveis, incluindo Android Studio, priorizando `.exe` sobre `.cmd`), caminhos personalizados, `PATH` e leitura de versão (`product-info.json`, `package.json`, `vswhere`). Gestão de janelas exclui o próprio Luar Play (`selfPid`) e diálogos/splashes (`GW_OWNER`), preserva `WPF_RESTORETOMAXIMIZED`, reporta monitor, DPI/escala e elevação UIPI, e reutiliza instâncias abertas (devolvendo `matchingWindows` quando há múltiplos projetos).
 - **Linux (X11 / Wayland):** a enumeração global e foco de janelas de terceiros via API Win32 não está disponível (especialmente sob restrições de isolamento do compositor Wayland). O serviço continua funcional para deteção via `PATH` e abertura direta (`unsupported_platform` devolvido em `/focus`), mas o *window switcher* completo é exclusivo do Windows.
 - **macOS:** requer permissões explícitas de **Acessibilidade (TCC)** e APIs Objective-C (`NSWorkspace` / `CGWindowListCopyWindowInfo` / `AXUIElement`) que não estão integradas nesta build; `/focus` devolve `unsupported_platform`.
+
+## 4. Riscos Residuais Conhecidos
+
+- **Entropia do PIN de 6 dígitos (`10^6` combinações):** um atacante na mesma LAN/Tailscale que consiga intercetar a primeira ligação **e** convença o utilizador a confirmar uma fingerprint TLS falsa poderia tentar ataques offline sobre a prova PBKDF2-HMAC-SHA256. A defesa primária é comparar a fingerprint SHA-256 exibida no Android com a do Desktop antes de confirmar. Enquanto não houver uma biblioteca PAKE/SPAKE2 auditada e padrão disponível simultaneamente em OpenSSL 3 e JCA/Android sem dependências pesadas ou cripto própria, este risco é mitigado por TLS obrigatório + channel binding + confirmação explícita fora-de-banda.
+- **Dispositivos Android sem hardware KeyStore / API 21–22:** `AndroidKeyStore` nem sempre é *hardware-backed* em emuladores ou aparelhos antigos; nestes casos a chave reside em software ou em memória (`MEMORY_ONLY`).
+- **Desktop Linux/macOS:** sem cofre de SO integrado nesta build, o PIN e a chave privada TLS permanecem apenas em memória (regenerados a cada arranque).
