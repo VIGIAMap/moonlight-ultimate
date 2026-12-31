@@ -118,7 +118,8 @@ protected:
         config.setPeerVerifyMode(QSslSocket::VerifyNone);
         sslSocket->setSslConfiguration(config);
 
-        connect(sslSocket, &QSslSocket::sslErrors, sslSocket, [sslSocket](const QList<QSslError>&) {
+        connect(sslSocket, QOverload<const QList<QSslError>&>::of(&QSslSocket::sslErrors),
+                sslSocket, [sslSocket](const QList<QSslError>&) {
             sslSocket->abort();
         });
         sslSocket->startServerEncryption();
@@ -1068,7 +1069,8 @@ bool IdeCompanion::generateSelfSignedTlsIdentity(QByteArray& outCertPem, QByteAr
         X509V3_CTX extCtx;
         X509V3_set_ctx_nodb(&extCtx);
         X509V3_set_ctx(&extCtx, x509, x509, nullptr, nullptr, 0);
-        X509_EXTENSION* ext = X509V3_EXT_conf_nid(nullptr, &extCtx, nid, value);
+        QByteArray mutValue(value);
+        X509_EXTENSION* ext = X509V3_EXT_conf_nid(nullptr, &extCtx, nid, mutValue.data());
         if (ext) {
             X509_add_ext(x509, ext, -1);
             X509_EXTENSION_free(ext);
