@@ -47,6 +47,48 @@ Flickable {
         return { title: qsTr("Bitrate de vídeo"), body: qsTr("Controla a nitidez da imagem transmitida. Use 10–15 Mbps em 4G/Wi-Fi fraco e 35–80 Mbps em Ethernet ou Wi-Fi 6."), q: qsTr("Muito alta"), l: qsTr("Estável"), n: (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + " Mbps" }
     }
 
+    function matchesQuickPreset(w, h, fps, kbps, hdr, vsync, pacing) {
+        return StreamingPreferences.width === w &&
+               StreamingPreferences.height === h &&
+               StreamingPreferences.fps === fps &&
+               StreamingPreferences.bitrateKbps === kbps &&
+               StreamingPreferences.enableHdr === hdr &&
+               StreamingPreferences.enableVsync === vsync &&
+               StreamingPreferences.framePacing === pacing
+    }
+
+    function isCustomQualityProfile() {
+        return !matchesQuickPreset(1920, 1080, 120, 20000, false, false, false) &&
+               !matchesQuickPreset(1920, 1080, 60, 18000, false, true, true) &&
+               !matchesQuickPreset(3840, 2160, 60, 50000, true, true, true) &&
+               !matchesQuickPreset(1280, 720, 60, 10000, false, true, true)
+    }
+
+    function fmtMetric(val, ok, suffix, decimals) {
+        return (ok && val >= 0) ? (val.toFixed(decimals) + suffix) : qsTr("Indisponível")
+    }
+
+    function fmtMetricInt(val, ok, suffix) {
+        return (ok && val >= 0) ? (val + suffix) : qsTr("Indisponível")
+    }
+
+    function fmtLinkQuality(q, active) {
+        if (!active) return qsTr("Indisponível")
+        if (q === "excellent") return qsTr("Excelente")
+        if (q === "good") return qsTr("Boa")
+        if (q === "fair") return qsTr("Razoável")
+        if (q === "poor") return qsTr("Fraca")
+        return qsTr("Indisponível")
+    }
+
+    function linkQualityColor(q, active) {
+        if (!active) return luarTheme.fgMuted
+        if (q === "excellent" || q === "good") return luarTheme.ok
+        if (q === "fair") return luarTheme.warn
+        if (q === "poor") return luarTheme.danger
+        return luarTheme.fgMuted
+    }
+
     contentWidth: settingsPage.width
     contentHeight: clancySettingsPanel.implicitHeight + 64 + (showAdvancedSettings ? Math.max(settingsColumn1.height, settingsColumn2.height) + 32 : 0)
 
@@ -214,19 +256,17 @@ Flickable {
 
                 Repeater {
                     model: [
-                        { id: "mobile", label: qsTr("Telemóvel"),   sub: "720p · 60 · 10M", w: 1280, h: 720,  fps: 60,  kbps: 10000, hdr: false, vsync: true,  pacing: true },
-                        { id: "deck",   label: qsTr("Portátil"),    sub: "1080p · 60 · 20M", w: 1920, h: 1080, fps: 60,  kbps: 20000, hdr: false, vsync: true,  pacing: true },
-                        { id: "bal",    label: qsTr("Equilibrado"), sub: "1440p · 60 · 30M", w: 2560, h: 1440, fps: 60,  kbps: 30000, hdr: false, vsync: true,  pacing: true },
-                        { id: "tv4k",   label: qsTr("TV 4K HDR"),   sub: "4K · 60 · 50M",    w: 3840, h: 2160, fps: 60,  kbps: 50000, hdr: true,  vsync: true,  pacing: true },
-                        { id: "comp",   label: qsTr("120 FPS"),     sub: "1080p · 120 · 35M", w: 1920, h: 1080, fps: 120, kbps: 35000, hdr: false, vsync: false, pacing: false }
+                        { id: "low_latency",  label: qsTr("Baixa Latência"), sub: "1080p · 120 · 20M", w: 1920, h: 1080, fps: 120, kbps: 20000, hdr: false, vsync: false, pacing: false, custom: false },
+                        { id: "balanced",     label: qsTr("Equilibrado"),    sub: "1080p · 60 · 18M",  w: 1920, h: 1080, fps: 60,  kbps: 18000, hdr: false, vsync: true,  pacing: true,  custom: false },
+                        { id: "high_quality", label: qsTr("Alta Qualidade"), sub: "4K · 60 · 50M HDR", w: 3840, h: 2160, fps: 60,  kbps: 50000, hdr: true,  vsync: true,  pacing: true,  custom: false },
+                        { id: "mobile",       label: qsTr("Telemóvel"),      sub: "720p · 60 · 10M",   w: 1280, h: 720,  fps: 60,  kbps: 10000, hdr: false, vsync: true,  pacing: true,  custom: false },
+                        { id: "custom",       label: qsTr("Personalizado"),  sub: "",                  w: 0,    h: 0,    fps: 0,   kbps: 0,     hdr: false, vsync: false, pacing: false, custom: true }
                     ]
 
                     delegate: Rectangle {
-                        property bool selected: StreamingPreferences.width === modelData.w &&
-                                                StreamingPreferences.height === modelData.h &&
-                                                StreamingPreferences.fps === modelData.fps &&
-                                                StreamingPreferences.bitrateKbps === modelData.kbps &&
-                                                StreamingPreferences.enableHdr === modelData.hdr
+                        property bool selected: modelData.custom
+                                                ? settingsPage.isCustomQualityProfile()
+                                                : settingsPage.matchesQuickPreset(modelData.w, modelData.h, modelData.fps, modelData.kbps, modelData.hdr, modelData.vsync, modelData.pacing)
                         Layout.fillWidth: true
                         height: 68
                         radius: 12
@@ -237,6 +277,8 @@ Flickable {
                         Column {
                             anchors.left: parent.left
                             anchors.leftMargin: 14
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
                             Label {
@@ -244,12 +286,18 @@ Flickable {
                                 color: selected ? luarTheme.accentFg : luarTheme.fg
                                 font.pixelSize: 13
                                 font.bold: true
+                                elide: Text.ElideRight
+                                width: parent.width
                             }
                             Label {
-                                text: modelData.sub
+                                text: modelData.custom
+                                      ? (StreamingPreferences.width + "×" + StreamingPreferences.height + " · " + StreamingPreferences.fps + " · " + (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + "M")
+                                      : modelData.sub
                                 color: selected ? luarTheme.accentFg : luarTheme.fgMuted
                                 opacity: selected ? 0.85 : 1.0
                                 font.pixelSize: 10
+                                elide: Text.ElideRight
+                                width: parent.width
                             }
                         }
 
@@ -259,6 +307,9 @@ Flickable {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                if (modelData.custom) {
+                                    return
+                                }
                                 StreamingPreferences.width = modelData.w
                                 StreamingPreferences.height = modelData.h
                                 StreamingPreferences.fps = modelData.fps
@@ -266,7 +317,7 @@ Flickable {
                                 StreamingPreferences.enableHdr = modelData.hdr
                                 StreamingPreferences.enableVsync = modelData.vsync
                                 StreamingPreferences.framePacing = modelData.pacing
-                                if (modelData.id === "tv4k") {
+                                if (modelData.id === "high_quality") {
                                     StreamingPreferences.videoCodecConfig = StreamingPreferences.VCC_AUTO
                                 }
                                 StreamingPreferences.save()
@@ -599,6 +650,76 @@ Flickable {
                                     width: Math.max(8, parent.width * Math.min(1.0, StreamingPreferences.bitrateKbps / 150000))
                                     height: parent.height; radius: 3
                                     color: luarTheme.accent
+                                }
+                            }
+                        }
+                    }
+
+                    // Live Telemetry card (strictly real values from LocalGameOverlay; never fake zeroes)
+                    Rectangle {
+                        width: parent.width
+                        implicitHeight: liveTelCol.implicitHeight + 28
+                        radius: 14
+                        color: luarTheme.surface
+                        border.color: LocalGameOverlay.streamActive ? luarTheme.borderStrong : luarTheme.border
+                        border.width: 1
+
+                        Column {
+                            id: liveTelCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 7
+
+                            RowLayout {
+                                width: parent.width
+                                Label { text: qsTr("TELEMETRIA EM TEMPO REAL"); color: luarTheme.fgMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.9 }
+                                Item { Layout.fillWidth: true }
+                                Label {
+                                    text: settingsPage.fmtLinkQuality(LocalGameOverlay.streamLinkQuality, LocalGameOverlay.streamActive)
+                                    color: settingsPage.linkQualityColor(LocalGameOverlay.streamLinkQuality, LocalGameOverlay.streamActive)
+                                    font.pixelSize: 11; font.bold: true
+                                }
+                            }
+
+                            Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+                            RowLayout { width: parent.width
+                                Label { text: qsTr("FPS real"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Item { Layout.fillWidth: true }
+                                Label { text: settingsPage.fmtMetric(LocalGameOverlay.streamFps, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable, " FPS", 1); color: luarTheme.fg; font.pixelSize: 11; font.bold: true }
+                            }
+                            RowLayout { width: parent.width
+                                Label { text: qsTr("Bitrate"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Item { Layout.fillWidth: true }
+                                Label { text: settingsPage.fmtMetric(LocalGameOverlay.streamBitrateMbps, LocalGameOverlay.streamActive && LocalGameOverlay.streamBandwidthAvailable, " Mbps", 1); color: luarTheme.accent; font.pixelSize: 11; font.bold: true }
+                            }
+                            RowLayout { width: parent.width
+                                Label { text: qsTr("RTT"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Item { Layout.fillWidth: true }
+                                Label { text: settingsPage.fmtMetricInt(LocalGameOverlay.streamRttMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable, " ms"); color: luarTheme.fg; font.pixelSize: 11; font.bold: true }
+                            }
+                            RowLayout { width: parent.width
+                                Label { text: qsTr("Packet loss"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Item { Layout.fillWidth: true }
+                                Label { text: settingsPage.fmtMetric(LocalGameOverlay.streamPacketLossPct, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable, "%", 2); color: luarTheme.fg; font.pixelSize: 11; font.bold: true }
+                            }
+                            RowLayout { width: parent.width
+                                Label { text: qsTr("Descodificação"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Item { Layout.fillWidth: true }
+                                Label { text: settingsPage.fmtMetric(LocalGameOverlay.streamDecodeMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable, " ms", 2); color: luarTheme.fg; font.pixelSize: 11; font.bold: true }
+                            }
+
+                            Button {
+                                visible: LocalGameOverlay.streamActive && LocalGameOverlay.streamRecommendedBitrateMbps >= 2.0
+                                width: parent.width
+                                text: qsTr("Aplicar bitrate recomendado (%1 Mbps)")
+                                      .arg(LocalGameOverlay.streamRecommendedBitrateMbps.toFixed(0))
+                                onClicked: {
+                                    var recKbps = Math.round(LocalGameOverlay.streamRecommendedBitrateMbps * 1000)
+                                    if (recKbps < 2000) recKbps = 2000
+                                    if (recKbps > 150000) recKbps = 150000
+                                    StreamingPreferences.bitrateKbps = recKbps
+                                    StreamingPreferences.save()
                                 }
                             }
                         }

@@ -5,6 +5,7 @@ import QtQuick.Controls.Material 2.2
 
 import SystemOptimizer 1.0
 import SunshineHostManager 1.0
+import LocalGameOverlay 1.0
 
 Flickable {
     id: optimizerPage
@@ -36,6 +37,43 @@ Flickable {
         return luarTheme.accent
     }
 
+    function fmtFps(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(1) + " FPS") : qsTr("Indisponível")
+    }
+
+    function fmtMsInt(val, ok) {
+        return (ok && val >= 0) ? (val + " ms") : qsTr("Indisponível")
+    }
+
+    function fmtMsFloat(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(2) + " ms") : qsTr("Indisponível")
+    }
+
+    function fmtPct(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(2) + "%") : qsTr("Indisponível")
+    }
+
+    function fmtMbps(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(1) + " Mbps") : qsTr("Indisponível")
+    }
+
+    function fmtLinkQuality(q, active) {
+        if (!active) return qsTr("Indisponível")
+        if (q === "excellent") return qsTr("Excelente")
+        if (q === "good") return qsTr("Boa")
+        if (q === "fair") return qsTr("Razoável")
+        if (q === "poor") return qsTr("Fraca")
+        return qsTr("Indisponível")
+    }
+
+    function linkQualityColor(q, active) {
+        if (!active) return luarTheme.fgMuted
+        if (q === "excellent" || q === "good") return luarTheme.ok
+        if (q === "fair") return luarTheme.warn
+        if (q === "poor") return luarTheme.danger
+        return luarTheme.fgMuted
+    }
+
     ScrollBar.vertical: ScrollBar {
         anchors { right: parent.right; rightMargin: 2 }
     }
@@ -65,6 +103,7 @@ Flickable {
                 Repeater {
                     model: [
                         { id: "integrity", label: qsTr("Integridade") },
+                        { id: "telemetry", label: qsTr("Desempenho & Rede") },
                         { id: "dns", label: qsTr("Benchmark DNS") },
                         { id: "maintenance", label: qsTr("Manutenção") }
                     ]
@@ -450,6 +489,357 @@ Flickable {
                         width: parent.width
                         text: qsTr("Restaurar Perfil")
                         onClicked: SunshineHostManager.importProfileBackup()
+                    }
+                }
+            }
+        }
+
+        // Sub-tab 1b: Desempenho & Rede (real telemetry bridged from Session via LocalGameOverlay)
+        Column {
+            width: parent.width
+            spacing: 16
+            visible: optimizerPage.activeSubTab === "telemetry"
+
+            // Card 1: Session Performance Panel
+            Rectangle {
+                width: parent.width
+                implicitHeight: perfCol.implicitHeight + 32
+                radius: 14
+                color: luarTheme.surface
+                border.color: LocalGameOverlay.streamActive ? luarTheme.borderStrong : luarTheme.border
+                border.width: 1
+
+                Column {
+                    id: perfCol
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 14
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: qsTr("Desempenho da Sessão")
+                                color: luarTheme.fg
+                                font.pixelSize: 16
+                                font.bold: true
+                            }
+                            Label {
+                                text: qsTr("Métricas reais do descodificador. Valores sem amostra aparecem como «Indisponível».")
+                                color: luarTheme.fgMuted
+                                font.pixelSize: 11
+                            }
+                        }
+
+                        Rectangle {
+                            radius: 12
+                            implicitWidth: sessStateLbl.implicitWidth + 20
+                            implicitHeight: 24
+                            color: LocalGameOverlay.streamActive ? "#1A4ADE80" : luarTheme.bgElevated
+                            border.width: 1
+                            border.color: LocalGameOverlay.streamActive ? luarTheme.ok : luarTheme.border
+                            Label {
+                                id: sessStateLbl
+                                anchors.centerIn: parent
+                                text: LocalGameOverlay.streamActive ? qsTr("Sessão ativa") : qsTr("Sem sessão ativa")
+                                color: LocalGameOverlay.streamActive ? luarTheme.ok : luarTheme.fgMuted
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 16
+
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 2
+                            Label { text: qsTr("Codec ativo"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                            Label {
+                                text: (LocalGameOverlay.streamActive && LocalGameOverlay.streamCodecLabel.length > 0)
+                                      ? LocalGameOverlay.streamCodecLabel
+                                      : qsTr("Indisponível")
+                                color: luarTheme.fg; font.pixelSize: 14; font.bold: true
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 2
+                            Label { text: qsTr("Resolução & FPS alvo"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                            Label {
+                                text: (LocalGameOverlay.streamActive && LocalGameOverlay.streamResolutionLabel.length > 0)
+                                      ? LocalGameOverlay.streamResolutionLabel
+                                      : qsTr("Indisponível")
+                                color: luarTheme.fg; font.pixelSize: 14; font.bold: true
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 2
+                            Label { text: qsTr("Bitrate dinâmico em sessão"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                            Label {
+                                text: LocalGameOverlay.streamInBandAbrSupported ? qsTr("Suportado") : qsTr("Não suportado pelo protocolo")
+                                color: luarTheme.fgMuted; font.pixelSize: 12; font.bold: true
+                            }
+                        }
+                    }
+
+                    Rectangle { width: parent.width; height: 1; color: luarTheme.border }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("FPS real"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtFps(LocalGameOverlay.streamFps, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Bitrate atual"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMbps(LocalGameOverlay.streamBitrateMbps, LocalGameOverlay.streamActive && LocalGameOverlay.streamBandwidthAvailable)
+                                    color: luarTheme.accent; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Bitrate de pico"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMbps(LocalGameOverlay.streamPeakBitrateMbps, LocalGameOverlay.streamActive && LocalGameOverlay.streamBandwidthAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Tempo de descodificação"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMsFloat(LocalGameOverlay.streamDecodeMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Tempo de renderização"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMsFloat(LocalGameOverlay.streamRenderMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Bitrate recomendado"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMbps(LocalGameOverlay.streamRecommendedBitrateMbps, LocalGameOverlay.streamActive)
+                                    color: luarTheme.accent; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        color: luarTheme.fgSubtle
+                        font.pixelSize: 11
+                        text: qsTr("Nota: o protocolo Moonlight/Sunshine fixa o bitrate ao iniciar a sessão (STREAM_CONFIGURATION). O bitrate recomendado é apenas consultivo para ajuste manual ou próxima sessão.")
+                    }
+                }
+            }
+
+            // Card 2: Network Panel
+            Rectangle {
+                width: parent.width
+                implicitHeight: netCol.implicitHeight + 32
+                radius: 14
+                color: luarTheme.surface
+                border.color: luarTheme.border
+                border.width: 1
+
+                Column {
+                    id: netCol
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 14
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: qsTr("Rede e Ligação")
+                                color: luarTheme.fg
+                                font.pixelSize: 16
+                                font.bold: true
+                            }
+                            Label {
+                                text: qsTr("Latência, perda de pacotes e endereços detetados neste computador.")
+                                color: luarTheme.fgMuted
+                                font.pixelSize: 11
+                            }
+                        }
+
+                        Rectangle {
+                            radius: 12
+                            implicitWidth: lqLbl.implicitWidth + 20
+                            implicitHeight: 24
+                            color: luarTheme.bgElevated
+                            border.width: 1
+                            border.color: optimizerPage.linkQualityColor(LocalGameOverlay.streamLinkQuality, LocalGameOverlay.streamActive)
+                            Label {
+                                id: lqLbl
+                                anchors.centerIn: parent
+                                text: qsTr("Qualidade: %1").arg(optimizerPage.fmtLinkQuality(LocalGameOverlay.streamLinkQuality, LocalGameOverlay.streamActive))
+                                color: optimizerPage.linkQualityColor(LocalGameOverlay.streamLinkQuality, LocalGameOverlay.streamActive)
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("Benchmark DNS")
+                            onClicked: optimizerPage.activeSubTab = "dns"
+                        }
+                    }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("RTT"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMsInt(LocalGameOverlay.streamRttMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Jitter (variância RTT)"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtMsInt(LocalGameOverlay.streamRttVarianceMs, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: luarTheme.fg; font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 64; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Packet Loss"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: optimizerPage.fmtPct(LocalGameOverlay.streamPacketLossPct, LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable)
+                                    color: (LocalGameOverlay.streamActive && LocalGameOverlay.streamStatsAvailable && LocalGameOverlay.streamPacketLossPct >= 2.0)
+                                           ? luarTheme.danger
+                                           : luarTheme.fg
+                                    font.pixelSize: 15; font.bold: true
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 60; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("Tipo de ligação"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: (SystemOptimizer.networkType && SystemOptimizer.networkType.length > 0)
+                                          ? SystemOptimizer.networkType
+                                          : qsTr("Indisponível")
+                                    color: luarTheme.fg; font.pixelSize: 13; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 60; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("IP LAN"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: (SunshineHostManager.localIp && SunshineHostManager.localIp.length > 0)
+                                          ? SunshineHostManager.localIp
+                                          : qsTr("Indisponível")
+                                    color: luarTheme.fg; font.pixelSize: 13; font.bold: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true; height: 60; radius: 10
+                            color: luarTheme.bgElevated; border.color: luarTheme.border; border.width: 1
+                            Column {
+                                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { text: qsTr("IP Tailscale"); color: luarTheme.fgMuted; font.pixelSize: 11 }
+                                Label {
+                                    text: (SunshineHostManager.tailscaleIp && SunshineHostManager.tailscaleIp.length > 0)
+                                          ? SunshineHostManager.tailscaleIp
+                                          : qsTr("Indisponível")
+                                    color: luarTheme.fg; font.pixelSize: 13; font.bold: true
+                                }
+                            }
+                        }
                     }
                 }
             }

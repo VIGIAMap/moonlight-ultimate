@@ -49,6 +49,41 @@ Window {
         return hudTheme.ok
     }
 
+    function fmtFps(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(1) + " FPS") : qsTr("Indisponível")
+    }
+
+    function fmtMsInt(val, ok) {
+        return (ok && val >= 0) ? (val + " ms") : qsTr("Indisponível")
+    }
+
+    function fmtMsFloat(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(2) + " ms") : qsTr("Indisponível")
+    }
+
+    function fmtPct(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(2) + "%") : qsTr("Indisponível")
+    }
+
+    function fmtMbps(val, ok) {
+        return (ok && val >= 0) ? (val.toFixed(1) + " Mbps") : qsTr("Indisponível")
+    }
+
+    function fmtQuality(q) {
+        if (q === "excellent") return qsTr("Excelente")
+        if (q === "good") return qsTr("Boa")
+        if (q === "fair") return qsTr("Razoável")
+        if (q === "poor") return qsTr("Fraca")
+        return qsTr("Indisponível")
+    }
+
+    function qualityColor(q) {
+        if (q === "excellent" || q === "good") return hudTheme.ok
+        if (q === "fair") return hudTheme.warn
+        if (q === "poor") return hudTheme.danger
+        return hudTheme.fgMuted
+    }
+
     Rectangle {
         id: hudBox
         width: hudContent.implicitWidth + 24
@@ -91,6 +126,27 @@ Window {
                 }
                 Label {
                     text: LocalGameOverlay.refreshHz + " Hz"
+                    color: hudTheme.accent
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                Label {
+                    visible: LocalGameOverlay.streamActive
+                    text: overlayWin.fmtFps(LocalGameOverlay.streamFps, LocalGameOverlay.streamStatsAvailable)
+                    color: hudTheme.fg
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                Label {
+                    visible: LocalGameOverlay.streamActive
+                    text: "RTT " + overlayWin.fmtMsInt(LocalGameOverlay.streamRttMs, LocalGameOverlay.streamStatsAvailable)
+                    color: overlayWin.qualityColor(LocalGameOverlay.streamLinkQuality)
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                Label {
+                    visible: LocalGameOverlay.streamActive
+                    text: overlayWin.fmtMbps(LocalGameOverlay.streamBitrateMbps, LocalGameOverlay.streamBandwidthAvailable)
                     color: hudTheme.accent
                     font.pixelSize: 11
                     font.bold: true
@@ -158,6 +214,88 @@ Window {
                         color: hudTheme.accent
                         font.pixelSize: 12
                         font.bold: true
+                    }
+                }
+
+                // Real stream telemetry section (only visible during active streaming session)
+                Column {
+                    visible: LocalGameOverlay.streamActive
+                    spacing: 3
+                    topPadding: 3
+
+                    Rectangle {
+                        width: Math.max(240, streamRow.implicitWidth)
+                        height: 1
+                        color: hudTheme.border
+                    }
+
+                    Row {
+                        spacing: 8
+                        Label {
+                            text: LocalGameOverlay.streamCodecLabel.length > 0
+                                  ? LocalGameOverlay.streamCodecLabel
+                                  : qsTr("Codec Indisponível")
+                            color: hudTheme.accent
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                        Label {
+                            text: LocalGameOverlay.streamResolutionLabel.length > 0
+                                  ? LocalGameOverlay.streamResolutionLabel
+                                  : qsTr("Indisponível")
+                            color: hudTheme.fgMuted
+                            font.pixelSize: 10
+                        }
+                        Rectangle {
+                            radius: 4
+                            height: 16
+                            width: hudQualLbl.implicitWidth + 10
+                            color: hudTheme.surface
+                            border.width: 1
+                            border.color: overlayWin.qualityColor(LocalGameOverlay.streamLinkQuality)
+                            Label {
+                                id: hudQualLbl
+                                anchors.centerIn: parent
+                                text: overlayWin.fmtQuality(LocalGameOverlay.streamLinkQuality)
+                                color: overlayWin.qualityColor(LocalGameOverlay.streamLinkQuality)
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+                    }
+
+                    Row {
+                        id: streamRow
+                        spacing: 10
+                        Label {
+                            text: "FPS " + overlayWin.fmtFps(LocalGameOverlay.streamFps, LocalGameOverlay.streamStatsAvailable)
+                            color: hudTheme.fg
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Label {
+                            text: overlayWin.fmtMbps(LocalGameOverlay.streamBitrateMbps, LocalGameOverlay.streamBandwidthAvailable)
+                            color: hudTheme.accent
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Label {
+                            text: "RTT " + overlayWin.fmtMsInt(LocalGameOverlay.streamRttMs, LocalGameOverlay.streamStatsAvailable)
+                            color: hudTheme.fg
+                            font.pixelSize: 11
+                        }
+                        Label {
+                            text: "Loss " + overlayWin.fmtPct(LocalGameOverlay.streamPacketLossPct, LocalGameOverlay.streamStatsAvailable)
+                            color: (LocalGameOverlay.streamStatsAvailable && LocalGameOverlay.streamPacketLossPct >= 2.0)
+                                   ? hudTheme.danger
+                                   : hudTheme.fg
+                            font.pixelSize: 11
+                        }
+                        Label {
+                            text: "Dec " + overlayWin.fmtMsFloat(LocalGameOverlay.streamDecodeMs, LocalGameOverlay.streamStatsAvailable)
+                            color: hudTheme.fgMuted
+                            font.pixelSize: 11
+                        }
                     }
                 }
             }
