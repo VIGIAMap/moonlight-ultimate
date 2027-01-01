@@ -198,7 +198,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
                 // of pending audio data, so we do the above check to be able to bound
                 // latency at 40 ms in that situation.
                 activeTrack.write(audioData, 0, audioData.length);
-            } catch (IllegalStateException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 LimeLog.warning("AudioTrack write failed (device removed or busy): " + e.getMessage());
             }
         }
@@ -251,11 +251,11 @@ public class AndroidAudioRenderer implements AudioRenderer {
         try {
             activeTrack.pause();
             activeTrack.flush();
-        } catch (IllegalStateException | RuntimeException ignored) {
+        } catch (RuntimeException ignored) {
         }
         try {
             activeTrack.release();
-        } catch (IllegalStateException | RuntimeException ignored) {
+        } catch (RuntimeException ignored) {
         }
     }
 }
