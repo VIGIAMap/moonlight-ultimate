@@ -200,24 +200,24 @@ inline ProfilePreset buildPreset(StreamProfile profile,
 
     ProfilePreset preset;
     if (profile == StreamProfile::LowLatency) {
-        preset.width = std::min(safeW, 1920);
-        preset.height = std::min(safeH, 1080);
-        preset.fps = std::min(safeHz, 120);
+        preset.width = (std::min)(safeW, 1920);
+        preset.height = (std::min)(safeH, 1080);
+        preset.fps = (std::min)(safeHz, 120);
         preset.bitrateKbps = (preset.height >= 1080) ? 20000 : 12000;
         preset.framePacing = false;
         preset.enableHdr = false;
     } else if (profile == StreamProfile::HighQuality) {
-        preset.width = std::min(safeW, 3840);
-        preset.height = std::min(safeH, 2160);
-        preset.fps = std::min(safeHz, 120);
+        preset.width = (std::min)(safeW, 3840);
+        preset.height = (std::min)(safeH, 2160);
+        preset.fps = (std::min)(safeHz, 120);
         preset.bitrateKbps = (preset.height >= 2160) ? 65000 : ((preset.height >= 1440) ? 40000 : 30000);
         preset.framePacing = true;
         preset.enableHdr = (preset.height >= 1080);
     } else {
         // Balanced (default)
-        preset.width = std::min(safeW, 1920);
-        preset.height = std::min(safeH, 1080);
-        preset.fps = std::min(safeHz, 60);
+        preset.width = (std::min)(safeW, 1920);
+        preset.height = (std::min)(safeH, 1080);
+        preset.fps = (std::min)(safeHz, 60);
         preset.bitrateKbps = (preset.height >= 1080) ? 18000 : 10000;
         preset.framePacing = true;
         preset.enableHdr = false;
@@ -227,7 +227,7 @@ inline ProfilePreset buildPreset(StreamProfile profile,
 
 inline VideoCodecFamily selectBestCodec(const CodecCapabilities& caps)
 {
-    const int maxFail = std::max(1, caps.maxFailuresPerCodec);
+    const int maxFail = (std::max)(1, caps.maxFailuresPerCodec);
 
     // Prefer hardware-accelerated intersection (host && client) in efficiency order.
     if (caps.hostSupportsAv1 && caps.clientSupportsAv1Hw && caps.av1Failures < maxFail) {
@@ -259,11 +259,11 @@ inline VideoCodecFamily selectBestCodec(const CodecCapabilities& caps)
 inline VideoCodecFamily selectNextFallbackCodec(VideoCodecFamily failedCodec, CodecCapabilities& caps)
 {
     if (failedCodec == VideoCodecFamily::Av1) {
-        caps.av1Failures = std::max(caps.av1Failures + 1, caps.maxFailuresPerCodec);
+        caps.av1Failures = (std::max)(caps.av1Failures + 1, caps.maxFailuresPerCodec);
     } else if (failedCodec == VideoCodecFamily::Hevc) {
-        caps.hevcFailures = std::max(caps.hevcFailures + 1, caps.maxFailuresPerCodec);
+        caps.hevcFailures = (std::max)(caps.hevcFailures + 1, caps.maxFailuresPerCodec);
     } else if (failedCodec == VideoCodecFamily::H264) {
-        caps.h264Failures = std::max(caps.h264Failures + 1, caps.maxFailuresPerCodec);
+        caps.h264Failures = (std::max)(caps.h264Failures + 1, caps.maxFailuresPerCodec);
     }
     return selectBestCodec(caps);
 }
@@ -273,9 +273,9 @@ inline double evaluateAdaptiveBitrate(const StreamMetricsSample& sample,
                                       AdaptiveBitrateState& state)
 {
     const double rawMin = std::isfinite(cfg.minBitrateMbps) ? cfg.minBitrateMbps : 2.0;
-    const double minRate = std::max(0.5, rawMin);
+    const double minRate = (std::max)(0.5, rawMin);
     const double rawMax = std::isfinite(cfg.maxBitrateMbps) ? cfg.maxBitrateMbps : 150.0;
-    const double maxRate = std::max(minRate, rawMax);
+    const double maxRate = (std::max)(minRate, rawMax);
     const double rawTarget = std::isfinite(state.targetBitrateMbps) ? state.targetBitrateMbps : minRate;
     double currentTarget = std::clamp(rawTarget, minRate, maxRate);
 
@@ -302,18 +302,18 @@ inline double evaluateAdaptiveBitrate(const StreamMetricsSample& sample,
         state.consecutiveDegradeSamples += 1;
         state.consecutiveHealthySamples = 0;
 
-        if (state.consecutiveDegradeSamples >= std::max(1, cfg.degradeSamplesRequired)) {
+        if (state.consecutiveDegradeSamples >= (std::max)(1, cfg.degradeSamplesRequired)) {
             const double rawDown = std::isfinite(cfg.downStepRatio) ? cfg.downStepRatio : 0.20;
             const double reduction = std::clamp(rawDown, 0.05, 0.50);
             double next = currentTarget * (1.0 - reduction);
             if (hasAvgBitrate && heavyLoss) {
                 const double rawMargin = std::isfinite(cfg.safetyMarginRatio) ? cfg.safetyMarginRatio : 0.90;
-                next = std::min(next, sample.averageBitrateMbps * std::clamp(rawMargin, 0.50, 0.98));
+                next = (std::min)(next, sample.averageBitrateMbps * std::clamp(rawMargin, 0.50, 0.98));
             }
             currentTarget = std::clamp(next, minRate, maxRate);
             state.degraded = true;
             state.consecutiveDegradeSamples = 0;
-            state.cooldownRemaining = std::max(0, cfg.cooldownSamples);
+            state.cooldownRemaining = (std::max)(0, cfg.cooldownSamples);
         }
     } else if ((!hasLoss || sample.packetLossPercent <= 0.25) &&
                (!hasJitter || sample.estimatedRttVarianceMs <= 8.0) &&
@@ -325,7 +325,7 @@ inline double evaluateAdaptiveBitrate(const StreamMetricsSample& sample,
             state.consecutiveHealthySamples = 0;
         } else {
             state.consecutiveHealthySamples += 1;
-            if (state.consecutiveHealthySamples >= std::max(1, cfg.recoverSamplesRequired)) {
+            if (state.consecutiveHealthySamples >= (std::max)(1, cfg.recoverSamplesRequired)) {
                 const double rawUp = std::isfinite(cfg.upStepRatio) ? cfg.upStepRatio : 0.08;
                 const double increase = std::clamp(rawUp, 0.02, 0.25);
                 currentTarget = std::clamp(currentTarget * (1.0 + increase), minRate, maxRate);
@@ -351,8 +351,8 @@ inline int computeReconnectBackoffMs(int attempt, int maxAttempts = 6)
         return -1; // Stop reconnecting (anti-infinite-loop guard).
     }
     const int baseMs = 1000;
-    const int clampedShift = std::min(attempt, 5);
-    return std::min(15000, baseMs * (1 << clampedShift));
+    const int clampedShift = (std::min)(attempt, 5);
+    return (std::min)(15000, baseMs * (1 << clampedShift));
 }
 
 } // namespace LuarStreamAdvisor
