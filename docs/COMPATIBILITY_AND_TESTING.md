@@ -6,9 +6,9 @@ Este documento descreve a arquitetura real, plataformas suportadas, requisitos m
 
 ## 1. Arquitetura Multiplataforma
 
-- **Desktop (`app/`):** Qt 6 (Qt 5.14 apenas no target legado Steam Link), C++17, QML (`import QtQuick 2.9` para compatibilidade cruzada), `moonlight-common-c`, `FFmpegVideoDecoder`, SDL3 / `sdl2-compat`, `SunshineHostManager`, `IdeCompanion` (TLS fail-closed), `LocalGameOverlay`, `SystemOptimizer`, `AutoUpdateChecker`, `BandwidthTracker` e `LuarStreamAdvisor`.
-- **Android (`android/`):** Java zero-AndroidX (API 21–36, flavors `nonRoot` e `root` maxSdk 25), NDK `30.0.16248370`, `moonlight-common-c` (*vendored*), `MediaCodecHelper`/`MediaCodecDecoderRenderer`, `AndroidAudioRenderer`, `ControllerHandler`, `VirtualController`, `LuarDeviceProfile`, `LuarTheme` (6 temas + `auto`), `LuarIdeClient`, `LuarIdeSecureStore` e `UltimateUpdateChecker`.
-- **Web + WebRTC Bridge (`web/`, `webrtc-bridge/`):** Experimental / MVP — SPA TypeScript + Vite e sidecar Rust (`axum` + `webrtc` + `openh264`, captura GDI no Windows, padrão de teste no Linux, sem áudio e sem integração Sunshine).
+- **Desktop (`app/`):** Qt 6 (Qt 5.14 apenas no target legado Steam Link), C++17, QML (`import QtQuick 2.9` para compatibilidade cruzada), `moonlight-common-c`, `FFmpegVideoDecoder`, SDL3 / `sdl2-compat`, `SunshineHostManager`, `IdeCompanion` (TLS fail-closed), `LocalGameOverlay` (ponte de telemetria real `Session` → QML), `SystemOptimizer`, `AutoUpdateChecker`, `BandwidthTracker` e `LuarStreamAdvisor` (consultivo, com proteção `(std::min)`/`(std::max)` no Windows).
+- **Android (`android/`):** Java zero-AndroidX (API 21–36, flavors `nonRoot` e `root` maxSdk 25), NDK `30.0.16248370`, `moonlight-common-c` (*vendored*), `MediaCodecHelper`/`MediaCodecDecoderRenderer`, `AndroidAudioRenderer`, `ControllerHandler`, `VirtualController`, `LuarHardwareProbe`, `LuarDeviceProfile` (`LOW_END`/`MID_RANGE`/`HIGH_END`), `LuarSessionConfigResolver` (integrado em `Game.java` preservando preferências explícitas), `LuarTheme` (6 temas + `auto`), `LuarIdeClient`, `LuarIdeSecureStore` e `UltimateUpdateChecker`.
+- **Web + WebRTC Bridge (`web/`, `webrtc-bridge/`):** Experimental / MVP — SPA TypeScript + Vite e sidecar Rust (`axum` + `webrtc` + `openh264`, captura GDI no Windows, padrão de teste no Linux, autenticação obrigatória fail-closed fora de `localhost`, sem áudio e sem integração Sunshine).
 
 ---
 
@@ -39,8 +39,9 @@ Este documento descreve a arquitetura real, plataformas suportadas, requisitos m
 ## 4. Streaming, Diagnóstico e Limitações Conhecidas
 
 - **Codecs suportados (protocolo Moonlight/Sunshine):** H.264, HEVC/H.265 e AV1 (8/10-bit, HDR e 4:4:4 quando suportados por host **e** cliente). **VP9 não faz parte do protocolo Moonlight/Sunshine.**
-- **Telemetria real:** `Session` reutiliza `BandwidthTracker` (`averageVideoBitrateMbps`, `peakVideoBitrateMbps`) e expõe agora snapshot seguro de `VIDEO_STATS` (`renderedFps`, `estimatedRttMs`, `estimatedRttVarianceMs`, `packetLossPercent`, `averageDecodeTimeMs`, `averageRenderTimeMs`). Valores estimados (ENet RTT) nunca são apresentados como medições exatas.
-- **Limitação do protocolo:** `Limelight.h` fixa bitrate/resolução/FPS no início da sessão (`LiStartConnection`) e não envia CPU/GPU/VRAM/temperatura do host (apenas `hostProcessingLatency` via RTP). O ajuste adaptativo (`LuarStreamAdvisor` / `LuarDeviceProfile`) atua com histerese, limites seguros e *circuit-breaker* de codecs sem criar loops infinitos.
+- **Telemetria real:** `Session` reutiliza `BandwidthTracker` (`averageVideoBitrateMbps`, `peakVideoBitrateMbps`) e publica snapshot seguro de `VIDEO_STATS` e `LuarStreamAdvisor` em `LocalGameOverlay` para a UI Desktop (`OptimizerView.qml` → **Desempenho & Rede**, `LocalOverlayWindow.qml` e `SettingsView.qml`). Métricas sem amostra usam sentinelas estritas (`-1` / `-1.0` / `"unknown"` / `false`) e são exibidas como **`Indisponível`** — nunca zeros fictícios.
+- **Limitação do protocolo:** `Limelight.h` fixa bitrate/resolução/FPS no início da sessão (`LiStartConnection`) e não envia CPU/GPU/VRAM/temperatura do host (apenas `hostProcessingLatency` via RTP). `LuarStreamAdvisor::kProtocolSupportsInBandBitrateChange` é `false`: o bitrate recomendado é apenas consultivo (para ajuste manual ou próxima sessão), com histerese, cooldown de 3 amostras, sanitização `NaN`/`Inf` e *circuit-breaker* de codecs sem loops infinitos.
+- **Perfis Android adaptativos:** `LuarHardwareProbe` mede CPU/ABI, RAM disponível, modos de ecrã/refresh rate, HDR e `MediaCodecList` (AV1/HEVC/H.264 HW/SW). `LuarDeviceProfile` classifica `LOW_END` / `MID_RANGE` / `HIGH_END` e `LuarSessionConfigResolver` aplica recomendações em memória no arranque de `Game.java` apenas quando o utilizador não gravou preferências explícitas, com fallback automático.
 
 ---
 
@@ -52,7 +53,8 @@ Consulte [IDE_COMPANION_SECURITY.md](IDE_COMPANION_SECURITY.md) para detalhes cr
 - **URIs Sunshine:** `isSafeLaunchUri` bloqueia metacaracteres de shell (`&`, `$`, `` ` ``, `(`, `)`, `;`, `|`, `<`, `>`, `%`, `^`, `!`, `"`, `'`, `\`).
 - **AndroidKeyStore (6 níveis honestos):** `SECURITY_LEVEL_UNKNOWN_SECURE` (`-1`) e `isInsideSecureHardware()` (API 23–30) são classificados como `KEYSTORE_HARDWARE_UNKNOWN`, nunca falsamente como `KEYSTORE_HARDWARE_TEE`.
 - **Android `network_security_config.xml`:** bloqueia cleartext explicitamente para `github.com`, `githubusercontent.com`, `api.ipify.org` e `ifconfig.me`.
-- **WebRTC Bridge:** `CorsLayer::permissive()` removido; aceita apenas origens `localhost`/`127.0.0.1`/`[::1]` exatas e suporta `--auth-token <TOKEN>` em `/health` e `/ws`.
+- **WebRTC Bridge (Fase 8):** autenticação obrigatória fail-closed fora de loopback (`--bind` não-loopback exige `LUAR_BRIDGE_AUTH_TOKEN` ou `--auth-token` com ≥ 24 caracteres; `Debug` redigido como `<redacted>`), `--allowed-origin` validado sem wildcards/paths/userinfo, `CorsLayer` permitindo `Authorization`/`X-Luar-Token`/`Content-Type`, rejeição de cabeçalhos `Origin`/`Authorization`/`X-Luar-Token` duplicados, rate limiting por IP (`10` falhas / `60s` → `429`), limite de sessões (`--max-sessions`, defeito `2`, máx. `8`), limites em mensagens WS (`64 KiB`), SDP (`32 KiB`), candidatos ICE (`2 KiB` / fila máx. `64`), cabeçalhos `Cache-Control: no-store` e `X-Content-Type-Options: nosniff`, e remoção de códigos de teclas dos logs de debug.
+- **CI/CD & integridade de releases (Fase 9):** `desktop-tests.yml` corre automaticamente em `master`/`main`/`feat/**` validando testes C++17 (`-Wall -Wextra -Werror`), integração IDE Companion, 23 QML, 10 YAMLs de workflows e sincronia de versões Desktop/Android. Os builds Windows x64/ARM64, Linux AppImage, Android APK (`unzip -t`) e WebRTC Bridge geram e verificam checksums SHA-256. `release-desktop.yml` e `release-android.yml` validam correspondência exata `tag ↔ versão ↔ GITHUB_SHA` antes de publicar.
 
 ---
 
