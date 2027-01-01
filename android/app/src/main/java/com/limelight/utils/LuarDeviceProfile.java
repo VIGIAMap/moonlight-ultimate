@@ -25,14 +25,21 @@ public final class LuarDeviceProfile {
 
     public static final class DeviceCapabilities {
         public final long totalRamMb;
+        public final long availableRamMb;
         public final boolean isLowRamDevice;
         public final int cpuCores;
+        public final String primaryAbi;
+        public final boolean is64Bit;
         public final int screenWidth;
         public final int screenHeight;
         public final int refreshHz;
         public final boolean supportsHevcHw;
         public final boolean supportsAv1Hw;
         public final boolean supportsHdr;
+        public final boolean decoderSupportsHdr10;
+        public final int maxCodecWidth;
+        public final int maxCodecHeight;
+        public final int maxCodecFps;
         public final int thermalStatus;
 
         public DeviceCapabilities(long totalRamMb,
@@ -45,15 +52,44 @@ public final class LuarDeviceProfile {
                                   boolean supportsAv1Hw,
                                   boolean supportsHdr,
                                   int thermalStatus) {
+            this(totalRamMb, isLowRamDevice, cpuCores, screenWidth, screenHeight, refreshHz,
+                    supportsHevcHw, supportsAv1Hw, supportsHdr, thermalStatus,
+                    -1L, "unknown", false, supportsHdr, -1, -1, -1);
+        }
+
+        public DeviceCapabilities(long totalRamMb,
+                                  boolean isLowRamDevice,
+                                  int cpuCores,
+                                  int screenWidth,
+                                  int screenHeight,
+                                  int refreshHz,
+                                  boolean supportsHevcHw,
+                                  boolean supportsAv1Hw,
+                                  boolean supportsHdr,
+                                  int thermalStatus,
+                                  long availableRamMb,
+                                  String primaryAbi,
+                                  boolean is64Bit,
+                                  boolean decoderSupportsHdr10,
+                                  int maxCodecWidth,
+                                  int maxCodecHeight,
+                                  int maxCodecFps) {
             this.totalRamMb = Math.max(0L, totalRamMb);
+            this.availableRamMb = availableRamMb;
             this.isLowRamDevice = isLowRamDevice;
             this.cpuCores = Math.max(1, cpuCores);
+            this.primaryAbi = primaryAbi == null || primaryAbi.isEmpty() ? "unknown" : primaryAbi;
+            this.is64Bit = is64Bit;
             this.screenWidth = Math.max(0, screenWidth);
             this.screenHeight = Math.max(0, screenHeight);
             this.refreshHz = Math.max(30, refreshHz);
             this.supportsHevcHw = supportsHevcHw;
             this.supportsAv1Hw = supportsAv1Hw;
             this.supportsHdr = supportsHdr;
+            this.decoderSupportsHdr10 = decoderSupportsHdr10;
+            this.maxCodecWidth = maxCodecWidth;
+            this.maxCodecHeight = maxCodecHeight;
+            this.maxCodecFps = maxCodecFps;
             this.thermalStatus = thermalStatus;
         }
     }
@@ -209,34 +245,9 @@ public final class LuarDeviceProfile {
         if (ctx == null) {
             return "unknown";
         }
-        long totalRamMb = 0L;
-        boolean lowRam = false;
-        try {
-            ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am != null) {
-                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-                am.getMemoryInfo(mi);
-                totalRamMb = mi.totalMem / (1024L * 1024L);
-                lowRam = am.isLowRamDevice();
-            }
-        } catch (Exception ignored) {
-        }
-
-        int thermalStatus = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-                if (pm != null) {
-                    thermalStatus = pm.getCurrentThermalStatus();
-                }
-            } catch (Exception ignored) {
-            }
-        }
-
-        int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
-        DeviceCapabilities caps = new DeviceCapabilities(
-                totalRamMb, lowRam, cores, 0, 0, 60, false, false, false, thermalStatus);
+        LuarHardwareProbe.HardwareSnapshot snap = LuarHardwareProbe.probe(ctx);
+        DeviceCapabilities caps = snap.toDeviceCapabilities();
         DeviceTier tier = classifyTier(caps);
-        return tier.name() + " (RAM " + totalRamMb + " MB, " + cores + " cores, thermal " + thermalStatus + ")";
+        return tier.name() + " (" + snap.formatDiagnosticSummary() + ")";
     }
 }
