@@ -30,6 +30,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#elif defined(Q_OS_MACOS)
+#include <sys/sysctl.h>
+#include <sys/types.h>
 #endif
 
 namespace {
@@ -364,6 +367,23 @@ SystemOptimizer::ProfileSnapshot collectProfileSnapshot()
     }
 
     snap.powerPlanName = QStringLiteral("Gerido pelo Linux");
+#elif defined(Q_OS_MACOS)
+    {
+        char cpuBuf[256] = {};
+        size_t cpuSize = sizeof(cpuBuf) - 1;
+        if (sysctlbyname("machdep.cpu.brand_string", cpuBuf, &cpuSize, nullptr, 0) == 0 && cpuSize > 0) {
+            snap.cpuName = QString::fromUtf8(cpuBuf).trimmed();
+        }
+        uint64_t memBytes = 0;
+        size_t memSize = sizeof(memBytes);
+        if (sysctlbyname("hw.memsize", &memBytes, &memSize, nullptr, 0) == 0 && memBytes > 0) {
+            snap.ramTotalGb = static_cast<double>(memBytes) / (1024.0 * 1024.0 * 1024.0);
+        }
+    }
+    snap.gpuName = QStringLiteral("GPU do Sistema (macOS)");
+    snap.gpuVendor = QStringLiteral("Outro");
+    snap.recommendedEncoder = QStringLiteral("VideoToolbox / Auto");
+    snap.powerPlanName = QStringLiteral("Gerido pelo macOS");
 #else
     snap.cpuName = QSysInfo::currentCpuArchitecture();
     snap.gpuName = QStringLiteral("GPU do Sistema");

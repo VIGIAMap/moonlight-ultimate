@@ -29,6 +29,7 @@
 #define SDL_CODE_GAMECONTROLLER_SET_CONTROLLER_LED 104
 #define SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS 105
 #define SDL_CODE_CONNECTION_TERMINATED 106
+#define SDL_CODE_CONNECTION_STATUS_UPDATE 107
 
 #include <openssl/rand.h>
 
@@ -100,15 +101,54 @@ double Session::peakVideoBitrateMbps()
     return m_PeakVideoBitrateMbps;
 }
 
+bool Session::videoStatsAvailable()
+{
+    return m_VideoStatsAvailable;
+}
+
+double Session::renderedFps()
+{
+    return m_RenderedFps;
+}
+
+int Session::estimatedRttMs()
+{
+    return m_EstimatedRttMs;
+}
+
+int Session::estimatedRttVarianceMs()
+{
+    return m_EstimatedRttVarianceMs;
+}
+
+double Session::packetLossPercent()
+{
+    return m_PacketLossPercent;
+}
+
+double Session::averageDecodeTimeMs()
+{
+    return m_AverageDecodeTimeMs;
+}
+
+double Session::averageRenderTimeMs()
+{
+    return m_AverageRenderTimeMs;
+}
+
 void Session::refreshVideoBandwidthStats()
 {
     double averageMbps = 0.0;
     double peakMbps = 0.0;
     bool available = false;
+    VIDEO_STATS stats = {};
+    bool hasStats = false;
 
     if (SDL_LockMutex(m_DecoderLock) == 0) {
-        available = m_VideoDecoder != nullptr &&
-                    m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+        if (m_VideoDecoder != nullptr) {
+            available = m_VideoDecoder->getBandwidthStats(averageMbps, peakMbps);
+            hasStats = m_VideoDecoder->getVideoStatsSnapshot(stats);
+        }
         SDL_UnlockMutex(m_DecoderLock);
     }
 
@@ -119,12 +159,50 @@ void Session::refreshVideoBandwidthStats()
         peakMbps = 0.0;
     }
 
+    double nextRenderedFps = 0.0;
+    int nextRttMs = 0;
+    int nextRttVarMs = 0;
+    double nextLossPct = 0.0;
+    double nextDecodeMs = 0.0;
+    double nextRenderMs = 0.0;
+    if (hasStats) {
+        nextRenderedFps = stats.renderedFps;
+        nextRttMs = static_cast<int>(stats.lastRtt);
+        nextRttVarMs = static_cast<int>(stats.lastRttVariance);
+        if (stats.totalFrames > 0) {
+            nextLossPct = (static_cast<double>(stats.networkDroppedFrames) * 100.0) /
+                          static_cast<double>(stats.totalFrames);
+        }
+        if (stats.decodedFrames > 0) {
+            nextDecodeMs = (static_cast<double>(stats.totalDecodeTimeUs) / 1000.0) /
+                           static_cast<double>(stats.decodedFrames);
+        }
+        if (stats.renderedFrames > 0) {
+            nextRenderMs = (static_cast<double>(stats.totalRenderTimeUs) / 1000.0) /
+                           static_cast<double>(stats.renderedFrames);
+        }
+    }
+
     if (m_VideoBandwidthStatsAvailable != available ||
+            m_VideoStatsAvailable != hasStats ||
             !qFuzzyCompare(m_AverageVideoBitrateMbps + 1.0, averageMbps + 1.0) ||
-            !qFuzzyCompare(m_PeakVideoBitrateMbps + 1.0, peakMbps + 1.0)) {
+            !qFuzzyCompare(m_PeakVideoBitrateMbps + 1.0, peakMbps + 1.0) ||
+            !qFuzzyCompare(m_RenderedFps + 1.0, nextRenderedFps + 1.0) ||
+            m_EstimatedRttMs != nextRttMs ||
+            m_EstimatedRttVarianceMs != nextRttVarMs ||
+            !qFuzzyCompare(m_PacketLossPercent + 1.0, nextLossPct + 1.0) ||
+            !qFuzzyCompare(m_AverageDecodeTimeMs + 1.0, nextDecodeMs + 1.0) ||
+            !qFuzzyCompare(m_AverageRenderTimeMs + 1.0, nextRenderMs + 1.0)) {
         m_VideoBandwidthStatsAvailable = available;
+        m_VideoStatsAvailable = hasStats;
         m_AverageVideoBitrateMbps = averageMbps;
         m_PeakVideoBitrateMbps = peakMbps;
+        m_RenderedFps = nextRenderedFps;
+        m_EstimatedRttMs = nextRttMs;
+        m_EstimatedRttVarianceMs = nextRttVarMs;
+        m_PacketLossPercent = nextLossPct;
+        m_AverageDecodeTimeMs = nextDecodeMs;
+        m_AverageRenderTimeMs = nextRenderMs;
         emit videoBandwidthStatsChanged();
     }
 }
@@ -234,11 +312,22 @@ void Session::clConnectionStatusUpdate(int connectionStatus)
                 "Connection status update: %d",
                 connectionStatus);
 
-    if (!s_ActiveSession->m_Preferences->connectionWarnings) {
+    // Dispatch status handling onto the main thread so it never races with
+    // session teardown or UI/overlay state on the main thread.
+    SDL_Event statusEvent = {};
+    statusEvent.type = SDL_USEREVENT;
+    statusEvent.user.code = SDL_CODE_CONNECTION_STATUS_UPDATE;
+    statusEvent.user.data1 = reinterpret_cast<void*>(static_cast<intptr_t>(connectionStatus));
+    SDL_PushEvent(&statusEvent);
+}
+
+void Session::handleConnectionStatusUpdate(int connectionStatus)
+{
+    if (!m_Preferences->connectionWarnings) {
         return;
     }
 
-    if (s_ActiveSession->m_MouseEmulationRefCount > 0) {
+    if (m_MouseEmulationRefCount > 0) {
         // Don't display the overlay if mouse emulation is already using it
         return;
     }
@@ -246,13 +335,13 @@ void Session::clConnectionStatusUpdate(int connectionStatus)
     switch (connectionStatus)
     {
     case CONN_STATUS_POOR:
-        s_ActiveSession->m_OverlayManager.updateOverlayText(Overlay::OverlayStatusUpdate,
-                                                            s_ActiveSession->m_StreamConfig.bitrate > 5000 ?
-                                                                "Slow connection to PC\nReduce your bitrate" : "Poor connection to PC");
-        s_ActiveSession->m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, true);
+        m_OverlayManager.updateOverlayText(Overlay::OverlayStatusUpdate,
+                                           m_StreamConfig.bitrate > 5000 ?
+                                               "Slow connection to PC\nReduce your bitrate" : "Poor connection to PC");
+        m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, true);
         break;
     case CONN_STATUS_OKAY:
-        s_ActiveSession->m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
+        m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
         break;
     }
 }
@@ -640,6 +729,13 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_AverageVideoBitrateMbps(0.0),
       m_PeakVideoBitrateMbps(0.0),
       m_VideoBandwidthStatsAvailable(false),
+      m_VideoStatsAvailable(false),
+      m_RenderedFps(0.0),
+      m_EstimatedRttMs(0),
+      m_EstimatedRttVarianceMs(0),
+      m_PacketLossPercent(0.0),
+      m_AverageDecodeTimeMs(0.0),
+      m_AverageRenderTimeMs(0.0),
       m_AudioMuted(false),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
@@ -2194,6 +2290,9 @@ void Session::exec()
             case SDL_CODE_CONNECTION_TERMINATED:
                 handleConnectionTerminated(static_cast<int>(reinterpret_cast<intptr_t>(event.user.data1)));
                 goto DispatchDeferredCleanup;
+            case SDL_CODE_CONNECTION_STATUS_UPDATE:
+                handleConnectionStatusUpdate(static_cast<int>(reinterpret_cast<intptr_t>(event.user.data1)));
+                break;
             case SDL_CODE_GAMECONTROLLER_RUMBLE:
                 m_InputHandler->rumble((uint16_t)(uintptr_t)event.user.data1,
                                        (uint16_t)((uintptr_t)event.user.data2 >> 16),

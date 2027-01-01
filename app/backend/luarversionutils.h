@@ -2,6 +2,7 @@
 
 #include <QRegularExpression>
 #include <QString>
+#include <QUrl>
 #include <QVersionNumber>
 
 namespace LuarVersionUtils {
@@ -58,6 +59,18 @@ inline bool isDesktopReleaseTag(const QString& tag)
 {
     const QString trimmed = tag.trimmed();
     return !trimmed.isEmpty() && !trimmed.startsWith(QLatin1String("android-"), Qt::CaseInsensitive);
+}
+
+inline bool isAllowedGitHubUpdateUrl(const QUrl& url)
+{
+    if (!url.isValid() || url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0) {
+        return false;
+    }
+    const QString host = url.host().toLower();
+    return host == QLatin1String("github.com") ||
+           host == QLatin1String("objects.githubusercontent.com") ||
+           host == QLatin1String("release-assets.githubusercontent.com") ||
+           host == QLatin1String("codeload.github.com");
 }
 
 } // namespace LuarVersionUtils

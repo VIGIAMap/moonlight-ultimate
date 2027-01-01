@@ -253,7 +253,10 @@ FFmpegVideoDecoder::FFmpegVideoDecoder(bool testOnly)
 {
     SDL_zero(m_ActiveWndVideoStats);
     SDL_zero(m_LastWndVideoStats);
+    SDL_zero(m_LastCompletedVideoStats);
     SDL_zero(m_GlobalVideoStats);
+    m_VideoStatsLock = SDL_CreateMutex();
+    m_HasLastCompletedVideoStats = false;
 
     SDL_AtomicSet(&m_DecoderThreadShouldQuit, 0);
 }
@@ -261,6 +264,11 @@ FFmpegVideoDecoder::FFmpegVideoDecoder(bool testOnly)
 FFmpegVideoDecoder::~FFmpegVideoDecoder()
 {
     reset();
+
+    if (m_VideoStatsLock != nullptr) {
+        SDL_DestroyMutex(m_VideoStatsLock);
+        m_VideoStatsLock = nullptr;
+    }
 
     // Set log level back to default.
     // NB: We don't do this in reset() because we want
@@ -278,6 +286,19 @@ bool FFmpegVideoDecoder::getBandwidthStats(double& averageMbps, double& peakMbps
     averageMbps = m_BwTracker.GetAverageMbps();
     peakMbps = m_BwTracker.GetPeakMbps();
     return true;
+}
+
+bool FFmpegVideoDecoder::getVideoStatsSnapshot(VIDEO_STATS& outStats)
+{
+    if (m_VideoStatsLock == nullptr || SDL_LockMutex(m_VideoStatsLock) != 0) {
+        return false;
+    }
+    const bool hasStats = m_HasLastCompletedVideoStats;
+    if (hasStats) {
+        SDL_memcpy(&outStats, &m_LastCompletedVideoStats, sizeof(outStats));
+    }
+    SDL_UnlockMutex(m_VideoStatsLock);
+    return hasStats;
 }
 
 IFFmpegRenderer* FFmpegVideoDecoder::getBackendRenderer()
@@ -2186,6 +2207,15 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
 
         // Accumulate these values into the global stats
         addVideoStats(m_ActiveWndVideoStats, m_GlobalVideoStats);
+
+        // Publish a completed window snapshot for thread-safe UI/telemetry reads.
+        VIDEO_STATS completedSnapshot = {};
+        addVideoStats(m_ActiveWndVideoStats, completedSnapshot);
+        if (m_VideoStatsLock != nullptr && SDL_LockMutex(m_VideoStatsLock) == 0) {
+            SDL_memcpy(&m_LastCompletedVideoStats, &completedSnapshot, sizeof(completedSnapshot));
+            m_HasLastCompletedVideoStats = true;
+            SDL_UnlockMutex(m_VideoStatsLock);
+        }
 
         // Move this window into the last window slot and clear it for next window
         SDL_memcpy(&m_LastWndVideoStats, &m_ActiveWndVideoStats, sizeof(m_ActiveWndVideoStats));
