@@ -9,16 +9,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::State;
+use axum::extract::{Query, State};
+use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use clap::Parser;
 use futures_util::{SinkExt, StreamExt};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::services::ServeDir;
 use tracing::{info, warn};
 
@@ -55,6 +56,10 @@ struct Args {
     /// Force animated test pattern instead of Windows desktop capture
     #[arg(long, default_value_t = false)]
     test_pattern: bool,
+
+    /// Optional shared authentication token required on /health and /ws
+    #[arg(long)]
+    auth_token: Option<String>,
 }
 
 #[derive(Clone)]
@@ -62,6 +67,75 @@ struct AppState {
     bind: String,
     session_cfg: SessionConfig,
     active_sessions: Arc<AtomicUsize>,
+    auth_token: Option<Arc<String>>,
+}
+
+#[derive(Deserialize, Default)]
+struct TokenQuery {
+    token: Option<String>,
+}
+
+fn is_allowed_origin_bytes(origin: &[u8]) -> bool {
+    let Ok(s) = std::str::from_utf8(origin) else {
+        return false;
+    };
+    let rest = if let Some(r) = s.strip_prefix("http://") {
+        r
+    } else if let Some(r) = s.strip_prefix("https://") {
+        r
+    } else {
+        return false;
+    };
+    if rest.is_empty() || rest.contains('@') || rest.contains('/') || rest.contains('?') || rest.contains('#') {
+        return false;
+    }
+    let (host, port_opt) = if let Some(after_bracket) = rest.strip_prefix("[::1]") {
+        if after_bracket.is_empty() {
+            ("[::1]", None)
+        } else if let Some(p) = after_bracket.strip_prefix(':') {
+            ("[::1]", Some(p))
+        } else {
+            return false;
+        }
+    } else if let Some((h, p)) = rest.split_once(':') {
+        (h, Some(p))
+    } else {
+        (rest, None)
+    };
+    if host != "localhost" && host != "127.0.0.1" && host != "[::1]" {
+        return false;
+    }
+    if let Some(port) = port_opt {
+        if port.is_empty() || port.parse::<u16>().is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn is_authorized(state: &AppState, headers: &HeaderMap, query: &TokenQuery) -> bool {
+    let Some(expected) = state.auth_token.as_ref() else {
+        return true;
+    };
+    let supplied = headers
+        .get("x-luar-token")
+        .and_then(|v| v.to_str().ok())
+        .or(query.token.as_deref());
+    match supplied {
+        Some(tok) => constant_time_eq(tok.as_bytes(), expected.as_bytes()),
+        None => false,
+    }
 }
 
 #[derive(Serialize)]
@@ -87,10 +161,19 @@ async fn main() {
         .init();
 
     let args = Args::parse();
-    let bind_addr: SocketAddr = args
-        .bind
-        .parse()
-        .expect("invalid --bind address (expected host:port)");
+    let bind_addr: SocketAddr = match args.bind.parse() {
+        Ok(addr) => addr,
+        Err(err) => {
+            eprintln!("Invalid --bind address '{}': {err} (expected host:port)", args.bind);
+            std::process::exit(2);
+        }
+    };
+
+    let auth_token = args
+        .auth_token
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .map(Arc::new);
 
     let state = AppState {
         bind: args.bind.clone(),
@@ -101,12 +184,20 @@ async fn main() {
             force_test_pattern: args.test_pattern,
         },
         active_sessions: Arc::new(AtomicUsize::new(0)),
+        auth_token,
     };
+
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin: &HeaderValue, _| {
+            is_allowed_origin_bytes(origin.as_bytes())
+        }))
+        .allow_methods([Method::GET])
+        .allow_headers([header::CONTENT_TYPE, HeaderName::from_static("x-luar-token")]);
 
     let mut app = Router::new()
         .route("/health", get(health_handler))
         .route("/ws", get(ws_handler))
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state);
 
     if args.web_dir.is_dir() {
@@ -145,7 +236,14 @@ async fn root_info_handler() -> impl IntoResponse {
     }))
 }
 
-async fn health_handler(State(state): State<AppState>) -> Json<HealthResponse> {
+async fn health_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<TokenQuery>,
+) -> impl IntoResponse {
+    if !is_authorized(&state, &headers, &query) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     let sunshine_reachable = probe_sunshine_http().await;
     Json(HealthResponse {
         status: "ok",
@@ -158,6 +256,7 @@ async fn health_handler(State(state): State<AppState>) -> Json<HealthResponse> {
         active_sessions: state.active_sessions.load(Ordering::Relaxed),
         bind: state.bind,
     })
+    .into_response()
 }
 
 async fn probe_sunshine_http() -> bool {
@@ -168,8 +267,24 @@ async fn probe_sunshine_http() -> bool {
         .unwrap_or(false)
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    headers: HeaderMap,
+    Query(query): Query<TokenQuery>,
+    State(state): State<AppState>,
+) -> impl IntoResponse {
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        if !is_allowed_origin_bytes(origin.as_bytes()) {
+            warn!("Rejected WebSocket upgrade with disallowed Origin");
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
+    if !is_authorized(&state, &headers, &query) {
+        warn!("Rejected unauthorized WebSocket upgrade");
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     ws.on_upgrade(move |socket| handle_ws_session(socket, state))
+        .into_response()
 }
 
 async fn handle_ws_session(socket: WebSocket, state: AppState) {
@@ -246,4 +361,34 @@ async fn handle_ws_session(socket: WebSocket, state: AppState) {
 async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     info!("Shutdown signal received");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{constant_time_eq, is_allowed_origin_bytes};
+
+    #[test]
+    fn allowed_origin_accepts_only_exact_loopback_hosts() {
+        assert!(is_allowed_origin_bytes(b"http://localhost"));
+        assert!(is_allowed_origin_bytes(b"http://localhost:5173"));
+        assert!(is_allowed_origin_bytes(b"https://127.0.0.1:48000"));
+        assert!(is_allowed_origin_bytes(b"http://[::1]:8080"));
+        assert!(is_allowed_origin_bytes(b"http://[::1]"));
+
+        assert!(!is_allowed_origin_bytes(b"null"));
+        assert!(!is_allowed_origin_bytes(b"https://attacker.example"));
+        assert!(!is_allowed_origin_bytes(b"http://localhost.evil.com"));
+        assert!(!is_allowed_origin_bytes(b"http://127.0.0.1.evil.com:48000"));
+        assert!(!is_allowed_origin_bytes(b"http://localhost@evil.com"));
+        assert!(!is_allowed_origin_bytes(b"http://localhost:notaport"));
+        assert!(!is_allowed_origin_bytes(b"ws://localhost:48000"));
+        assert!(!is_allowed_origin_bytes(b"http://localhost:48000/path"));
+    }
+
+    #[test]
+    fn constant_time_token_comparison() {
+        assert!(constant_time_eq(b"secret-token-123", b"secret-token-123"));
+        assert!(!constant_time_eq(b"secret-token-123", b"secret-token-124"));
+        assert!(!constant_time_eq(b"short", b"longer-token"));
+    }
 }

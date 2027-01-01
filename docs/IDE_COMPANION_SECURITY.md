@@ -34,7 +34,7 @@ Como regra de segurança inegociável (**não inventar criptografia própria**),
 5. **Zero PIN em texto simples e distinção honesta de `AndroidKeyStore`:**
    - Desktop Windows: DPAPI (`idePairingPinDpapi`); chaves antigas `idePairingPin` são migradas e removidas.
    - Desktop Linux/macOS: PIN efémero apenas em memória durante a sessão (nunca escrito em disco).
-   - Android API 23+: `AndroidKeyStore` (`AES/GCM/NoPadding`); chaves antigas são migradas e removidas. O método `LuarIdeSecureStore.inspectKeyProtectionLevel()` verifica via `KeyInfo` se a chave é efetivamente protegida por hardware (**TEE** / **StrongBox**) ou **software-backed**, reportando o estado real nos diagnósticos (sem prometer hardware em todos os dispositivos).
+   - Android API 23+: `AndroidKeyStore` (`AES/GCM/NoPadding`); chaves antigas são migradas e removidas. O método `LuarIdeSecureStore.inspectKeyProtectionLevel()` distingue 6 níveis honestos via `KeyInfo`: `MEMORY_ONLY`, `KEYSTORE_SOFTWARE`, `KEYSTORE_HARDWARE_TEE` (`SECURITY_LEVEL_TRUSTED_ENVIRONMENT`), `KEYSTORE_HARDWARE_STRONGBOX`, `KEYSTORE_HARDWARE_UNKNOWN` (`SECURITY_LEVEL_UNKNOWN_SECURE` ou API 23–30 `isInsideSecureHardware()`, onde TEE vs StrongBox não pode ser diferenciado) e `KEYSTORE_UNKNOWN`.
    - Android API 21–22 (ou se o KeyStore estiver indisponível): mantido estritamente em memória do processo.
 6. **Sem downgrade automático para Protocolo v1:**
    - Desktop rejeita `X-Luar-Ide-Pin` com `426 Upgrade Required` salvo ativação explícita do utilizador.
@@ -49,8 +49,11 @@ Como regra de segurança inegociável (**não inventar criptografia própria**),
   - Cabeçalhos `Origin`, `X-Forwarded-For` e `Forwarded` são rejeitados para bloquear CSRF / DNS rebinding e spoofing de IP.
 - **Limites de sockets:** máximo 16 ligações globais e 6 por IP; timeout de leitura de 3s e timeout de fecho (`abort`) de 1.5s contra DoS por ligações semiabertas.
 - **Firewall do Windows (`SunshineHostManager`):**
-  - A porta `47996` foi removida da regra geral `Luar Play Host TCP` e isolada na regra dedicada `Luar Play IDE Companion TCP`:
-    `profile=private remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fe80::/10,fc00::/7`.
+  - Regras de streaming (`Luar Play Host TCP`: `47984,47989,48010` e `Luar Play Host UDP`: `47998-48000`) usam `profile=private`.
+  - Portas administrativas (`Luar Play Host Admin TCP`: `47990,47995` — Sunshine WebUI e servidor temporário de convites) ficam isoladas com `profile=private remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fe80::/10,fc00::/7`.
+  - A porta `47996` permanece isolada na regra dedicada `Luar Play IDE Companion TCP` com o mesmo `profile=private` e `remoteip`.
+  - O servidor temporário de convites (`47995`) rejeita ligações de IPs públicos (`403 forbidden_origin`) salvo quando o utilizador ativa explicitamente o acesso externo no convite.
+- **Lançamento de URIs (`isSafeLaunchUri`):** rejeita metacaracteres de shell (`&`, `$`, `` ` ``, `(`, `)`, `;`, `|`, `<`, `>`, `%`, `^`, `!`, `"`, `'`, `\`) antes de compor comandos `detached` para o Sunshine.
 
 ## 3. IDEs Suportadas (14) e Limitações de Plataforma
 

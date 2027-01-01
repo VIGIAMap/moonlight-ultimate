@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- Cleartext remains allowed for GameStream/Sunshine pairing on LAN/Tailscale IP literals. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Force HTTPS for all external update and public-IP discovery hosts. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="false">api.ipify.org</domain>
+        <domain includeSubdomains="false">ifconfig.me</domain>
+    </domain-config>
 </network-security-config>

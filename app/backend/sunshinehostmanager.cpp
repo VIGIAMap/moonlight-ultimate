@@ -106,6 +106,8 @@ QString customCoverForName(const QString& appName)
 
 using LuarUtils::ParsedInvite;
 using LuarUtils::constantTimeEquals;
+using LuarUtils::isAllowedInvitePeerAddress;
+using LuarUtils::isSafeLaunchUri;
 using LuarUtils::isValidExternalEndpoint;
 using LuarUtils::isValidFourDigitPin;
 using LuarUtils::isValidHostname;
@@ -661,18 +663,6 @@ void SunshineHostManager::setSyncBusy(bool busy)
 }
 
 namespace {
-
-bool isSafeLaunchUri(const QString& uri)
-{
-    for (int i = 0; i < uri.size(); ++i) {
-        const ushort ch = uri.at(i).unicode();
-        if (ch < 0x20 || ch == '"' || ch == '%' || ch == '^' || ch == '!' ||
-            ch == '|' || ch == '<' || ch == '>' || ch == ';') {
-            return false;
-        }
-    }
-    return true;
-}
 
 bool sunshineAppNeedsCover(const QJsonObject& appObj)
 {
@@ -1388,6 +1378,13 @@ void SunshineHostManager::handleNewInviteConnection()
     while (m_inviteServer != nullptr && m_inviteServer->hasPendingConnections()) {
         QTcpSocket* socket = m_inviteServer->nextPendingConnection();
         if (socket == nullptr) {
+            continue;
+        }
+
+        if (!isAllowedInvitePeerAddress(socket->peerAddress(), m_includeExternalInInvite)) {
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            sendHttpJsonResponse(socket, 403, "Forbidden",
+                                 QByteArrayLiteral("{\"error\":\"forbidden_origin\"}"));
             continue;
         }
 
@@ -2154,10 +2151,12 @@ void SunshineHostManager::configureWindowsFirewall()
 
     const wchar_t* params =
         L"/s /c \"netsh advfirewall firewall delete rule name=\"Luar Play Host TCP\" >nul 2>&1 "
+        L"& netsh advfirewall firewall delete rule name=\"Luar Play Host Admin TCP\" >nul 2>&1 "
         L"& netsh advfirewall firewall delete rule name=\"Luar Play Host UDP\" >nul 2>&1 "
         L"& netsh advfirewall firewall delete rule name=\"Luar Play IDE Companion TCP\" >nul 2>&1 "
-        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,47990,47995,48010 "
-        L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host TCP\" dir=in action=allow protocol=TCP localport=47984,47989,48010 profile=private "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host Admin TCP\" dir=in action=allow protocol=TCP localport=47990,47995 profile=private remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fe80::/10,fc00::/7 "
+        L"& netsh advfirewall firewall add rule name=\"Luar Play Host UDP\" dir=in action=allow protocol=UDP localport=47998-48000 profile=private "
         L"& netsh advfirewall firewall add rule name=\"Luar Play IDE Companion TCP\" dir=in action=allow protocol=TCP localport=47996 profile=private remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fe80::/10,fc00::/7\"";
 
     SHELLEXECUTEINFOW sei;
@@ -2179,14 +2178,30 @@ void SunshineHostManager::configureWindowsFirewall()
         emit firewallStateChanged();
         return;
     }
-    if (sei.hProcess) {
-        CloseHandle(sei.hProcess);
-    }
 
-    QTimer::singleShot(2200, this, [this]() {
-        m_firewallBusy = false;
-        checkNetworkAndFirewall();
-    });
+    if (sei.hProcess) {
+        HANDLE hProc = sei.hProcess;
+        QTimer* waitTimer = new QTimer(this);
+        waitTimer->setInterval(350);
+        auto ticks = QSharedPointer<int>::create(0);
+        connect(waitTimer, &QTimer::timeout, this, [this, waitTimer, hProc, ticks]() {
+            const DWORD waitRes = WaitForSingleObject(hProc, 0);
+            *ticks += 1;
+            if (waitRes != WAIT_TIMEOUT || *ticks >= 90) {
+                waitTimer->stop();
+                waitTimer->deleteLater();
+                CloseHandle(hProc);
+                m_firewallBusy = false;
+                checkNetworkAndFirewall();
+            }
+        });
+        waitTimer->start();
+    } else {
+        QTimer::singleShot(1500, this, [this]() {
+            m_firewallBusy = false;
+            checkNetworkAndFirewall();
+        });
+    }
 #else
     m_firewallStatusText = tr("A configuração automática de firewall está disponível apenas no Windows.");
     emit firewallStateChanged();
