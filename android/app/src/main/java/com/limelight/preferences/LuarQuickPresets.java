@@ -7,7 +7,7 @@ import android.os.Build;
 import android.preference.PreferenceManager;
 import android.view.Display;
 
-import com.limelight.utils.UiHelper;
+import com.limelight.utils.LuarHardwareProbe;
 
 /**
  * Four 1-tap streaming presets aligned with Luar Play Desktop v6.2.0-ultimate.14.
@@ -177,47 +177,12 @@ public final class LuarQuickPresets {
     }
 
     private static boolean isHdr10Supported(Activity activity) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N
-                || PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) {
-            return false;
-        }
-        Display display = UiHelper.getDisplay(activity);
-        if (display == null) {
-            return false;
-        }
-        Display.HdrCapabilities hdrCaps = display.getHdrCapabilities();
-        if (hdrCaps == null) {
-            return false;
-        }
-        int[] types = hdrCaps.getSupportedHdrTypes();
-        if (types == null) {
-            return false;
-        }
-        for (int hdrType : types) {
-            if (hdrType == Display.HdrCapabilities.HDR_TYPE_HDR10) {
-                return true;
-            }
-        }
-        return false;
+        LuarHardwareProbe.HardwareSnapshot snap = LuarHardwareProbe.probe(activity);
+        return snap.display.hdr.hdr10Supported;
     }
 
     private static float getMaxDisplayRefreshRate(Activity activity) {
-        Display display = UiHelper.getDisplay(activity);
-        if (display == null) {
-            return 0f;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Display.Mode[] modes = display.getSupportedModes();
-            float max = 0f;
-            if (modes != null) {
-                for (Display.Mode mode : modes) {
-                    if (mode != null && mode.getRefreshRate() > max) {
-                        max = mode.getRefreshRate();
-                    }
-                }
-            }
-            return max > 0f ? max : display.getRefreshRate();
-        }
-        return display.getRefreshRate();
+        LuarHardwareProbe.HardwareSnapshot snap = LuarHardwareProbe.probe(activity);
+        return snap.display.maxRefreshHz > 0 ? snap.display.maxRefreshHz : 0f;
     }
 }

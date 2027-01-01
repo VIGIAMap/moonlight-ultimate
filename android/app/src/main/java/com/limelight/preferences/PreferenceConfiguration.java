@@ -423,6 +423,17 @@ public class PreferenceConfiguration {
         }
     }
 
+    public static boolean hasExplicitStreamingPreferences(Context context) {
+        if (context == null) {
+            return false;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        return prefs.contains(RESOLUTION_PREF_STRING)
+                || prefs.contains(FPS_PREF_STRING)
+                || prefs.contains(BITRATE_PREF_STRING)
+                || prefs.contains(LEGACY_RES_FPS_PREF_STRING);
+    }
+
     public static void resetStreamingSettings(Context context) {
         // We consider resolution, FPS, bitrate, HDR, and video format as "streaming settings" here
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);

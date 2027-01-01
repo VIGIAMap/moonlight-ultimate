@@ -34,9 +34,11 @@ import com.limelight.ui.LuarIdeMode;
 import com.limelight.ui.LuarStreamZoomController;
 import com.limelight.ui.StreamView;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.LuarHardwareProbe;
 import com.limelight.utils.LuarIdeClient;
 import com.limelight.utils.LuarIdeSecureStore;
 import com.limelight.utils.LuarIdeProtocol;
+import com.limelight.utils.LuarSessionConfigResolver;
 import com.limelight.utils.LuarTheme;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -493,6 +495,34 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Initialize the MediaCodec helper before creating the decoder
         GlPreferences glPrefs = GlPreferences.readPreferences(this);
         MediaCodecHelper.initialize(this, glPrefs.glRenderer);
+
+        // Apply real hardware capability detection, adaptive first-run profile, and crash/limit fallbacks
+        // strictly in memory for this session (never overwriting explicit saved user preferences).
+        LuarHardwareProbe.HardwareSnapshot hwSnapshot = LuarHardwareProbe.probe(this);
+        int previousCrashCount = tombstonePrefs.getInt("CrashCount", 0);
+        boolean userConfiguredStream = PreferenceConfiguration.hasExplicitStreamingPreferences(this);
+        LuarSessionConfigResolver.ResolvedSessionConfig resolvedCfg = LuarSessionConfigResolver.resolve(
+                prefConfig.width,
+                prefConfig.height,
+                prefConfig.fps,
+                prefConfig.bitrate,
+                prefConfig.videoFormat,
+                prefConfig.enableHdr,
+                prefConfig.unlockFps,
+                userConfiguredStream,
+                previousCrashCount,
+                hwSnapshot);
+        prefConfig.width = resolvedCfg.width;
+        prefConfig.height = resolvedCfg.height;
+        prefConfig.fps = resolvedCfg.fps;
+        prefConfig.bitrate = resolvedCfg.bitrateKbps;
+        prefConfig.videoFormat = resolvedCfg.videoFormat;
+        prefConfig.enableHdr = resolvedCfg.enableHdr;
+        LimeLog.info("Hardware profile: " + hwSnapshot.formatDiagnosticSummary()
+                + (resolvedCfg.fallbackReason.isEmpty() ? "" : " | " + resolvedCfg.fallbackReason));
+        if (resolvedCfg.fallbackApplied && !prefConfig.disableWarnings) {
+            displayTransientMessage("Auto-adjusted for device compatibility: " + resolvedCfg.fallbackReason);
+        }
 
         // Check if the user has enabled HDR
         boolean willStreamHdr = false;
