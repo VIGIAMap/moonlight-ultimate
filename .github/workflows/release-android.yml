@@ -43,6 +43,38 @@ jobs:
         # Android sources are vendored under android/ (see
         # android/ULTIMATE.md); no submodule checkout needed.
 
+      - name: Verify release tag matches commit version
+        id: verify_version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION_NAME=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]+"([^"]+)".*/\1/p' android/app/build.gradle | head -n 1)
+          VERSION_CODE=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=?[[:space:]]*([0-9]+).*/\1/p' android/app/build.gradle | head -n 1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Failed to parse versionName/versionCode from android/app/build.gradle"
+            exit 1
+          fi
+          EXPECTED_TAG="android-${VERSION_NAME}"
+          if [ "$RELEASE_TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::Release tag '$RELEASE_TAG' does not match android/app/build.gradle ('$EXPECTED_TAG')"
+            exit 1
+          fi
+          if TAG_OBJ=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.type + ":" + .object.sha' 2>/dev/null); then
+            TAG_TYPE="${TAG_OBJ%%:*}"
+            TAG_SHA="${TAG_OBJ#*:}"
+            if [ "$TAG_TYPE" = "tag" ]; then
+              TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.object.sha')
+            fi
+            if [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
+              echo "::error::Existing tag ${RELEASE_TAG} points to ${TAG_SHA}, but build commit is ${GITHUB_SHA}"
+              exit 1
+            fi
+          fi
+          echo "version_name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "version_code=${VERSION_CODE}" >> "${GITHUB_OUTPUT}"
+          echo "Validated Android release ${RELEASE_TAG} (versionCode=${VERSION_CODE}) for commit ${GITHUB_SHA}"
+
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
@@ -99,7 +131,8 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk \
              dist/Luar-Play.apk
-          (cd dist && sha256sum Luar-Play.apk > SHA256SUMS.txt)
+          unzip -t dist/Luar-Play.apk > /dev/null
+          (cd dist && rm -f SHA256SUMS.txt && sha256sum Luar-Play.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
 
@@ -108,10 +141,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
+          VERSION_NAME: ${{ steps.verify_version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.verify_version.outputs.version_code }}
         run: |
-          cat > release-notes.md <<'EOF'
+          cat > release-notes.md <<EOF
           ## Luar Play (Moonlight Ultimate — Android test release)
 
+          - **Commit:** \`${GITHUB_SHA}\`
+          - **versionName:** \`${VERSION_NAME}\` (\`versionCode = ${VERSION_CODE}\`)
+          - **Checksums:** \`SHA256SUMS.txt\` (SHA-256 verification)
+
+          EOF
+          cat >> release-notes.md <<'EOF'
           Test build of **Luar Play** (**Moonlight Ultimate for Android**, based
           on the official Moonlight Android app v12.2, upstream commit `10ce79f`),
           branded to match the Moonlight Ultimate desktop client. This is a fork

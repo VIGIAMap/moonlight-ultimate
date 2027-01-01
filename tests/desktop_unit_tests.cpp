@@ -430,28 +430,89 @@ static void testStreamAdvisorAndBenchmarks()
     CHECK(selectNextFallbackCodec(VideoCodecFamily::Hevc, cc) == VideoCodecFamily::H264);
     CHECK(selectNextFallbackCodec(VideoCodecFamily::H264, cc) == VideoCodecFamily::None);
 
-    // Adaptive bitrate hysteresis: single spike holds steady; sustained loss steps down; recovery is gradual.
+    // Moonlight/Sunshine protocol does not support mid-stream bitrate changes.
+    CHECK(!kProtocolSupportsInBandBitrateChange);
+
+    // Link quality classification with real metrics and strict unavailable sentinels.
+    StreamMetricsSample unknownSample;
+    unknownSample.packetLossPercent = -1.0;
+    unknownSample.estimatedRttMs = -1.0;
+    unknownSample.estimatedRttVarianceMs = -1.0;
+    unknownSample.averageDecodeTimeMs = -1.0;
+    CHECK(classifyLinkQuality(unknownSample, false) == LinkQuality::Unknown);
+    CHECK(classifyLinkQuality(unknownSample, true) == LinkQuality::Unknown);
+    CHECK(linkQualityId(LinkQuality::Unknown) == QStringLiteral("unknown"));
+
+    StreamMetricsSample excellentSample;
+    excellentSample.packetLossPercent = 0.0;
+    excellentSample.estimatedRttMs = 10.0;
+    excellentSample.estimatedRttVarianceMs = 2.0;
+    excellentSample.averageDecodeTimeMs = 3.5;
+    excellentSample.targetFrameTimeMs = 16.67;
+    CHECK(classifyLinkQuality(excellentSample, true) == LinkQuality::Excellent);
+    CHECK(linkQualityId(LinkQuality::Excellent) == QStringLiteral("excellent"));
+
+    StreamMetricsSample goodSample = excellentSample;
+    goodSample.estimatedRttMs = 30.0;
+    CHECK(classifyLinkQuality(goodSample, true) == LinkQuality::Good);
+
+    StreamMetricsSample fairSample = excellentSample;
+    fairSample.packetLossPercent = 1.5;
+    CHECK(classifyLinkQuality(fairSample, true) == LinkQuality::Fair);
+
+    StreamMetricsSample poorLossSample = excellentSample;
+    poorLossSample.packetLossPercent = 4.0;
+    CHECK(classifyLinkQuality(poorLossSample, true) == LinkQuality::Poor);
+
+    StreamMetricsSample poorDecodeSample = excellentSample;
+    poorDecodeSample.averageDecodeTimeMs = 16.0;
+    CHECK(classifyLinkQuality(poorDecodeSample, true) == LinkQuality::Poor);
+
+    // Adaptive bitrate hysteresis: single spike holds steady; sustained loss steps down;
+    // cooldown blocks premature recovery; recovery is gradual after cooldown expires.
     AdaptiveBitrateConfig cfg;
     cfg.minBitrateMbps = 2.0;
     cfg.maxBitrateMbps = 50.0;
+    cfg.cooldownSamples = 3;
     AdaptiveBitrateState state;
     state.targetBitrateMbps = 30.0;
 
     StreamMetricsSample spike;
     spike.averageBitrateMbps = 28.0;
     spike.packetLossPercent = 4.0;
+    spike.estimatedRttMs = -1.0;
+    spike.estimatedRttVarianceMs = -1.0;
+    spike.averageDecodeTimeMs = -1.0;
     CHECK(qFuzzyCompare(evaluateAdaptiveBitrate(spike, cfg, state), 30.0));
     const double afterDegrade = evaluateAdaptiveBitrate(spike, cfg, state);
     CHECK(afterDegrade < 30.0 && afterDegrade >= 2.0);
+    CHECK(state.cooldownRemaining == 3);
+
+    // Unknown (-1.0) sample must never falsely degrade or advance recovery.
+    CHECK(qFuzzyCompare(evaluateAdaptiveBitrate(unknownSample, cfg, state), afterDegrade));
+    CHECK(state.cooldownRemaining == 3);
 
     StreamMetricsSample healthy;
     healthy.packetLossPercent = 0.0;
+    healthy.estimatedRttMs = 12.0;
     healthy.estimatedRttVarianceMs = 2.0;
     healthy.averageDecodeTimeMs = 4.0;
-    for (int i = 0; i < 4; ++i) {
+    // Cooldown (3) + recoverSamplesRequired - 1 (4) = 7 healthy samples hold steady.
+    for (int i = 0; i < 7; ++i) {
         CHECK(qFuzzyCompare(evaluateAdaptiveBitrate(healthy, cfg, state), afterDegrade));
     }
     CHECK(evaluateAdaptiveBitrate(healthy, cfg, state) > afterDegrade);
+
+    // NaN / Inf sanitization safety.
+    AdaptiveBitrateState badState;
+    badState.targetBitrateMbps = std::numeric_limits<double>::quiet_NaN();
+    StreamMetricsSample nanSample;
+    nanSample.packetLossPercent = std::numeric_limits<double>::quiet_NaN();
+    nanSample.estimatedRttMs = std::numeric_limits<double>::infinity();
+    nanSample.estimatedRttVarianceMs = std::numeric_limits<double>::quiet_NaN();
+    nanSample.averageDecodeTimeMs = std::numeric_limits<double>::infinity();
+    const double sanitized = evaluateAdaptiveBitrate(nanSample, cfg, badState);
+    CHECK(std::isfinite(sanitized) && sanitized >= cfg.minBitrateMbps && sanitized <= cfg.maxBitrateMbps);
 
     CHECK(computeReconnectBackoffMs(0) == 1000);
     CHECK(computeReconnectBackoffMs(1) == 2000);

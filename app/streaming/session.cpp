@@ -2,6 +2,7 @@
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
+#include "backend/localgameoverlay.h"
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -136,10 +137,20 @@ double Session::averageRenderTimeMs()
     return m_AverageRenderTimeMs;
 }
 
+QString Session::linkQuality()
+{
+    return m_LinkQuality;
+}
+
+double Session::recommendedBitrateMbps()
+{
+    return m_RecommendedBitrateMbps;
+}
+
 void Session::refreshVideoBandwidthStats()
 {
-    double averageMbps = 0.0;
-    double peakMbps = 0.0;
+    double averageMbps = -1.0;
+    double peakMbps = -1.0;
     bool available = false;
     VIDEO_STATS stats = {};
     bool hasStats = false;
@@ -152,23 +163,27 @@ void Session::refreshVideoBandwidthStats()
         SDL_UnlockMutex(m_DecoderLock);
     }
 
-    // Publish one coherent snapshot to QML. The decoder's bandwidth tracker
-    // provides its own synchronization for concurrent byte-counter updates.
+    // Publish one coherent snapshot using strict unavailable sentinels (-1 / -1.0)
+    // instead of fabricated zeroes when a metric has no real samples yet.
     if (!available) {
-        averageMbps = 0.0;
-        peakMbps = 0.0;
+        averageMbps = -1.0;
+        peakMbps = -1.0;
     }
 
-    double nextRenderedFps = 0.0;
-    int nextRttMs = 0;
-    int nextRttVarMs = 0;
-    double nextLossPct = 0.0;
-    double nextDecodeMs = 0.0;
-    double nextRenderMs = 0.0;
+    double nextRenderedFps = -1.0;
+    int nextRttMs = -1;
+    int nextRttVarMs = -1;
+    double nextLossPct = -1.0;
+    double nextDecodeMs = -1.0;
+    double nextRenderMs = -1.0;
     if (hasStats) {
-        nextRenderedFps = stats.renderedFps;
-        nextRttMs = static_cast<int>(stats.lastRtt);
-        nextRttVarMs = static_cast<int>(stats.lastRttVariance);
+        if (stats.renderedFps > 0.0) {
+            nextRenderedFps = stats.renderedFps;
+        }
+        if (stats.lastRtt > 0) {
+            nextRttMs = static_cast<int>(stats.lastRtt);
+            nextRttVarMs = static_cast<int>(stats.lastRttVariance);
+        }
         if (stats.totalFrames > 0) {
             nextLossPct = (static_cast<double>(stats.networkDroppedFrames) * 100.0) /
                           static_cast<double>(stats.totalFrames);
@@ -183,16 +198,59 @@ void Session::refreshVideoBandwidthStats()
         }
     }
 
+    LuarStreamAdvisor::StreamMetricsSample sample;
+    sample.currentBitrateMbps = available ? averageMbps : -1.0;
+    sample.averageBitrateMbps = available ? averageMbps : -1.0;
+    sample.peakBitrateMbps = available ? peakMbps : -1.0;
+    sample.estimatedRttMs = nextRttMs >= 0 ? static_cast<double>(nextRttMs) : -1.0;
+    sample.estimatedRttVarianceMs = nextRttVarMs >= 0 ? static_cast<double>(nextRttVarMs) : -1.0;
+    sample.packetLossPercent = nextLossPct;
+    sample.averageDecodeTimeMs = nextDecodeMs;
+    const int targetFps = m_ActiveVideoFrameRate > 0 ? m_ActiveVideoFrameRate : m_Preferences->fps;
+    sample.targetFrameTimeMs = targetFps > 0 ? (1000.0 / static_cast<double>(targetFps)) : 16.67;
+
+    const QString nextLinkQuality = LuarStreamAdvisor::linkQualityId(
+        LuarStreamAdvisor::classifyLinkQuality(sample, hasStats));
+    // Advisory only: Moonlight/Sunshine does not support mid-stream bitrate changes.
+    double nextRecommendedMbps = -1.0;
+    if (hasStats || available) {
+        nextRecommendedMbps = LuarStreamAdvisor::evaluateAdaptiveBitrate(
+            sample, m_AdvisorConfig, m_AdvisorState);
+    }
+
+    QString codecLabel;
+    if (m_ActiveVideoFormat & VIDEO_FORMAT_MASK_AV1) {
+        codecLabel = QStringLiteral("AV1");
+    } else if (m_ActiveVideoFormat & VIDEO_FORMAT_MASK_H265) {
+        codecLabel = QStringLiteral("HEVC");
+    } else if (m_ActiveVideoFormat & VIDEO_FORMAT_MASK_H264) {
+        codecLabel = QStringLiteral("H.264");
+    }
+
+    QString resolutionLabel;
+    if (m_ActiveVideoWidth > 0 && m_ActiveVideoHeight > 0) {
+        resolutionLabel = QStringLiteral("%1x%2").arg(m_ActiveVideoWidth).arg(m_ActiveVideoHeight);
+        if (m_ActiveVideoFrameRate > 0) {
+            resolutionLabel += QStringLiteral(" %1 FPS").arg(m_ActiveVideoFrameRate);
+        }
+    }
+
+    const auto differs = [](double a, double b) {
+        return qAbs(a - b) > 0.0005;
+    };
+
     if (m_VideoBandwidthStatsAvailable != available ||
             m_VideoStatsAvailable != hasStats ||
-            !qFuzzyCompare(m_AverageVideoBitrateMbps + 1.0, averageMbps + 1.0) ||
-            !qFuzzyCompare(m_PeakVideoBitrateMbps + 1.0, peakMbps + 1.0) ||
-            !qFuzzyCompare(m_RenderedFps + 1.0, nextRenderedFps + 1.0) ||
+            differs(m_AverageVideoBitrateMbps, averageMbps) ||
+            differs(m_PeakVideoBitrateMbps, peakMbps) ||
+            differs(m_RenderedFps, nextRenderedFps) ||
             m_EstimatedRttMs != nextRttMs ||
             m_EstimatedRttVarianceMs != nextRttVarMs ||
-            !qFuzzyCompare(m_PacketLossPercent + 1.0, nextLossPct + 1.0) ||
-            !qFuzzyCompare(m_AverageDecodeTimeMs + 1.0, nextDecodeMs + 1.0) ||
-            !qFuzzyCompare(m_AverageRenderTimeMs + 1.0, nextRenderMs + 1.0)) {
+            differs(m_PacketLossPercent, nextLossPct) ||
+            differs(m_AverageDecodeTimeMs, nextDecodeMs) ||
+            differs(m_AverageRenderTimeMs, nextRenderMs) ||
+            m_LinkQuality != nextLinkQuality ||
+            differs(m_RecommendedBitrateMbps, nextRecommendedMbps)) {
         m_VideoBandwidthStatsAvailable = available;
         m_VideoStatsAvailable = hasStats;
         m_AverageVideoBitrateMbps = averageMbps;
@@ -203,7 +261,18 @@ void Session::refreshVideoBandwidthStats()
         m_PacketLossPercent = nextLossPct;
         m_AverageDecodeTimeMs = nextDecodeMs;
         m_AverageRenderTimeMs = nextRenderMs;
+        m_LinkQuality = nextLinkQuality;
+        m_RecommendedBitrateMbps = nextRecommendedMbps;
         emit videoBandwidthStatsChanged();
+    }
+
+    if (LocalGameOverlay* overlay = LocalGameOverlay::instance()) {
+        overlay->publishStreamTelemetry(hasStats, available,
+                                        nextRenderedFps, averageMbps, peakMbps,
+                                        nextRttMs, nextRttVarMs, nextLossPct,
+                                        nextDecodeMs, nextRenderMs,
+                                        nextLinkQuality, nextRecommendedMbps,
+                                        codecLabel, resolutionLabel);
     }
 }
 
@@ -726,16 +795,18 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_VideoDecoder(nullptr),
       m_DecoderLock(SDL_CreateMutex()),
       m_VideoStatsRefreshTimer(new QTimer(this)),
-      m_AverageVideoBitrateMbps(0.0),
-      m_PeakVideoBitrateMbps(0.0),
+      m_AverageVideoBitrateMbps(-1.0),
+      m_PeakVideoBitrateMbps(-1.0),
       m_VideoBandwidthStatsAvailable(false),
       m_VideoStatsAvailable(false),
-      m_RenderedFps(0.0),
-      m_EstimatedRttMs(0),
-      m_EstimatedRttVarianceMs(0),
-      m_PacketLossPercent(0.0),
-      m_AverageDecodeTimeMs(0.0),
-      m_AverageRenderTimeMs(0.0),
+      m_RenderedFps(-1.0),
+      m_EstimatedRttMs(-1),
+      m_EstimatedRttVarianceMs(-1),
+      m_PacketLossPercent(-1.0),
+      m_AverageDecodeTimeMs(-1.0),
+      m_AverageRenderTimeMs(-1.0),
+      m_LinkQuality(QStringLiteral("unknown")),
+      m_RecommendedBitrateMbps(-1.0),
       m_AudioMuted(false),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
@@ -746,11 +817,20 @@ Session::Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPrefe
       m_ShouldExit(false),
       m_AsyncConnectionSuccess(false),
       m_PortTestResults(0),
+      m_ActiveVideoFormat(0),
+      m_ActiveVideoWidth(0),
+      m_ActiveVideoHeight(0),
+      m_ActiveVideoFrameRate(0),
       m_OpusDecoder(nullptr),
       m_AudioRenderer(nullptr),
       m_AudioSampleCount(0),
       m_DropAudioEndTime(0)
 {
+    const double configuredMbps = qMax(2.0, static_cast<double>(m_Preferences->bitrateKbps) / 1000.0);
+    m_AdvisorConfig.minBitrateMbps = 2.0;
+    m_AdvisorConfig.maxBitrateMbps = configuredMbps;
+    m_AdvisorState.targetBitrateMbps = configuredMbps;
+
     // Refresh the UI-facing telemetry at 4 Hz. Never poll decoder statistics
     // from QML getters or at frame rate.
     m_VideoStatsRefreshTimer->setInterval(250);
@@ -763,6 +843,9 @@ Session::~Session()
 {
     // NB: This may not get destroyed for a long time! Don't put any non-trivial cleanup here.
     // Use Session::exec() or DeferredSessionCleanupTask instead.
+    if (LocalGameOverlay* overlay = LocalGameOverlay::instance()) {
+        overlay->clearStreamTelemetry();
+    }
 
     SDL_DestroyMutex(m_DecoderLock);
 }
@@ -2018,6 +2101,11 @@ void Session::interrupt()
 
 void Session::dispatchDeferredCleanup()
 {
+    m_VideoStatsRefreshTimer->stop();
+    if (LocalGameOverlay* overlay = LocalGameOverlay::instance()) {
+        overlay->clearStreamTelemetry();
+    }
+
     // Interrupt the connection immediately so moonlight-common-c does not
     // spawn new termination callbacks before LiStopConnection() runs.
     LiInterruptConnection();

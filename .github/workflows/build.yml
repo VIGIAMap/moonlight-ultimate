@@ -13,19 +13,27 @@ on:
       - '!android-*'
     paths-ignore:
       - 'android/**'
+      - 'web/**'
+      - 'webrtc-bridge/**'
       - 'docs/**'
       - '**/*.md'
       - '.github/workflows/build-android.yml'
       - '.github/workflows/release-android.yml'
+      - '.github/workflows/build-web.yml'
+      - '.github/workflows/build-webrtc-bridge.yml'
   pull_request:
     branches:
       - master
     paths-ignore:
       - 'android/**'
+      - 'web/**'
+      - 'webrtc-bridge/**'
       - 'docs/**'
       - '**/*.md'
       - '.github/workflows/build-android.yml'
       - '.github/workflows/release-android.yml'
+      - '.github/workflows/build-web.yml'
+      - '.github/workflows/build-webrtc-bridge.yml'
   workflow_dispatch:
 
 concurrency:

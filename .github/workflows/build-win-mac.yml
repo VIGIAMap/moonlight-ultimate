@@ -17,6 +17,7 @@ on:
 jobs:
   build-windows:
     name: build (windows-2025)
+    timeout-minutes: 45
     env:
       CI_VERSION: ${{ inputs.ci_version }}
     runs-on: windows-2025
@@ -70,6 +71,28 @@ jobs:
         shell: pwsh
         run: cmd /c scripts\generate-bundle.bat Release
 
+      - name: Verify Windows x64 & ARM64 artifacts & SHA-256
+        shell: pwsh
+        run: |
+          $required = @(
+            "build/installer-x64-release/LuarPlay-win-x64.zip",
+            "build/installer-arm64-release/LuarPlay-win-arm64.zip"
+          )
+          $installers = Get-ChildItem -Path "build/installer-release/LuarPlaySetup-*.exe" -ErrorAction SilentlyContinue
+          if (-not $installers -or $installers.Count -eq 0) {
+            throw "Missing required installer: build/installer-release/LuarPlaySetup-*.exe"
+          }
+          $all = @($required) + @($installers.FullName)
+          Write-Host "Source commit: $env:GITHUB_SHA"
+          foreach ($f in $all) {
+            if (-not (Test-Path -LiteralPath $f) -or ((Get-Item -LiteralPath $f).Length -le 0)) {
+              throw "Missing or empty artifact: $f"
+            }
+            $hash = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower()
+            $size = (Get-Item -LiteralPath $f).Length
+            Write-Host "$hash  $f ($size bytes)"
+          }
+
       - name: Upload Binaries (Windows x64)
         uses: actions/upload-artifact@v7
         with:
@@ -99,6 +122,7 @@ jobs:
 
   build-macos:
     name: build (macos-15)
+    timeout-minutes: 45
     if: ${{ inputs.include_macos }}
     env:
       CI_VERSION: ${{ inputs.ci_version }}

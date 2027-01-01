@@ -239,8 +239,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     private MediaCodecInfo findAv1Decoder(PreferenceConfiguration prefs) {
-        // For now, don't use AV1 unless explicitly requested
-        if (prefs.videoFormat != PreferenceConfiguration.FormatOption.FORCE_AV1) {
+        // Never select AV1 when the user forced H.264/HEVC or after repeated crashes in AUTO mode.
+        if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_H264
+                || prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_HEVC
+                || (prefs.videoFormat == PreferenceConfiguration.FormatOption.AUTO && consecutiveCrashCount > 0)) {
             return null;
         }
 
@@ -249,7 +251,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             if (!MediaCodecHelper.isDecoderWhitelistedForAv1(decoderInfo)) {
                 LimeLog.info("Found AV1 decoder, but it's not whitelisted - "+decoderInfo.getName());
 
-                // Force HEVC enabled if the user asked for it
+                // Force AV1 enabled only if the user explicitly asked for it.
                 if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1) {
                     LimeLog.info("Forcing AV1 enabled despite non-whitelisted decoder");
                 }

@@ -29,6 +29,10 @@ use webrtc::track::track_local::TrackLocal;
 use crate::capture::{capture_frame, even_dim, mean_luma, rgb_to_yuv420};
 use crate::protocol::{IceCandidatePayload, InputEvent, SignalMessage};
 
+const MAX_OFFER_SDP_BYTES: usize = 32 * 1024;
+const MAX_CANDIDATE_BYTES: usize = 2048;
+const MAX_PENDING_CANDIDATES: usize = 64;
+
 #[derive(Clone)]
 pub struct SessionConfig {
     pub width: u32,
@@ -234,9 +238,10 @@ impl RtcSession {
                                     let _ = dc_reply.send_text(pong).await;
                                 }
                                 other => {
+                                    let _ = other;
                                     let n = counter.fetch_add(1, Ordering::Relaxed) + 1;
                                     if n == 1 || n % 120 == 0 {
-                                        debug!("luar-input received #{n}: {other:?}");
+                                        debug!("luar-input event #{n} processed");
                                     }
                                 }
                             }
@@ -260,6 +265,9 @@ impl RtcSession {
     }
 
     pub async fn handle_offer(&self, sdp: String) -> Result<String, String> {
+        if sdp.len() > MAX_OFFER_SDP_BYTES {
+            return Err("offer SDP exceeds maximum allowed size".to_string());
+        }
         let offer = RTCSessionDescription::offer(sdp)
             .map_err(|e| format!("invalid offer SDP: {e}"))?;
         self.pc
@@ -291,8 +299,17 @@ impl RtcSession {
     }
 
     pub async fn add_remote_candidate(&self, cand: IceCandidatePayload) {
+        if cand.candidate.len() > MAX_CANDIDATE_BYTES {
+            warn!("Ignored oversized ICE candidate");
+            return;
+        }
         if !self.remote_set.load(Ordering::Acquire) {
-            self.pending_candidates.lock().await.push(cand);
+            let mut lock = self.pending_candidates.lock().await;
+            if lock.len() < MAX_PENDING_CANDIDATES {
+                lock.push(cand);
+            } else {
+                warn!("Ignored ICE candidate: pending queue limit reached");
+            }
             return;
         }
         self.apply_candidate_now(cand).await;
@@ -459,5 +476,47 @@ mod tests {
         let has_start_code = bytes.windows(4).any(|win| win == [0, 0, 0, 1])
             || bytes.windows(3).any(|win| win == [0, 0, 1]);
         assert!(has_start_code, "encoded H.264 must contain Annex-B start code");
+    }
+
+    #[tokio::test]
+    async fn handle_offer_rejects_oversized_sdp_and_caps_pending_candidates() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let cfg = SessionConfig {
+            width: 64,
+            height: 48,
+            fps: 15,
+            force_test_pattern: true,
+        };
+        let session = RtcSession::create(cfg, tx).await.expect("RtcSession::create");
+
+        let huge_sdp = "v=0\r\n".repeat((MAX_OFFER_SDP_BYTES / 5) + 10);
+        let err = session
+            .handle_offer(huge_sdp)
+            .await
+            .expect_err("oversized SDP must be rejected");
+        assert!(err.contains("maximum allowed size"));
+
+        let oversized_cand = IceCandidatePayload {
+            candidate: "a".repeat(MAX_CANDIDATE_BYTES + 1),
+            sdp_mid: Some("0".to_string()),
+            sdp_mline_index: Some(0),
+        };
+        session.add_remote_candidate(oversized_cand).await;
+        assert_eq!(session.pending_candidates.lock().await.len(), 0);
+
+        for i in 0..(MAX_PENDING_CANDIDATES + 10) {
+            session
+                .add_remote_candidate(IceCandidatePayload {
+                    candidate: format!("candidate:{i} 1 udp 2130706431 127.0.0.1 50000 typ host"),
+                    sdp_mid: Some("0".to_string()),
+                    sdp_mline_index: Some(0),
+                })
+                .await;
+        }
+        assert_eq!(
+            session.pending_candidates.lock().await.len(),
+            MAX_PENDING_CANDIDATES
+        );
+        session.close().await;
     }
 }

@@ -25,14 +25,21 @@ public final class LuarDeviceProfile {
 
     public static final class DeviceCapabilities {
         public final long totalRamMb;
+        public final long availableRamMb;
         public final boolean isLowRamDevice;
         public final int cpuCores;
+        public final String primaryAbi;
+        public final boolean is64Bit;
         public final int screenWidth;
         public final int screenHeight;
         public final int refreshHz;
         public final boolean supportsHevcHw;
         public final boolean supportsAv1Hw;
         public final boolean supportsHdr;
+        public final boolean decoderSupportsHdr10;
+        public final int maxCodecWidth;
+        public final int maxCodecHeight;
+        public final int maxCodecFps;
         public final int thermalStatus;
 
         public DeviceCapabilities(long totalRamMb,
@@ -45,15 +52,44 @@ public final class LuarDeviceProfile {
                                   boolean supportsAv1Hw,
                                   boolean supportsHdr,
                                   int thermalStatus) {
+            this(totalRamMb, isLowRamDevice, cpuCores, screenWidth, screenHeight, refreshHz,
+                    supportsHevcHw, supportsAv1Hw, supportsHdr, thermalStatus,
+                    -1L, "unknown", false, supportsHdr, -1, -1, -1);
+        }
+
+        public DeviceCapabilities(long totalRamMb,
+                                  boolean isLowRamDevice,
+                                  int cpuCores,
+                                  int screenWidth,
+                                  int screenHeight,
+                                  int refreshHz,
+                                  boolean supportsHevcHw,
+                                  boolean supportsAv1Hw,
+                                  boolean supportsHdr,
+                                  int thermalStatus,
+                                  long availableRamMb,
+                                  String primaryAbi,
+                                  boolean is64Bit,
+                                  boolean decoderSupportsHdr10,
+                                  int maxCodecWidth,
+                                  int maxCodecHeight,
+                                  int maxCodecFps) {
             this.totalRamMb = Math.max(0L, totalRamMb);
+            this.availableRamMb = availableRamMb;
             this.isLowRamDevice = isLowRamDevice;
             this.cpuCores = Math.max(1, cpuCores);
+            this.primaryAbi = primaryAbi == null || primaryAbi.isEmpty() ? "unknown" : primaryAbi;
+            this.is64Bit = is64Bit;
             this.screenWidth = Math.max(0, screenWidth);
             this.screenHeight = Math.max(0, screenHeight);
             this.refreshHz = Math.max(30, refreshHz);
             this.supportsHevcHw = supportsHevcHw;
             this.supportsAv1Hw = supportsAv1Hw;
             this.supportsHdr = supportsHdr;
+            this.decoderSupportsHdr10 = decoderSupportsHdr10;
+            this.maxCodecWidth = maxCodecWidth;
+            this.maxCodecHeight = maxCodecHeight;
+            this.maxCodecFps = maxCodecFps;
             this.thermalStatus = thermalStatus;
         }
     }
@@ -142,55 +178,166 @@ public final class LuarDeviceProfile {
     private LuarDeviceProfile() {
     }
 
+    private static final int[][] RESOLUTION_LADDER = new int[][] {
+            { 3840, 2160 },
+            { 2560, 1440 },
+            { 1920, 1080 },
+            { 1280, 720 },
+            { 854, 480 },
+            { 640, 360 }
+    };
+
+    private static int[] clampResolution(int targetW, int targetH, int maxW, int maxH) {
+        int capW = maxW > 0 ? Math.min(targetW, maxW) : targetW;
+        int capH = maxH > 0 ? Math.min(targetH, maxH) : targetH;
+        for (int[] res : RESOLUTION_LADDER) {
+            if (res[0] <= capW && res[1] <= capH) {
+                return res;
+            }
+        }
+        return RESOLUTION_LADDER[RESOLUTION_LADDER.length - 1];
+    }
+
+    private static int computeEffectiveMaxWidth(DeviceCapabilities caps) {
+        if (caps == null) {
+            return 1280;
+        }
+        int maxW = -1;
+        if (caps.screenWidth > 0 && caps.screenHeight > 0) {
+            maxW = Math.max(caps.screenWidth, caps.screenHeight);
+        }
+        if (caps.maxCodecWidth > 0) {
+            maxW = maxW > 0 ? Math.min(maxW, caps.maxCodecWidth) : caps.maxCodecWidth;
+        }
+        return maxW;
+    }
+
+    private static int computeEffectiveMaxHeight(DeviceCapabilities caps) {
+        if (caps == null) {
+            return 720;
+        }
+        int maxH = -1;
+        if (caps.screenWidth > 0 && caps.screenHeight > 0) {
+            maxH = Math.min(caps.screenWidth, caps.screenHeight);
+        }
+        if (caps.maxCodecHeight > 0) {
+            maxH = maxH > 0 ? Math.min(maxH, caps.maxCodecHeight) : caps.maxCodecHeight;
+        }
+        return maxH;
+    }
+
+    private static int computeEffectiveMaxHz(DeviceCapabilities caps) {
+        if (caps == null) {
+            return 60;
+        }
+        int maxHz = caps.refreshHz > 0 ? caps.refreshHz : 60;
+        if (caps.maxCodecFps > 0) {
+            maxHz = Math.min(maxHz, caps.maxCodecFps);
+        }
+        return Math.max(30, maxHz);
+    }
+
     public static DeviceTier classifyTier(DeviceCapabilities caps) {
         if (caps == null) {
-            return DeviceTier.MID_RANGE;
-        }
-        // Severe thermal throttling (PowerManager.THERMAL_STATUS_SEVERE == 3) temporarily drops tier.
-        if (caps.isLowRamDevice || (caps.totalRamMb > 0 && caps.totalRamMb < 3584) || caps.cpuCores <= 4) {
             return DeviceTier.LOW_END;
         }
-        if (caps.thermalStatus >= 3) {
+        boolean hasKnownAbi = caps.primaryAbi != null && !"unknown".equals(caps.primaryAbi);
+        // Conservative LOW_END triggers: low RAM, limited free memory, few cores,
+        // severe/critical thermal throttling, 32-bit constrained RAM, or sub-1080p codec.
+        if (caps.isLowRamDevice
+                || (caps.totalRamMb > 0 && caps.totalRamMb < 3584)
+                || (caps.availableRamMb >= 0 && caps.availableRamMb < 768)
+                || caps.cpuCores <= 4
+                || caps.thermalStatus >= 3
+                || (!caps.is64Bit && hasKnownAbi && caps.totalRamMb > 0 && caps.totalRamMb < 4096)
+                || (caps.maxCodecHeight > 0 && caps.maxCodecHeight < 1080)) {
             return DeviceTier.LOW_END;
         }
-        if (caps.totalRamMb >= 7168 && caps.cpuCores >= 8 && (caps.supportsHevcHw || caps.supportsAv1Hw)) {
+        // HIGH_END requires ample RAM, 8+ cores, HW HEVC/AV1, no moderate+ throttling,
+        // enough free RAM, and 64-bit ABI when known (legacy 10-arg constructor stays compatible).
+        if (caps.totalRamMb >= 7168
+                && caps.cpuCores >= 8
+                && (caps.supportsHevcHw || caps.supportsAv1Hw)
+                && caps.thermalStatus < 2
+                && (caps.availableRamMb < 0 || caps.availableRamMb >= 1536)
+                && (caps.is64Bit || !hasKnownAbi)) {
             return DeviceTier.HIGH_END;
         }
         return DeviceTier.MID_RANGE;
     }
 
     public static RecommendedStreamConfig recommendConfig(DeviceCapabilities caps) {
+        if (caps == null) {
+            return fallbackConfigForLimitedDevice(null);
+        }
+
         DeviceTier tier = classifyTier(caps);
         CodecChoice codec = CodecChoice.H264;
-        if (caps != null) {
-            if (caps.supportsAv1Hw) {
-                codec = CodecChoice.AV1;
-            } else if (caps.supportsHevcHw) {
-                codec = CodecChoice.HEVC;
-            }
+        if (caps.supportsAv1Hw) {
+            codec = CodecChoice.AV1;
+        } else if (caps.supportsHevcHw) {
+            codec = CodecChoice.HEVC;
         }
 
-        int screenMax = caps != null ? Math.max(caps.screenWidth, caps.screenHeight) : 1920;
-        int hz = caps != null ? caps.refreshHz : 60;
+        int maxW = computeEffectiveMaxWidth(caps);
+        int maxH = computeEffectiveMaxHeight(caps);
+        int maxHz = computeEffectiveMaxHz(caps);
 
         if (tier == DeviceTier.LOW_END) {
+            int[] res = clampResolution(1280, 720, maxW, maxH);
+            int fps = (maxHz < 50 || caps.thermalStatus >= 4) ? 30 : 60;
+            int bitrate = res[1] >= 720 ? 8000 : (res[1] >= 480 ? 5500 : 4000);
+            if (fps <= 30) {
+                bitrate = Math.max(4000, Math.round(bitrate * 0.75f));
+            }
+            CodecChoice lowCodec = caps.supportsHevcHw ? CodecChoice.HEVC : CodecChoice.H264;
             return new RecommendedStreamConfig(
-                    tier, 1280, 720, Math.min(hz, 60), 8000,
-                    caps != null && caps.supportsHevcHw ? CodecChoice.HEVC : CodecChoice.H264,
-                    false, true);
+                    tier, res[0], res[1], fps, bitrate, lowCodec, false, true);
         }
+
         if (tier == DeviceTier.HIGH_END) {
-            int w = screenMax >= 2560 ? 2560 : 1920;
-            int h = w == 2560 ? 1440 : 1080;
-            int fps = hz >= 120 ? 120 : (hz >= 90 ? 90 : 60);
-            int bitrate = w >= 2560 ? 35000 : 22000;
+            int targetW = (maxW >= 3840 && maxH >= 2160) ? 3840 : ((maxW >= 2560 && maxH >= 1440) ? 2560 : 1920);
+            int targetH = targetW == 3840 ? 2160 : (targetW == 2560 ? 1440 : 1080);
+            int[] res = clampResolution(targetW, targetH, maxW, maxH);
+            int fps = maxHz >= 120 ? 120 : (maxHz >= 90 ? 90 : (maxHz >= 50 ? 60 : 30));
+            int bitrate = res[1] >= 2160 ? 50000 : (res[1] >= 1440 ? 35000 : 22000);
+            boolean hdr = caps.supportsHdr && caps.decoderSupportsHdr10
+                    && (caps.supportsHevcHw || caps.supportsAv1Hw);
             return new RecommendedStreamConfig(
-                    tier, w, h, fps, bitrate, codec,
-                    caps != null && caps.supportsHdr && caps.supportsHevcHw,
-                    false);
+                    tier, res[0], res[1], fps, bitrate, codec, hdr, false);
         }
+
+        int[] res = clampResolution(1920, 1080, maxW, maxH);
+        int fps = maxHz >= 50 ? 60 : 30;
+        int bitrate = res[1] >= 1080 ? 18000 : (res[1] >= 720 ? 12000 : 8000);
         return new RecommendedStreamConfig(
-                tier, 1920, 1080, Math.min(hz, 60), 15000, codec, false, false);
+                tier, res[0], res[1], fps, bitrate, codec, false, false);
+    }
+
+    /** Safe last-resort streaming profile for constrained or repeatedly failing devices. */
+    public static RecommendedStreamConfig fallbackConfigForLimitedDevice(DeviceCapabilities caps) {
+        int maxW = computeEffectiveMaxWidth(caps);
+        int maxH = computeEffectiveMaxHeight(caps);
+        int maxHz = computeEffectiveMaxHz(caps);
+        int[] res = clampResolution(1280, 720, maxW, maxH);
+        int fps = maxHz >= 50 ? 60 : 30;
+        int bitrate = res[1] >= 720 ? 6000 : 4000;
+        return new RecommendedStreamConfig(
+                DeviceTier.LOW_END, res[0], res[1], fps, bitrate, CodecChoice.H264, false, true);
+    }
+
+    public static RecommendedStreamConfig recommendForSnapshot(LuarHardwareProbe.HardwareSnapshot snapshot) {
+        if (snapshot == null) {
+            return fallbackConfigForLimitedDevice(null);
+        }
+        return recommendConfig(snapshot.toDeviceCapabilities());
+    }
+
+    public static RecommendedStreamConfig probeAndRecommend(Context ctx) {
+        if (ctx == null) {
+            return fallbackConfigForLimitedDevice(null);
+        }
+        return recommendForSnapshot(LuarHardwareProbe.probe(ctx));
     }
 
     public static int computeReconnectBackoffMs(int attempt, int maxAttempts) {
@@ -209,34 +356,9 @@ public final class LuarDeviceProfile {
         if (ctx == null) {
             return "unknown";
         }
-        long totalRamMb = 0L;
-        boolean lowRam = false;
-        try {
-            ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am != null) {
-                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-                am.getMemoryInfo(mi);
-                totalRamMb = mi.totalMem / (1024L * 1024L);
-                lowRam = am.isLowRamDevice();
-            }
-        } catch (Exception ignored) {
-        }
-
-        int thermalStatus = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-                if (pm != null) {
-                    thermalStatus = pm.getCurrentThermalStatus();
-                }
-            } catch (Exception ignored) {
-            }
-        }
-
-        int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
-        DeviceCapabilities caps = new DeviceCapabilities(
-                totalRamMb, lowRam, cores, 0, 0, 60, false, false, false, thermalStatus);
+        LuarHardwareProbe.HardwareSnapshot snap = LuarHardwareProbe.probe(ctx);
+        DeviceCapabilities caps = snap.toDeviceCapabilities();
         DeviceTier tier = classifyTier(caps);
-        return tier.name() + " (RAM " + totalRamMb + " MB, " + cores + " cores, thermal " + thermalStatus + ")";
+        return tier.name() + " (" + snap.formatDiagnosticSummary() + ")";
     }
 }
