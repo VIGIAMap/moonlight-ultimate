@@ -489,7 +489,7 @@ mod tests {
         };
         let session = RtcSession::create(cfg, tx).await.expect("RtcSession::create");
 
-        let huge_sdp = "v=0\r\n".repeat((MAX_OFFER_SDP_BYTES / 6) + 10);
+        let huge_sdp = "v=0\r\n".repeat((MAX_OFFER_SDP_BYTES / 5) + 10);
         let err = session
             .handle_offer(huge_sdp)
             .await
