@@ -6,13 +6,13 @@ Cliente Android open-source (GPLv3) deste fork, construído sobre o [Moonlight f
 - **APK (`Luar-Play.apk`):** [GitHub Releases](https://github.com/VIGIAMap/moonlight-ultimate/releases)
 - **Guia de compilação e assinatura estável:** [ULTIMATE.md](ULTIMATE.md)
 
-## Destaques do fork Luar Play (`android-12.2-ultimate.27`)
+## Destaques do fork Luar Play (`android-12.2-ultimate.38`)
 - Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV).
-- **Hero Card *PRONTO A JOGAR*** com degradê escuro, specs ao vivo e marcadores de acento nas secções.
+- **Visual Luar Sunset (Telemóvel, Tablet & TV Box):** Hero Card pôr do sol, navegação em cápsula na paisagem/TV Box, foco D-Pad de alto contraste e **6 temas + modo automático** (*Sunset*, *Crimson*, *Luar Cyan*, *Obsidian*, *Ember*, *Paper*, *Auto*) alinhados com o Desktop.
+- **Deteção real de hardware & Perfis automáticos:** `LuarHardwareProbe` (CPU/ABI, RAM disponível, resolução/refresh rate, HDR10/HDR10+/DV/HLG, `MediaCodecList` AVC/HEVC/AV1 HW/SW e térmico API 29+), perfis `LOW_END` / `MID_RANGE` / `HIGH_END` (`LuarDeviceProfile`) e `LuarSessionConfigResolver` integrado em `Game.java` (preserva preferências explícitas do utilizador e ativa **AV1 HW** no modo `AUTO`).
+- **Segurança & IDE Companion v2:** `LuarIdeSecureStore` com 6 níveis honestos de proteção (`KEYSTORE_HARDWARE_UNKNOWN` sem falsos positivos TEE), protocolo v2 TLS fail-closed com confirmação de fingerprint na primeira ligação, 14 IDEs suportadas e `network_security_config.xml` HTTPS estrito.
 - **Leitor de QR Code offline integrado** no diálogo `CONVITE` (permissão apenas ao usar, lanterna e compatibilidade com Android TV) + convites **multi-endereço** (`LAN`, `Tailscale`, `VPN` ZeroTier/WireGuard e `IP público / DDNS`) testados em paralelo.
-- **4 Presets Rápidos de 1 toque** alinhados com o Desktop (*Telemóvel 720p60*, *Wi-Fi 1080p60*, *TV 4K HDR*, *Competitivo 120 FPS*) e **prompts dinâmicos Bluetooth/USB** (*Xbox / PlayStation / Switch / Toque*).
-- **5 temas unificados** (14 design tokens): *Crimson* (padrão), *Luar Cyan*, *Obsidian*, *Ember* e *Paper*, com abas em pílula nas Definições sincronizadas com o tema.
-- Sincronização ao vivo de jogos e capas placeholder (`Sinc.`), Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, diagnóstico seguro e atualizador in-app via GitHub com verificação SHA-256.
+- Sincronização ao vivo de jogos e capas placeholder (`Sinc.`), Menu Rápido nos controlos virtuais, pesquisa de jogos, Wake-on-LAN direto, `AndroidAudioRenderer` resiliente, diagnóstico seguro e atualizador in-app via GitHub com verificação SHA-256.
 
 ## Compilação / Building
 - Instale o Android Studio e o Android NDK.

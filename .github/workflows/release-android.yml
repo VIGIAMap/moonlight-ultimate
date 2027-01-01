@@ -160,100 +160,12 @@ jobs:
           copyright, GPLv3 license, and notices in the source tree are retained.
           `Luar Play` is the Android app name (`app_label`, in-app header, and
           overlay) and download filename (`Luar-Play.apk`).
-          - New in ultimate.11: network status check and local gamepad input test.
-          New in ultimate.12: maximum-quality presets now select a real display
-            resolution/FPS pair; forced H.264 clears and explains stale HDR;
-            controller detection refreshes when devices are attached or removed.
-          New in ultimate.13: touch gamepad visuals use translucent navy glass,
-            cyan rings and active feedback, with distinct ABXY colors; existing
-            layout editing, touch hit targets, and opacity preference are retained.
-          New in ultimate.14: ABXY accents remain visible while idle and the D-pad
-            is redrawn as a compact cross with direction chevrons after user
-            screenshot feedback showed the earlier treatment was insufficient.
-          New in ultimate.15: virtual gamepad visual refresh closer to the neon
-            mockup — ABXY keep colored borders at rest with a dark inner veil,
-            shoulder/trigger buttons render as rounded pills with bottom glow,
-            D-pad chevrons scale with opacity, analog sticks use a cached radial
-            glow with left-stick directional guides, and the idle stick knob
-            border now respects the opacity setting. No blur/RenderEffect added;
-            touch hitboxes and editor modes remain unchanged.
-          New in ultimate.16 (PRs #14–#16):
-            - Branding: renamed Android `app_label`, in-app header/wordmark, and
-              overlay title to **Luar Play** (GPLv3 and upstream attribution
-              retained; `applicationId` unchanged for in-place updates).
-            - Settings (`StreamSettings`): dark Ultimate header with back button,
-              styled dark list, dynamic summaries for lists/sliders, in-place
-              preset/video-format updates without scroll jumps, and a new
-              *Updates & Help* section with a GitHub Releases update checker.
-            - Launcher (`PcView`, `AppView`): unified portrait and landscape
-              home (PCs + Games grid without duplicated side buttons), direct
-              game launch on tap, automatic app-list fetch when online without
-              cache, PC selector when 2+ paired PCs exist, real-time game search
-              in `AppView` (`stateHidden` for TV/D-pad), and direct **WAKE PC**
-              button on offline PC cards with a saved MAC address.
-            - Virtual gamepad Quick HUD (`VirtualController`, `Game`): gear
-              button opens a Quick Menu (hide/show controls, keyboard toggle,
-              `ESC`/`ALT+TAB`/`Windows` shortcuts, FPS/latency overlay toggle,
-              move/resize, live opacity slider, reset layout, disconnect) plus
-              auto-hide when a physical Bluetooth/USB gamepad is connected.
-            - Diagnostics & network: dark header and real TCP reachability/ms
-              check for saved PCs (port 47989), vibration test button, and
-              automatic mobile data saver (8 Mbps cap on cellular-only links).
-            - Translations: added missing PT-BR strings and new EN/PT/PT-BR
-              strings across all new controls.
-          New in ultimate.17 (PRs #18–#19):
-            - In-app GitHub updater (`UltimateUpdateChecker`,
-              `UltimateUpdateHelper`, `UpdateApkProvider`): checks for newer
-              `android-*` releases on startup (1x per session) and manually in
-              Settings, downloads `Luar-Play.apk` over validated HTTPS
-              (including redirect checks, 150 MB cap, ZIP/APK magic check and
-              streaming SHA-256 verification) with progress/cancel dialog, and
-              launches the system installer with `REQUEST_INSTALL_PACKAGES`
-              guidance and automatic resume.
-            - Settings insets & tabs (`StreamSettings`, `UltimateToolsActivity`):
-              applied bottom `WindowInsets` (`systemBars().bottom` / legacy
-              fallback) plus `clipToPadding=false` so items never sit behind the
-              Android navigation bar, and organized Settings into 5 pill tabs
-              (**Streaming**, **Audio**, **Controls**, **Advanced**, **About**).
-          New in ultimate.18:
-            - Parsec-style 1-click invite pairing (`LuarInviteParser`,
-              `LuarInviteHelper`): connects to temporary `luar://pair?...`
-              invites created by **Luar Play Desktop**, probes LAN/Tailscale
-              automatically, sends `POST /pair-request` with an auto-generated
-              PIN (no manual PIN typing), and waits for the host to click
-              **Aceitar Ligação**.
-            - Android integration: added `CONVITE` / `JOIN INVITE` button on
-              Home (portrait & landscape), clipboard auto-fill dialog, direct
-              `luar://pair` deep-link handler in `PcView`, and auto-detection
-              when pasting an invite link inside **Add Computer Manually**.
-          New in ultimate.19:
-            - Unified 14-token Design System (`LuarTheme`, `LuarThemeTest`):
-              4 selectable themes (**Luar Cyan**, **Obsidian**, **Ember**,
-              **Paper**) in *Settings → About*, synced with **Luar Play Desktop**
-              and **Web**.
-            - What's New dialog (`ultimate_whats_new`, shown once per version)
-              and safe 1-click diagnostics copy (`ultimate_copy_diagnostics`,
-              also in Connection & Controller Tools).
-          New in ultimate.20:
-            - Compatibility update: expanded GitHub updater fetch (`per_page=50`)
-              and aligned EN/PT/PT-BR strings with Desktop `.6/.7` (QR code
-              pairing + game cover sync).
-          New in ultimate.21:
-            - Official **Luar Play** adaptive launcher icons, Android TV banner
-              (`320×180`), and updated `android/README.md` (preserving all
-              upstream Moonlight authorship & GPLv3 license notices).
-          New in ultimate.22:
-            - Deep audit fixes:
-              - Fixed API 21–28 startup crash in `PcView` bottom `WindowInsets`
-                handling.
-              - Fixed API 21–23 updater crash (`getContentLengthLong` guarded)
-                and hardened `UltimateUpdateChecker` to skip draft releases and
-                validate `html_url`.
-              - Fixed **Paper (Light)** theme status/navigation bar icons and
-                text contrast (`LuarTheme`, `PcView`).
-              - Added null guards in `LuarInviteHelper.joinInvite()`.
-              - Updated `UltimateToolsActivity` to use `VibrationEffect` on
-                API 26+.
+          ### O que há de novo (até `android-12.2-ultimate.38`)
+          - **Deteção real de hardware & Perfis automáticos:** `LuarHardwareProbe` (CPU/ABI, RAM disponível, modos de ecrã/refresh rate, HDR10/HDR10+/DV/HLG, `MediaCodecList` AVC/HEVC/AV1 HW/SW e térmico API 29+), perfis `LOW_END` / `MID_RANGE` / `HIGH_END` (`LuarDeviceProfile`) e `LuarSessionConfigResolver` integrado em `Game.java` preservando preferências explícitas do utilizador.
+          - **AV1 HW & Áudio resiliente:** descodificação AV1 por hardware permitida no modo `AUTO` em dispositivos compatíveis e proteções em `AndroidAudioRenderer`.
+          - **Design Luar Sunset & Temas:** layout adaptativo para telemóvel, tablet e TV Box com 6 temas + modo automático.
+          - **Segurança & CI/CD:** `LuarIdeSecureStore` com 6 níveis honestos (`KEYSTORE_HARDWARE_UNKNOWN`), `network_security_config.xml` HTTPS estrito, IDE Companion v2 TLS fail-closed e verificação `unzip -t` + `SHA256SUMS.txt` + `tag ↔ versão ↔ commit`.
+          - **Funcionalidades acumuladas (ultimate.11–.37):** leitor de QR Code offline multi-endereço (`lan`, `ts`, `vpn`, `wan`/DDNS), Menu Rápido no gamepad virtual, Wake-on-LAN, pesquisa de jogos, sincronização de capas e atualizador in-app com SHA-256.
 
           ### Install (sideload)
 

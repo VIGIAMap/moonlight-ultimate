@@ -1947,7 +1947,7 @@ ApplicationWindow {
             spacing: 10
             Label {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
-                text: qsTr("• Novo design Luar Sunset inspirado em launchers modernos: janela sem borda nativa (botões integrados no topo), navegação superior em pílula, hero sunset/luar com botão split Jogar e modais escuros.\n• Configurações em 2 colunas com cartões de predefinição, medidor de bitrate, painel explicativo contextual e seletor de tema em círculos bicolores.\n• Novo separador Sistema com faixa horizontal de hardware, checklist de integridade, DNS Benchmark e manutenção segura.")
+                text: qsTr("• Nova sub-aba Desempenho & Rede em Sistema, Overlay e cartão Telemetria em Tempo Real em Configurações ligados às métricas reais da sessão (FPS, Bitrate atual/pico, RTT, Jitter, Packet Loss e Descodificação — mostra «Indisponível» quando sem amostra).\n• Novos perfis rápidos (Baixa Latência, Equilibrado, Alta Qualidade, Telemóvel e Personalizado) com recomendação consultiva de bitrate via LuarStreamAdvisor.\n• Segurança reforçada: IDE Companion v2 com TLS fail-closed (14 IDEs), firewall Windows privado, WebRTC Bridge autenticado fora de localhost e design frameless Luar Sunset (6 temas + modo automático).")
                 color: luarTheme.fg; font.pixelSize: 12; lineHeight: 1.35
             }
             RowLayout {

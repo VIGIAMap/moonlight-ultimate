@@ -399,7 +399,7 @@ Internet disponível: %2$s
     <string name="ultimate_nav_add_pc">+ PC</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">PRESETS RÁPIDOS</string>
-    <string name="ultimate_whats_new_body">• Novo visual Luar Sunset (Vodka) 100% alinhado com o Luar Play Desktop v6.2.0-ultimate.22 no telemóvel e na TV Box.\n• Hero pôr do sol em ecrã inteiro, barra de topo em degradê com menu em cápsula (TV Box / Paisagem) e faixa de telemetria em 4 colunas.\n• 6 temas bicolores com troca instantânea e anéis de foco D-Pad de alto contraste para TV Box.</string>
+    <string name="ultimate_whats_new_body">• Deteção real de hardware (LuarHardwareProbe) e perfis automáticos LOW_END / MID_RANGE / HIGH_END com fallback seguro, preservando sempre as definições manuais.\n• AV1 por hardware ativo no modo AUTO em dispositivos compatíveis e áudio Bluetooth/USB mais resiliente.\n• Visual Luar Sunset no telemóvel, tablet e TV Box (6 temas + modo automático), IDE Companion v2 TLS e classificação honesta de 6 níveis no AndroidKeyStore.\n• Alinhado com o Luar Play Desktop v6.2.0-ultimate.25.</string>
     <string name="ultimate_ide_err_elevated">Esta janela está a correr como Administrador. Execute o Luar Play Desktop como Admin para focar.</string>
     <string name="ultimate_ide_err_focus_blocked">O Windows bloqueou a troca de foco neste momento. Toque diretamente na janela no stream.</string>
     <string name="ultimate_ide_err_window_closed">Essa janela foi fechada ou já não está visível.</string>
