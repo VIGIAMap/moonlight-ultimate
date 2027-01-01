@@ -128,6 +128,76 @@ inline bool isValidExternalEndpoint(const QString& value)
     return isValidIpLiteral(value) || isValidHostname(value);
 }
 
+inline bool isSafeLaunchUri(const QString& uri)
+{
+    if (uri.isEmpty() || uri.size() > 1024) {
+        return false;
+    }
+    for (int i = 0; i < uri.size(); ++i) {
+        const ushort ch = uri.at(i).unicode();
+        if (ch < 0x20 || ch == 0x7F ||
+            ch == '"' || ch == '\'' || ch == '%' || ch == '^' || ch == '!' ||
+            ch == '|' || ch == '<' || ch == '>' || ch == ';' || ch == '&' ||
+            ch == '$' || ch == '`' || ch == '(' || ch == ')' || ch == '\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline bool isAllowedInvitePeerAddress(const QHostAddress& rawAddr, bool allowExternal)
+{
+    if (rawAddr.isNull()) {
+        return false;
+    }
+    if (allowExternal) {
+        return true;
+    }
+
+    bool ok = false;
+    const quint32 ipv4Mapped = rawAddr.toIPv4Address(&ok);
+    if (ok) {
+        if ((ipv4Mapped & 0xFF000000U) == 0x00000000U || // 0.0.0.0/8
+            ipv4Mapped == 0xFFFFFFFFU ||                 // broadcast
+            (ipv4Mapped & 0xF0000000U) == 0xE0000000U || // 224.0.0.0/4 multicast
+            (ipv4Mapped & 0xFFFF0000U) == 0xA9FE0000U || // 169.254.0.0/16 APIPA
+            (ipv4Mapped & 0xFFFFFF00U) == 0xC0000200U || // TEST-NET-1
+            (ipv4Mapped & 0xFFFFFF00U) == 0xC6336400U || // TEST-NET-2
+            (ipv4Mapped & 0xFFFFFF00U) == 0xCB007100U) { // TEST-NET-3
+            return false;
+        }
+        return (ipv4Mapped & 0xFF000000U) == 0x7F000000U || // 127.0.0.0/8 loopback
+               (ipv4Mapped & 0xFF000000U) == 0x0A000000U || // 10.0.0.0/8
+               (ipv4Mapped & 0xFFF00000U) == 0xAC100000U || // 172.16.0.0/12
+               (ipv4Mapped & 0xFFFF0000U) == 0xC0A80000U || // 192.168.0.0/16
+               (ipv4Mapped & 0xFFC00000U) == 0x64400000U;   // 100.64.0.0/10 Tailscale/CGNAT
+    }
+
+    if (rawAddr.protocol() == QAbstractSocket::IPv6Protocol) {
+        const Q_IPV6ADDR bytes = rawAddr.toIPv6Address();
+        bool allZero = true;
+        for (int i = 0; i < 16; ++i) {
+            if (bytes[i] != 0) {
+                allZero = false;
+                break;
+            }
+        }
+        if (allZero || bytes[0] == 0xFF) {
+            return false;
+        }
+        if (rawAddr.isLoopback()) {
+            return true;
+        }
+        if (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80) { // fe80::/10
+            return true;
+        }
+        if ((bytes[0] & 0xFE) == 0xFC) { // fc00::/7
+            return true;
+        }
+    }
+    return false;
+}
+
 inline ParsedInvite parseInviteUrl(const QString& rawInput)
 {
     ParsedInvite result;

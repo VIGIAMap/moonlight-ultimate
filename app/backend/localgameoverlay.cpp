@@ -274,8 +274,27 @@ QString LocalGameOverlay::formatElapsed() const
 
 void LocalGameOverlay::sampleMetrics()
 {
-    if (QScreen* screen = QGuiApplication::primaryScreen()) {
-        const int hz = qRound(screen->refreshRate());
+    QScreen* activeScreen = QGuiApplication::primaryScreen();
+#ifdef Q_OS_WIN
+    HWND fgForScreen = GetForegroundWindow();
+    if (fgForScreen != nullptr) {
+        HMONITOR hMon = MonitorFromWindow(fgForScreen, MONITOR_DEFAULTTONEAREST);
+        MONITORINFOEXW mi;
+        ZeroMemory(&mi, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(hMon, &mi)) {
+            const QString devName = QString::fromWCharArray(mi.szDevice);
+            for (QScreen* s : QGuiApplication::screens()) {
+                if (s != nullptr && s->name().compare(devName, Qt::CaseInsensitive) == 0) {
+                    activeScreen = s;
+                    break;
+                }
+            }
+        }
+    }
+#endif
+    if (activeScreen != nullptr) {
+        const int hz = qRound(activeScreen->refreshRate());
         if (hz > 0) {
             m_refreshHz = hz;
         }

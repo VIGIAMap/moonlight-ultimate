@@ -111,6 +111,13 @@ public:
     Q_PROPERTY(double averageVideoBitrateMbps READ averageVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
     Q_PROPERTY(double peakVideoBitrateMbps READ peakVideoBitrateMbps NOTIFY videoBandwidthStatsChanged)
     Q_PROPERTY(bool videoBandwidthStatsAvailable READ videoBandwidthStatsAvailable NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(bool videoStatsAvailable READ videoStatsAvailable NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double renderedFps READ renderedFps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(int estimatedRttMs READ estimatedRttMs NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(int estimatedRttVarianceMs READ estimatedRttVarianceMs NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double packetLossPercent READ packetLossPercent NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double averageDecodeTimeMs READ averageDecodeTimeMs NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double averageRenderTimeMs READ averageRenderTimeMs NOTIFY videoBandwidthStatsChanged)
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -127,6 +134,13 @@ public:
     double averageVideoBitrateMbps();
     double peakVideoBitrateMbps();
     bool videoBandwidthStatsAvailable();
+    bool videoStatsAvailable();
+    double renderedFps();
+    int estimatedRttMs();
+    int estimatedRttVarianceMs();
+    double packetLossPercent();
+    double averageDecodeTimeMs();
+    double averageRenderTimeMs();
 
     Overlay::OverlayManager& getOverlayManager()
     {
@@ -161,6 +175,8 @@ private:
     void exec();
 
     void handleConnectionTerminated(int errorCode);
+
+    void handleConnectionStatusUpdate(int connectionStatus);
 
     void dispatchDeferredCleanup();
 
@@ -276,6 +292,13 @@ private:
     double m_AverageVideoBitrateMbps;
     double m_PeakVideoBitrateMbps;
     bool m_VideoBandwidthStatsAvailable;
+    bool m_VideoStatsAvailable;
+    double m_RenderedFps;
+    int m_EstimatedRttMs;
+    int m_EstimatedRttVarianceMs;
+    double m_PacketLossPercent;
+    double m_AverageDecodeTimeMs;
+    double m_AverageRenderTimeMs;
     bool m_AudioMuted;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;

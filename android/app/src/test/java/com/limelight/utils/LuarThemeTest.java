@@ -55,4 +55,14 @@ public class LuarThemeTest {
         assertFalse(LuarTheme.paletteFor(LuarTheme.THEME_EMBER).isLight);
         assertTrue(paper.isLight);
     }
+
+    @Test
+    public void resolvesAutoThemeFromSystemNightMode() {
+        assertEquals(LuarTheme.THEME_SUNSET,
+                LuarTheme.resolveThemeIdForSystemMode(LuarTheme.THEME_AUTO, true));
+        assertEquals(LuarTheme.THEME_PAPER,
+                LuarTheme.resolveThemeIdForSystemMode(" AUTO ", false));
+        assertEquals(LuarTheme.THEME_OBSIDIAN,
+                LuarTheme.resolveThemeIdForSystemMode(LuarTheme.THEME_OBSIDIAN, false));
+    }
 }

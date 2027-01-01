@@ -36,6 +36,7 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
         KEYSTORE_SOFTWARE,
         KEYSTORE_HARDWARE_TEE,
         KEYSTORE_HARDWARE_STRONGBOX,
+        KEYSTORE_HARDWARE_UNKNOWN,
         KEYSTORE_UNKNOWN
     }
     private static final String PREFS_NAME = "luar_play_ui";
@@ -248,9 +249,13 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
             if (keyInfoSecurityLevel == 2) {
                 return KeyProtectionLevel.KEYSTORE_HARDWARE_STRONGBOX;
             }
-            // TRUSTED_ENVIRONMENT == 1, UNKNOWN_SECURE == -1
-            if (keyInfoSecurityLevel == 1 || keyInfoSecurityLevel == -1) {
+            // KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT == 1
+            if (keyInfoSecurityLevel == 1) {
                 return KeyProtectionLevel.KEYSTORE_HARDWARE_TEE;
+            }
+            // KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE == -1 (hardware-backed, exact tier unspecified)
+            if (keyInfoSecurityLevel == -1) {
+                return KeyProtectionLevel.KEYSTORE_HARDWARE_UNKNOWN;
             }
             // SOFTWARE == 0
             if (keyInfoSecurityLevel == 0) {
@@ -258,8 +263,9 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
             }
             return KeyProtectionLevel.KEYSTORE_UNKNOWN;
         }
+        // API 23–30: isInsideSecureHardware() confirms hardware backing without distinguishing TEE vs StrongBox.
         return legacyInsideHardware
-                ? KeyProtectionLevel.KEYSTORE_HARDWARE_TEE
+                ? KeyProtectionLevel.KEYSTORE_HARDWARE_UNKNOWN
                 : KeyProtectionLevel.KEYSTORE_SOFTWARE;
     }
 
@@ -293,13 +299,15 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
         }
     }
 
-    public String describeKeyProtectionLevel() {
-        KeyProtectionLevel level = inspectKeyProtectionLevel();
+    static String describeKeyProtectionLevel(KeyProtectionLevel level) {
         if (level == KeyProtectionLevel.KEYSTORE_HARDWARE_STRONGBOX) {
             return "AndroidKeyStore (StrongBox hardware)";
         }
         if (level == KeyProtectionLevel.KEYSTORE_HARDWARE_TEE) {
             return "AndroidKeyStore (TEE hardware)";
+        }
+        if (level == KeyProtectionLevel.KEYSTORE_HARDWARE_UNKNOWN) {
+            return "AndroidKeyStore (hardware-backed, level unspecified)";
         }
         if (level == KeyProtectionLevel.KEYSTORE_SOFTWARE) {
             return "AndroidKeyStore (software-backed)";
@@ -308,6 +316,10 @@ public final class LuarIdeSecureStore implements LuarIdeClient.TrustStore {
             return "memory-only (API < 23 or KeyStore unavailable)";
         }
         return "AndroidKeyStore (backing unknown)";
+    }
+
+    public String describeKeyProtectionLevel() {
+        return describeKeyProtectionLevel(inspectKeyProtectionLevel());
     }
 
     @Override

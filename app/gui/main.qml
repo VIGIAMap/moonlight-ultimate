@@ -25,10 +25,10 @@ ApplicationWindow {
 
     id: window
     title: qsTr("Luar Play")
-    width: 1320
-    height: 760
-    minimumWidth: 960
-    minimumHeight: 620
+    width: Math.min(1320, Math.max(640, Screen.desktopAvailableWidth - 40))
+    height: Math.min(760, Math.max(480, Screen.desktopAvailableHeight - 40))
+    minimumWidth: Math.min(960, Math.max(640, Screen.desktopAvailableWidth))
+    minimumHeight: Math.min(620, Math.max(480, Screen.desktopAvailableHeight))
     color: luarTheme.bg
     flags: SystemProperties.hasDesktopEnvironment
            ? (Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
@@ -237,6 +237,15 @@ ApplicationWindow {
             }
             else {
                 window.show()
+            }
+            // Clamp restored window position so it never starts off-screen after monitor changes.
+            var maxX = Screen.virtualX + Math.max(0, Screen.desktopAvailableWidth - window.width)
+            var maxY = Screen.virtualY + Math.max(0, Screen.desktopAvailableHeight - window.height)
+            if (window.x < Screen.virtualX || window.x > maxX) {
+                window.x = Screen.virtualX + Math.max(0, Math.floor((Screen.desktopAvailableWidth - window.width) / 2))
+            }
+            if (window.y < Screen.virtualY || window.y > maxY) {
+                window.y = Screen.virtualY + Math.max(0, Math.floor((Screen.desktopAvailableHeight - window.height) / 2))
             }
         } else {
             window.showFullScreen()

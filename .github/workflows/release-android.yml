@@ -14,7 +14,7 @@ on:
       tag:
         description: 'Release tag to create or update'
         required: true
-        default: 'android-12.2-ultimate.22'
+        default: 'android-12.2-ultimate.37'
         type: string
       prerelease:
         description: 'Mark the release as a prerelease'

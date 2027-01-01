@@ -32,6 +32,7 @@ public:
     virtual void setHdrMode(bool enabled) override;
     virtual bool notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info) override;
     virtual bool getBandwidthStats(double& averageMbps, double& peakMbps) override;
+    virtual bool getVideoStatsSnapshot(VIDEO_STATS& outStats) override;
 
     virtual IFFmpegRenderer* getBackendRenderer();
 
@@ -119,7 +120,10 @@ private:
     BandwidthTracker m_BwTracker;
     VIDEO_STATS m_ActiveWndVideoStats;
     VIDEO_STATS m_LastWndVideoStats;
+    VIDEO_STATS m_LastCompletedVideoStats;
     VIDEO_STATS m_GlobalVideoStats;
+    SDL_mutex* m_VideoStatsLock;
+    bool m_HasLastCompletedVideoStats;
     std::set<IFFmpegRenderer::RendererType> m_FailedRenderers;
 
     int m_FramesIn;

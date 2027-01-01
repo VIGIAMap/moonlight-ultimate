@@ -1,6 +1,7 @@
 name: Desktop Tests
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'app/**'
@@ -21,7 +22,7 @@ jobs:
     name: unit-and-qml-checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Qt6 Core/Network dev tools
         run: |
@@ -30,7 +31,7 @@ jobs:
 
       - name: Compile and run Desktop C++ unit tests
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror tests/desktop_unit_tests.cpp $(pkg-config --cflags --libs Qt6Core Qt6Network openssl) -o desktop_unit_tests
+          g++ -std=c++17 -pthread -Wall -Wextra -Werror -Iapp/streaming tests/desktop_unit_tests.cpp app/streaming/bandwidth.cpp $(pkg-config --cflags --libs Qt6Core Qt6Network openssl) -o desktop_unit_tests
           ./desktop_unit_tests
 
       - name: Compile and run IDE Companion TCP integration tests

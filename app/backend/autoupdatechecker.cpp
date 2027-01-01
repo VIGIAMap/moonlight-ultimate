@@ -170,16 +170,19 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
         }
         const QVersionNumber parsed = LuarVersionUtils::parseVersionNumber(tag);
         const QUrl pageUrl(rel.value(QStringLiteral("html_url")).toString());
-        if (parsed.isNull() || !pageUrl.isValid() || pageUrl.scheme() != QStringLiteral("https")) {
+        if (parsed.isNull() || !LuarVersionUtils::isAllowedGitHubUpdateUrl(pageUrl)) {
             continue;
         }
+        const int suffix = LuarVersionUtils::extractBuildSuffix(tag);
 
-        selectedRelease = rel;
-        latestVersion = tag;
-        releaseUrl = pageUrl.toString();
-        latestVersionNumber = parsed;
-        latestSuffix = LuarVersionUtils::extractBuildSuffix(tag);
-        break;
+        if (selectedRelease.isEmpty() ||
+            LuarVersionUtils::isNewerRelease(latestVersionNumber, latestSuffix, parsed, suffix)) {
+            selectedRelease = rel;
+            latestVersion = tag;
+            releaseUrl = pageUrl.toString();
+            latestVersionNumber = parsed;
+            latestSuffix = suffix;
+        }
     }
 
     if (selectedRelease.isEmpty()) {
@@ -219,7 +222,7 @@ void AutoUpdateChecker::handleUpdateCheckRequestFinished()
                 digest.remove(0, 7);
             const QUrl assetUrl(downloadUrl);
             if (LuarVersionUtils::isValidSha256Hex(digest) &&
-                assetUrl.isValid() && assetUrl.scheme() == QStringLiteral("https")) {
+                LuarVersionUtils::isAllowedGitHubUpdateUrl(assetUrl)) {
                 emit onUpdatePackageAvailable(latestVersion, candidateName, downloadUrl, digest.toLower());
                 found = true;
             }
@@ -238,7 +241,7 @@ void AutoUpdateChecker::downloadPackage(const QString& url, const QString& expec
     }
     const QUrl downloadUrl(url);
     const bool knownAsset = LuarVersionUtils::isKnownDesktopWindowsAsset(assetName);
-    if (!downloadUrl.isValid() || downloadUrl.scheme() != QStringLiteral("https") ||
+    if (!LuarVersionUtils::isAllowedGitHubUpdateUrl(downloadUrl) ||
         !LuarVersionUtils::isValidSha256Hex(expectedSha256) || !knownAsset) {
         emit onUpdateDownloadFinished(false, QString(), QStringLiteral("Invalid update package metadata."));
         return;

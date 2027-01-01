@@ -1,10 +1,18 @@
 #include <QCoreApplication>
 #include <QDebug>
+#include <QHostAddress>
 #include <QString>
+#include <QUrl>
+
+#include <chrono>
+#include <limits>
+#include <thread>
 
 #include "../app/backend/luarutils.h"
 #include "../app/backend/luarideutils.h"
+#include "../app/backend/luarstreamadvisor.h"
 #include "../app/backend/luarversionutils.h"
+#include "../app/streaming/bandwidth.h"
 
 namespace {
 int g_failures = 0;
@@ -332,6 +340,136 @@ static void testIdeUtils()
         QByteArrayLiteral("GET /status HTTP/1.1\r\nForwarded: for=127.0.0.1\r\n\r\n"), strictReq));
 }
 
+static void testLaunchUriAndInvitePeerSecurity()
+{
+    CHECK(LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/12345")));
+    CHECK(LuarUtils::isSafeLaunchUri(QStringLiteral("com.epicgames.launcher://apps/fn?action=launch")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QString()));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/1&calc")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/$(id)")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/`id`")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/1;reboot")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/1|sh")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/1\\test")));
+    CHECK(!LuarUtils::isSafeLaunchUri(QStringLiteral("steam://rungameid/1'test")));
+
+    // External disabled -> allow loopback, RFC1918 LAN, Tailscale/CGNAT, IPv6 link-local & ULA only.
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("127.0.0.1")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("192.168.1.44")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("10.0.0.5")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("172.16.5.2")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("100.80.12.34")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("::1")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("fe80::1")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("fd7a:115c:a1e0::1")), false));
+    CHECK(!LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("8.8.8.8")), false));
+    CHECK(!LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("169.254.1.2")), false));
+    CHECK(!LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("0.0.0.0")), false));
+    CHECK(!LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("203.0.113.7")), false));
+    CHECK(LuarUtils::isAllowedInvitePeerAddress(QHostAddress(QStringLiteral("8.8.8.8")), true));
+    CHECK(!LuarUtils::isAllowedInvitePeerAddress(QHostAddress(), true));
+}
+
+static void testGitHubUpdateUrlAllowlist()
+{
+    CHECK(LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("https://github.com/VIGIAMap/moonlight-ultimate/releases/tag/v6.2.0-ultimate.23"))));
+    CHECK(LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("https://objects.githubusercontent.com/pkg.zip"))));
+    CHECK(LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("https://release-assets.githubusercontent.com/pkg.zip"))));
+    CHECK(!LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("http://github.com/VIGIAMap/moonlight-ultimate"))));
+    CHECK(!LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("https://github.com.evil.example/pkg.zip"))));
+    CHECK(!LuarVersionUtils::isAllowedGitHubUpdateUrl(QUrl(QStringLiteral("https://evil.example/pkg.zip"))));
+}
+
+static void testBandwidthTrackerReal()
+{
+    BandwidthTracker zeroGuard(0, 0);
+    CHECK(zeroGuard.GetWindowSeconds() == 0U);
+    zeroGuard.AddBytes(1024);
+
+    BandwidthTracker tracker(1, 50);
+    CHECK(tracker.GetWindowSeconds() == 1U);
+    tracker.AddBytes(125000); // 1 Mbit inside a 50ms bucket => ~20 Mbps once completed
+    std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    const double peak = tracker.GetPeakMbps();
+    const double avg = tracker.GetAverageMbps();
+    CHECK(peak > 10.0);
+    CHECK(avg >= 0.0);
+
+    // Saturation safety: must not wrap around on huge byte counts.
+    BandwidthTracker sat(1, 50);
+    sat.AddBytes(std::numeric_limits<size_t>::max() - 10);
+    sat.AddBytes(100);
+}
+
+static void testStreamAdvisorAndBenchmarks()
+{
+    using namespace LuarStreamAdvisor;
+
+    HardwareCapabilities lowCaps;
+    lowCaps.totalRamGb = 4.0;
+    lowCaps.cpuThreads = 4;
+    lowCaps.hasHardwareDecode = false;
+    CHECK(recommendHardwareProfile(lowCaps) == HardwareProfile::LowPower);
+
+    HardwareCapabilities highCaps;
+    highCaps.totalRamGb = 32.0;
+    highCaps.cpuThreads = 16;
+    highCaps.hasHardwareDecode = true;
+    highCaps.hasDiscreteGpu = true;
+    CHECK(recommendHardwareProfile(highCaps) == HardwareProfile::HighPerformance);
+
+    CodecCapabilities cc;
+    cc.hostSupportsAv1 = true;
+    cc.hostSupportsHevc = true;
+    cc.hostSupportsH264 = true;
+    cc.clientSupportsAv1Hw = true;
+    cc.clientSupportsHevcHw = true;
+    cc.clientSupportsH264Hw = true;
+    CHECK(selectBestCodec(cc) == VideoCodecFamily::Av1);
+    CHECK(selectNextFallbackCodec(VideoCodecFamily::Av1, cc) == VideoCodecFamily::Hevc);
+    CHECK(selectNextFallbackCodec(VideoCodecFamily::Hevc, cc) == VideoCodecFamily::H264);
+    CHECK(selectNextFallbackCodec(VideoCodecFamily::H264, cc) == VideoCodecFamily::None);
+
+    // Adaptive bitrate hysteresis: single spike holds steady; sustained loss steps down; recovery is gradual.
+    AdaptiveBitrateConfig cfg;
+    cfg.minBitrateMbps = 2.0;
+    cfg.maxBitrateMbps = 50.0;
+    AdaptiveBitrateState state;
+    state.targetBitrateMbps = 30.0;
+
+    StreamMetricsSample spike;
+    spike.averageBitrateMbps = 28.0;
+    spike.packetLossPercent = 4.0;
+    CHECK(qFuzzyCompare(evaluateAdaptiveBitrate(spike, cfg, state), 30.0));
+    const double afterDegrade = evaluateAdaptiveBitrate(spike, cfg, state);
+    CHECK(afterDegrade < 30.0 && afterDegrade >= 2.0);
+
+    StreamMetricsSample healthy;
+    healthy.packetLossPercent = 0.0;
+    healthy.estimatedRttVarianceMs = 2.0;
+    healthy.averageDecodeTimeMs = 4.0;
+    for (int i = 0; i < 4; ++i) {
+        CHECK(qFuzzyCompare(evaluateAdaptiveBitrate(healthy, cfg, state), afterDegrade));
+    }
+    CHECK(evaluateAdaptiveBitrate(healthy, cfg, state) > afterDegrade);
+
+    CHECK(computeReconnectBackoffMs(0) == 1000);
+    CHECK(computeReconnectBackoffMs(1) == 2000);
+    CHECK(computeReconnectBackoffMs(5) == 15000);
+    CHECK(computeReconnectBackoffMs(6) == -1);
+
+    // Deterministic CPU micro-benchmark for CI visibility (logic only; not GPU hardware).
+    const auto t0 = std::chrono::steady_clock::now();
+    volatile double sink = 0.0;
+    for (int i = 0; i < 20000; ++i) {
+        sink += evaluateAdaptiveBitrate(healthy, cfg, state);
+    }
+    const auto elapsedUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    qInfo().noquote() << QStringLiteral("BENCH adaptiveBitrate 20000 ops: %1 us (sink=%2)")
+                             .arg(elapsedUs).arg(static_cast<double>(sink), 0, 'f', 1);
+}
+
 int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
@@ -343,6 +481,10 @@ int main(int argc, char* argv[])
     testInviteParsing();
     testVersionUtils();
     testIdeUtils();
+    testLaunchUriAndInvitePeerSecurity();
+    testGitHubUpdateUrlAllowlist();
+    testBandwidthTrackerReal();
+    testStreamAdvisorAndBenchmarks();
 
     if (g_failures > 0) {
         qCritical().noquote() << QStringLiteral("Desktop unit tests FAILED (%1 failure(s)).").arg(g_failures);

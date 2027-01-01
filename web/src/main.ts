@@ -11,11 +11,12 @@ import {
   type WebRtcStats,
 } from "./webrtc.ts";
 
-type ThemeId = "luar" | "obsidian" | "ember" | "paper";
+type ThemeId = "sunset" | "luar" | "obsidian" | "ember" | "paper";
 type ViewId = "connect" | "stream" | "themes" | "diagnostics";
 
 const THEME_STORAGE_KEY = "luar-play-theme";
 const THEMES: Array<{ id: ThemeId; name: string; desc: string; bg: string; surface: string; accent: string }> = [
+  { id: "sunset", name: "Luar Sunset", desc: "Ameixa quente e pôr-do-sol âmbar", bg: "#120b0f", surface: "#21161c", accent: "#f5a64b" },
   { id: "luar", name: "Luar Cyan", desc: "Azul-marinho profundo e ciano", bg: "#0b1118", surface: "#12202e", accent: "#35d6e8" },
   { id: "obsidian", name: "Obsidian", desc: "Preto OLED de alto contraste", bg: "#0c0c0c", surface: "#1a1a1a", accent: "#e6edf3" },
   { id: "ember", name: "Ember", desc: "Roxo noturno com acento âmbar", bg: "#1b0d2a", surface: "#311847", accent: "#ffb64d" },
@@ -41,8 +42,8 @@ let gamepadTimer: number | null = null;
 
 function loadTheme(): ThemeId {
   const saved = localStorage.getItem(THEME_STORAGE_KEY);
-  if (saved === "obsidian" || saved === "ember" || saved === "paper") return saved;
-  return "luar";
+  if (saved === "luar" || saved === "obsidian" || saved === "ember" || saved === "paper") return saved;
+  return "sunset";
 }
 
 function setTheme(id: ThemeId): void {

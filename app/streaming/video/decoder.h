@@ -87,4 +87,11 @@ public:
         Q_UNUSED(peakMbps);
         return false;
     }
+
+    // Returns false when this decoder has no completed VIDEO_STATS window yet.
+    virtual bool getVideoStatsSnapshot(VIDEO_STATS& outStats)
+    {
+        Q_UNUSED(outStats);
+        return false;
+    }
 };

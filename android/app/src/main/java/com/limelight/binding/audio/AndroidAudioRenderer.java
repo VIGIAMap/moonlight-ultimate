@@ -187,12 +187,20 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void playDecodedAudio(short[] audioData) {
+        AudioTrack activeTrack = track;
+        if (activeTrack == null || audioData == null) {
+            return;
+        }
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
         if (MoonBridge.getPendingAudioDuration() < 40) {
-            // This will block until the write is completed. That can cause a backlog
-            // of pending audio data, so we do the above check to be able to bound
-            // latency at 40 ms in that situation.
-            track.write(audioData, 0, audioData.length);
+            try {
+                // This will block until the write is completed. That can cause a backlog
+                // of pending audio data, so we do the above check to be able to bound
+                // latency at 40 ms in that situation.
+                activeTrack.write(audioData, 0, audioData.length);
+            } catch (RuntimeException e) {
+                LimeLog.warning("AudioTrack write failed (device removed or busy): " + e.getMessage());
+            }
         }
         else {
             LimeLog.info("Too much pending audio data: " + MoonBridge.getPendingAudioDuration() +" ms");
@@ -201,33 +209,53 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void start() {
-        if (enableAudioFx) {
-            // Open an audio effect control session to allow equalizers to apply audio effects
-            Intent i = new Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);
-            i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, track.getAudioSessionId());
-            i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.getPackageName());
-            i.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_GAME);
-            context.sendBroadcast(i);
+        AudioTrack activeTrack = track;
+        if (enableAudioFx && activeTrack != null) {
+            try {
+                // Open an audio effect control session to allow equalizers to apply audio effects
+                Intent i = new Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);
+                i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, activeTrack.getAudioSessionId());
+                i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.getPackageName());
+                i.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_GAME);
+                context.sendBroadcast(i);
+            } catch (RuntimeException e) {
+                LimeLog.warning("Failed to open AudioEffect session: " + e.getMessage());
+            }
         }
     }
 
     @Override
     public void stop() {
-        if (enableAudioFx) {
-            // Close our audio effect control session when we're stopping
-            Intent i = new Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
-            i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, track.getAudioSessionId());
-            i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.getPackageName());
-            context.sendBroadcast(i);
+        AudioTrack activeTrack = track;
+        if (enableAudioFx && activeTrack != null) {
+            try {
+                // Close our audio effect control session when we're stopping
+                Intent i = new Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
+                i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, activeTrack.getAudioSessionId());
+                i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.getPackageName());
+                context.sendBroadcast(i);
+            } catch (RuntimeException e) {
+                LimeLog.warning("Failed to close AudioEffect session: " + e.getMessage());
+            }
         }
     }
 
     @Override
     public void cleanup() {
-        // Immediately drop all pending data
-        track.pause();
-        track.flush();
-
-        track.release();
+        AudioTrack activeTrack = track;
+        track = null;
+        if (activeTrack == null) {
+            return;
+        }
+        // Immediately drop all pending data without crashing video teardown on BT/USB unplug.
+        try {
+            activeTrack.pause();
+            activeTrack.flush();
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            activeTrack.release();
+        } catch (RuntimeException ignored) {
+        }
     }
 }
