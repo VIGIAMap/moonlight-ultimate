@@ -30,6 +30,18 @@ enum class VideoCodecFamily {
     Av1
 };
 
+enum class LinkQuality {
+    Unknown,
+    Excellent,
+    Good,
+    Fair,
+    Poor
+};
+
+// Moonlight/Sunshine fixes STREAM_CONFIGURATION at LiStartConnection().
+// Only LiRequestIdrFrame() exists in-band; mid-stream bitrate changes are not supported.
+constexpr bool kProtocolSupportsInBandBitrateChange = false;
+
 struct HardwareCapabilities {
     double totalRamGb = 0.0;
     int cpuThreads = 1;
@@ -71,12 +83,14 @@ struct AdaptiveBitrateConfig {
     double upStepRatio = 0.08;
     int degradeSamplesRequired = 2;
     int recoverSamplesRequired = 5;
+    int cooldownSamples = 3;
 };
 
 struct AdaptiveBitrateState {
     double targetBitrateMbps = 10.0;
     int consecutiveDegradeSamples = 0;
     int consecutiveHealthySamples = 0;
+    int cooldownRemaining = 0;
     bool degraded = false;
 };
 
@@ -109,6 +123,57 @@ inline QString hardwareProfileId(HardwareProfile profile)
     case HardwareProfile::Custom:          return QStringLiteral("custom");
     }
     return QStringLiteral("balanced");
+}
+
+inline QString linkQualityId(LinkQuality quality)
+{
+    switch (quality) {
+    case LinkQuality::Excellent: return QStringLiteral("excellent");
+    case LinkQuality::Good:      return QStringLiteral("good");
+    case LinkQuality::Fair:      return QStringLiteral("fair");
+    case LinkQuality::Poor:      return QStringLiteral("poor");
+    case LinkQuality::Unknown:   return QStringLiteral("unknown");
+    }
+    return QStringLiteral("unknown");
+}
+
+inline LinkQuality classifyLinkQuality(const StreamMetricsSample& sample, bool hasStats)
+{
+    if (!hasStats) {
+        return LinkQuality::Unknown;
+    }
+
+    const bool hasLoss = std::isfinite(sample.packetLossPercent) && sample.packetLossPercent >= 0.0;
+    const bool hasRtt = std::isfinite(sample.estimatedRttMs) && sample.estimatedRttMs >= 0.0;
+    const bool hasJitter = std::isfinite(sample.estimatedRttVarianceMs) && sample.estimatedRttVarianceMs >= 0.0;
+    const bool hasDecode = std::isfinite(sample.averageDecodeTimeMs) && sample.averageDecodeTimeMs >= 0.0 &&
+                           std::isfinite(sample.targetFrameTimeMs) && sample.targetFrameTimeMs > 0.0;
+
+    if (!hasLoss && !hasRtt && !hasJitter && !hasDecode) {
+        return LinkQuality::Unknown;
+    }
+
+    if ((hasLoss && sample.packetLossPercent >= 3.0) ||
+        (hasRtt && sample.estimatedRttMs >= 100.0) ||
+        (hasJitter && sample.estimatedRttVarianceMs >= 25.0) ||
+        (hasDecode && sample.averageDecodeTimeMs > sample.targetFrameTimeMs * 0.90)) {
+        return LinkQuality::Poor;
+    }
+
+    if ((hasLoss && sample.packetLossPercent >= 1.0) ||
+        (hasRtt && sample.estimatedRttMs >= 50.0) ||
+        (hasJitter && sample.estimatedRttVarianceMs >= 12.0) ||
+        (hasDecode && sample.averageDecodeTimeMs > sample.targetFrameTimeMs * 0.75)) {
+        return LinkQuality::Fair;
+    }
+
+    if ((hasLoss && sample.packetLossPercent >= 0.25) ||
+        (hasRtt && sample.estimatedRttMs >= 25.0) ||
+        (hasJitter && sample.estimatedRttVarianceMs >= 6.0)) {
+        return LinkQuality::Good;
+    }
+
+    return LinkQuality::Excellent;
 }
 
 inline HardwareProfile recommendHardwareProfile(const HardwareCapabilities& caps)
@@ -207,43 +272,68 @@ inline double evaluateAdaptiveBitrate(const StreamMetricsSample& sample,
                                       const AdaptiveBitrateConfig& cfg,
                                       AdaptiveBitrateState& state)
 {
-    const double minRate = std::max(0.5, cfg.minBitrateMbps);
-    const double maxRate = std::max(minRate, cfg.maxBitrateMbps);
-    double currentTarget = std::clamp(state.targetBitrateMbps, minRate, maxRate);
+    const double rawMin = std::isfinite(cfg.minBitrateMbps) ? cfg.minBitrateMbps : 2.0;
+    const double minRate = std::max(0.5, rawMin);
+    const double rawMax = std::isfinite(cfg.maxBitrateMbps) ? cfg.maxBitrateMbps : 150.0;
+    const double maxRate = std::max(minRate, rawMax);
+    const double rawTarget = std::isfinite(state.targetBitrateMbps) ? state.targetBitrateMbps : minRate;
+    double currentTarget = std::clamp(rawTarget, minRate, maxRate);
 
-    const bool heavyLoss = sample.packetLossPercent >= 2.0;
-    const bool jitterSpike = sample.estimatedRttVarianceMs >= 18.0;
-    const bool rttSpike = sample.estimatedRttMs >= 80.0;
-    const bool decoderOverloaded = sample.targetFrameTimeMs > 0.0 &&
-                                   sample.averageDecodeTimeMs > sample.targetFrameTimeMs * 0.90;
+    const bool hasLoss = std::isfinite(sample.packetLossPercent) && sample.packetLossPercent >= 0.0;
+    const bool hasJitter = std::isfinite(sample.estimatedRttVarianceMs) && sample.estimatedRttVarianceMs >= 0.0;
+    const bool hasRtt = std::isfinite(sample.estimatedRttMs) && sample.estimatedRttMs >= 0.0;
+    const bool hasDecode = std::isfinite(sample.averageDecodeTimeMs) && sample.averageDecodeTimeMs >= 0.0 &&
+                           std::isfinite(sample.targetFrameTimeMs) && sample.targetFrameTimeMs > 0.0;
+    const bool hasAvgBitrate = std::isfinite(sample.averageBitrateMbps) && sample.averageBitrateMbps > minRate;
+
+    if (!hasLoss && !hasJitter && !hasRtt && !hasDecode) {
+        state.consecutiveDegradeSamples = 0;
+        state.consecutiveHealthySamples = 0;
+        state.targetBitrateMbps = currentTarget;
+        return currentTarget;
+    }
+
+    const bool heavyLoss = hasLoss && sample.packetLossPercent >= 2.0;
+    const bool jitterSpike = hasJitter && sample.estimatedRttVarianceMs >= 18.0;
+    const bool rttSpike = hasRtt && sample.estimatedRttMs >= 80.0;
+    const bool decoderOverloaded = hasDecode && sample.averageDecodeTimeMs > sample.targetFrameTimeMs * 0.90;
 
     if (heavyLoss || jitterSpike || rttSpike || decoderOverloaded) {
         state.consecutiveDegradeSamples += 1;
         state.consecutiveHealthySamples = 0;
 
         if (state.consecutiveDegradeSamples >= std::max(1, cfg.degradeSamplesRequired)) {
-            const double reduction = std::clamp(cfg.downStepRatio, 0.05, 0.50);
+            const double rawDown = std::isfinite(cfg.downStepRatio) ? cfg.downStepRatio : 0.20;
+            const double reduction = std::clamp(rawDown, 0.05, 0.50);
             double next = currentTarget * (1.0 - reduction);
-            if (sample.averageBitrateMbps > minRate && heavyLoss) {
-                next = std::min(next, sample.averageBitrateMbps * std::clamp(cfg.safetyMarginRatio, 0.50, 0.98));
+            if (hasAvgBitrate && heavyLoss) {
+                const double rawMargin = std::isfinite(cfg.safetyMarginRatio) ? cfg.safetyMarginRatio : 0.90;
+                next = std::min(next, sample.averageBitrateMbps * std::clamp(rawMargin, 0.50, 0.98));
             }
             currentTarget = std::clamp(next, minRate, maxRate);
             state.degraded = true;
             state.consecutiveDegradeSamples = 0;
+            state.cooldownRemaining = std::max(0, cfg.cooldownSamples);
         }
-    } else if (sample.packetLossPercent <= 0.25 &&
-               sample.estimatedRttVarianceMs <= 8.0 &&
+    } else if ((!hasLoss || sample.packetLossPercent <= 0.25) &&
+               (!hasJitter || sample.estimatedRttVarianceMs <= 8.0) &&
+               (!hasRtt || sample.estimatedRttMs < 50.0) &&
                !decoderOverloaded) {
-        state.consecutiveHealthySamples += 1;
         state.consecutiveDegradeSamples = 0;
-
-        if (state.consecutiveHealthySamples >= std::max(1, cfg.recoverSamplesRequired)) {
-            const double increase = std::clamp(cfg.upStepRatio, 0.02, 0.25);
-            currentTarget = std::clamp(currentTarget * (1.0 + increase), minRate, maxRate);
-            if (currentTarget >= maxRate * 0.98) {
-                state.degraded = false;
-            }
+        if (state.cooldownRemaining > 0) {
+            state.cooldownRemaining -= 1;
             state.consecutiveHealthySamples = 0;
+        } else {
+            state.consecutiveHealthySamples += 1;
+            if (state.consecutiveHealthySamples >= std::max(1, cfg.recoverSamplesRequired)) {
+                const double rawUp = std::isfinite(cfg.upStepRatio) ? cfg.upStepRatio : 0.08;
+                const double increase = std::clamp(rawUp, 0.02, 0.25);
+                currentTarget = std::clamp(currentTarget * (1.0 + increase), minRate, maxRate);
+                if (currentTarget >= maxRate * 0.98) {
+                    state.degraded = false;
+                }
+                state.consecutiveHealthySamples = 0;
+            }
         }
     } else {
         // Hysteresis deadband: hold steady to avoid rapid bitrate oscillation.

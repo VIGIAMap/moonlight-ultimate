@@ -8,6 +8,7 @@
 #include <Limelight.h>
 #include <opus_multistream.h>
 #include "backend/nvcomputer.h"
+#include "backend/luarstreamadvisor.h"
 #include "settings/streamingpreferences.h"
 #include "input/input.h"
 #include "video/decoder.h"
@@ -118,6 +119,9 @@ public:
     Q_PROPERTY(double packetLossPercent READ packetLossPercent NOTIFY videoBandwidthStatsChanged)
     Q_PROPERTY(double averageDecodeTimeMs READ averageDecodeTimeMs NOTIFY videoBandwidthStatsChanged)
     Q_PROPERTY(double averageRenderTimeMs READ averageRenderTimeMs NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(QString linkQuality READ linkQuality NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(double recommendedBitrateMbps READ recommendedBitrateMbps NOTIFY videoBandwidthStatsChanged)
+    Q_PROPERTY(bool inBandBitrateChangeSupported READ inBandBitrateChangeSupported CONSTANT)
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -129,8 +133,8 @@ public:
         return s_ActiveSession;
     }
 
-    // Thread-safe read-only telemetry for QML. Unsupported decoders report
-    // videoBandwidthStatsAvailable == false rather than fabricated zeroes.
+    // Thread-safe read-only telemetry for QML. Unavailable metrics report
+    // sentinel -1 / -1.0 / "unknown" / false rather than fabricated zeroes.
     double averageVideoBitrateMbps();
     double peakVideoBitrateMbps();
     bool videoBandwidthStatsAvailable();
@@ -141,6 +145,12 @@ public:
     double packetLossPercent();
     double averageDecodeTimeMs();
     double averageRenderTimeMs();
+    QString linkQuality();
+    double recommendedBitrateMbps();
+    bool inBandBitrateChangeSupported() const
+    {
+        return LuarStreamAdvisor::kProtocolSupportsInBandBitrateChange;
+    }
 
     Overlay::OverlayManager& getOverlayManager()
     {
@@ -299,6 +309,10 @@ private:
     double m_PacketLossPercent;
     double m_AverageDecodeTimeMs;
     double m_AverageRenderTimeMs;
+    QString m_LinkQuality;
+    double m_RecommendedBitrateMbps;
+    LuarStreamAdvisor::AdaptiveBitrateConfig m_AdvisorConfig;
+    LuarStreamAdvisor::AdaptiveBitrateState m_AdvisorState;
     bool m_AudioMuted;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;

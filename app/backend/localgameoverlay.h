@@ -28,9 +28,29 @@ class LocalGameOverlay : public QObject, public QAbstractNativeEventFilter
     Q_PROPERTY(QString activeAppTitle READ activeAppTitle NOTIFY metricsChanged)
     Q_PROPERTY(QString sessionElapsed READ sessionElapsed NOTIFY metricsChanged)
 
+    // Real streaming telemetry bridged from Session (unavailable sentinels: -1 / -1.0 / false / "unknown" / "").
+    Q_PROPERTY(bool streamActive READ isStreamActive NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(bool streamStatsAvailable READ isStreamStatsAvailable NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(bool streamBandwidthAvailable READ isStreamBandwidthAvailable NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamFps READ streamFps NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamBitrateMbps READ streamBitrateMbps NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamPeakBitrateMbps READ streamPeakBitrateMbps NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(int streamRttMs READ streamRttMs NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(int streamRttVarianceMs READ streamRttVarianceMs NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamPacketLossPct READ streamPacketLossPct NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamDecodeMs READ streamDecodeMs NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamRenderMs READ streamRenderMs NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(QString streamLinkQuality READ streamLinkQuality NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(double streamRecommendedBitrateMbps READ streamRecommendedBitrateMbps NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(bool streamInBandAbrSupported READ isStreamInBandAbrSupported CONSTANT)
+    Q_PROPERTY(QString streamCodecLabel READ streamCodecLabel NOTIFY streamTelemetryChanged)
+    Q_PROPERTY(QString streamResolutionLabel READ streamResolutionLabel NOTIFY streamTelemetryChanged)
+
 public:
     explicit LocalGameOverlay(QObject* parent = nullptr);
     ~LocalGameOverlay() override;
+
+    static LocalGameOverlay* instance();
 
     bool isVisible() const { return m_visible; }
     void setVisible(bool visible);
@@ -61,6 +81,39 @@ public:
     QString activeAppTitle() const { return m_activeAppTitle; }
     QString sessionElapsed() const { return m_sessionElapsed; }
 
+    bool isStreamActive() const { return m_streamActive; }
+    bool isStreamStatsAvailable() const { return m_streamStatsAvailable; }
+    bool isStreamBandwidthAvailable() const { return m_streamBandwidthAvailable; }
+    double streamFps() const { return m_streamFps; }
+    double streamBitrateMbps() const { return m_streamBitrateMbps; }
+    double streamPeakBitrateMbps() const { return m_streamPeakBitrateMbps; }
+    int streamRttMs() const { return m_streamRttMs; }
+    int streamRttVarianceMs() const { return m_streamRttVarianceMs; }
+    double streamPacketLossPct() const { return m_streamPacketLossPct; }
+    double streamDecodeMs() const { return m_streamDecodeMs; }
+    double streamRenderMs() const { return m_streamRenderMs; }
+    QString streamLinkQuality() const { return m_streamLinkQuality; }
+    double streamRecommendedBitrateMbps() const { return m_streamRecommendedBitrateMbps; }
+    bool isStreamInBandAbrSupported() const { return false; }
+    QString streamCodecLabel() const { return m_streamCodecLabel; }
+    QString streamResolutionLabel() const { return m_streamResolutionLabel; }
+
+    void publishStreamTelemetry(bool statsAvailable,
+                                bool bandwidthAvailable,
+                                double fps,
+                                double bitrateMbps,
+                                double peakBitrateMbps,
+                                int rttMs,
+                                int rttVarianceMs,
+                                double packetLossPct,
+                                double decodeMs,
+                                double renderMs,
+                                const QString& linkQuality,
+                                double recommendedBitrateMbps,
+                                const QString& codecLabel,
+                                const QString& resolutionLabel);
+    void clearStreamTelemetry();
+
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void toggleQuickMenu();
     Q_INVOKABLE void notifyGameLaunched(const QString& gameName);
@@ -77,6 +130,7 @@ signals:
     void quickMenuChanged();
     void hotkeyChanged();
     void metricsChanged();
+    void streamTelemetryChanged();
 
 private:
     void sampleMetrics();
@@ -105,4 +159,22 @@ private:
     quint64 m_prevIdle = 0;
     quint64 m_prevTotal = 0;
     bool m_hasCpuBaseline = false;
+
+    bool m_streamActive = false;
+    bool m_streamStatsAvailable = false;
+    bool m_streamBandwidthAvailable = false;
+    double m_streamFps = -1.0;
+    double m_streamBitrateMbps = -1.0;
+    double m_streamPeakBitrateMbps = -1.0;
+    int m_streamRttMs = -1;
+    int m_streamRttVarianceMs = -1;
+    double m_streamPacketLossPct = -1.0;
+    double m_streamDecodeMs = -1.0;
+    double m_streamRenderMs = -1.0;
+    QString m_streamLinkQuality;
+    double m_streamRecommendedBitrateMbps = -1.0;
+    QString m_streamCodecLabel;
+    QString m_streamResolutionLabel;
+
+    static LocalGameOverlay* s_instance;
 };

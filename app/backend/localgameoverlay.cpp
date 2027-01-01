@@ -41,12 +41,23 @@ QString normalizeCorner(const QString& raw)
 
 } // namespace
 
+LocalGameOverlay* LocalGameOverlay::s_instance = nullptr;
+
+LocalGameOverlay* LocalGameOverlay::instance()
+{
+    return s_instance;
+}
+
 LocalGameOverlay::LocalGameOverlay(QObject* parent)
     : QObject(parent)
     , m_activeAppTitle(QStringLiteral("Desktop"))
     , m_sessionElapsed(QStringLiteral("00:00"))
     , m_pollTimer(new QTimer(this))
+    , m_streamLinkQuality(QStringLiteral("unknown"))
 {
+    if (s_instance == nullptr) {
+        s_instance = this;
+    }
     QSettings settings;
     settings.beginGroup(kOverlayGroup);
     m_autoShowOnLaunch = settings.value(kAutoShowKey, true).toBool();
@@ -72,6 +83,9 @@ LocalGameOverlay::LocalGameOverlay(QObject* parent)
 
 LocalGameOverlay::~LocalGameOverlay()
 {
+    if (s_instance == this) {
+        s_instance = nullptr;
+    }
     m_pollTimer->stop();
 #ifdef Q_OS_WIN
     if (m_hotkeyRegistered) {
@@ -221,6 +235,89 @@ void LocalGameOverlay::notifyGameLaunched(const QString& gameName)
     if (m_autoShowOnLaunch) {
         setVisible(true);
     }
+}
+
+void LocalGameOverlay::publishStreamTelemetry(bool statsAvailable,
+                                              bool bandwidthAvailable,
+                                              double fps,
+                                              double bitrateMbps,
+                                              double peakBitrateMbps,
+                                              int rttMs,
+                                              int rttVarianceMs,
+                                              double packetLossPct,
+                                              double decodeMs,
+                                              double renderMs,
+                                              const QString& linkQuality,
+                                              double recommendedBitrateMbps,
+                                              const QString& codecLabel,
+                                              const QString& resolutionLabel)
+{
+    const QString nextQuality = linkQuality.isEmpty() ? QStringLiteral("unknown") : linkQuality;
+    const auto differs = [](double a, double b) {
+        return qAbs(a - b) > 0.0005;
+    };
+
+    if (!m_streamActive ||
+        m_streamStatsAvailable != statsAvailable ||
+        m_streamBandwidthAvailable != bandwidthAvailable ||
+        differs(m_streamFps, fps) ||
+        differs(m_streamBitrateMbps, bitrateMbps) ||
+        differs(m_streamPeakBitrateMbps, peakBitrateMbps) ||
+        m_streamRttMs != rttMs ||
+        m_streamRttVarianceMs != rttVarianceMs ||
+        differs(m_streamPacketLossPct, packetLossPct) ||
+        differs(m_streamDecodeMs, decodeMs) ||
+        differs(m_streamRenderMs, renderMs) ||
+        m_streamLinkQuality != nextQuality ||
+        differs(m_streamRecommendedBitrateMbps, recommendedBitrateMbps) ||
+        m_streamCodecLabel != codecLabel ||
+        m_streamResolutionLabel != resolutionLabel) {
+        m_streamActive = true;
+        m_streamStatsAvailable = statsAvailable;
+        m_streamBandwidthAvailable = bandwidthAvailable;
+        m_streamFps = fps;
+        m_streamBitrateMbps = bitrateMbps;
+        m_streamPeakBitrateMbps = peakBitrateMbps;
+        m_streamRttMs = rttMs;
+        m_streamRttVarianceMs = rttVarianceMs;
+        m_streamPacketLossPct = packetLossPct;
+        m_streamDecodeMs = decodeMs;
+        m_streamRenderMs = renderMs;
+        m_streamLinkQuality = nextQuality;
+        m_streamRecommendedBitrateMbps = recommendedBitrateMbps;
+        m_streamCodecLabel = codecLabel;
+        m_streamResolutionLabel = resolutionLabel;
+        emit streamTelemetryChanged();
+    }
+}
+
+void LocalGameOverlay::clearStreamTelemetry()
+{
+    if (!m_streamActive &&
+        !m_streamStatsAvailable &&
+        !m_streamBandwidthAvailable &&
+        m_streamLinkQuality == QLatin1String("unknown") &&
+        m_streamCodecLabel.isEmpty() &&
+        m_streamResolutionLabel.isEmpty()) {
+        return;
+    }
+
+    m_streamActive = false;
+    m_streamStatsAvailable = false;
+    m_streamBandwidthAvailable = false;
+    m_streamFps = -1.0;
+    m_streamBitrateMbps = -1.0;
+    m_streamPeakBitrateMbps = -1.0;
+    m_streamRttMs = -1;
+    m_streamRttVarianceMs = -1;
+    m_streamPacketLossPct = -1.0;
+    m_streamDecodeMs = -1.0;
+    m_streamRenderMs = -1.0;
+    m_streamLinkQuality = QStringLiteral("unknown");
+    m_streamRecommendedBitrateMbps = -1.0;
+    m_streamCodecLabel.clear();
+    m_streamResolutionLabel.clear();
+    emit streamTelemetryChanged();
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
