@@ -6,15 +6,18 @@ on:
     paths:
       - 'app/**'
       - 'tests/**'
-      - '.github/workflows/desktop-tests.yml'
+      - 'android/app/build.gradle'
+      - '.github/workflows/**'
   push:
     branches:
       - master
       - main
+      - 'feat/**'
     paths:
       - 'app/**'
       - 'tests/**'
-      - '.github/workflows/desktop-tests.yml'
+      - 'android/app/build.gradle'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
@@ -27,7 +30,7 @@ jobs:
       - name: Install Qt6 Core/Network dev tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qt6-base-dev libssl-dev pkg-config g++ python3
+          sudo apt-get install -y --no-install-recommends qt6-base-dev libssl-dev pkg-config g++ python3 python3-yaml
 
       - name: Compile and run Desktop C++ unit tests
         run: |
@@ -47,7 +50,7 @@ jobs:
       - name: Verify version sync and QML integrity
         run: |
           python3 - <<'PY'
-          import pathlib, re, sys
+          import pathlib, re, sys, yaml
 
           errors = []
 
@@ -62,6 +65,21 @@ jobs:
                   errors.append(
                       f"Version mismatch: ultimate_version.txt={ult_ver!r} expects version.txt={expected_app_ver!r}, got {app_ver!r}"
                   )
+
+          gradle_text = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
+          am_name = re.search(r'^\s*versionName\s+"(12\.2-ultimate\.\d+)"', gradle_text, re.MULTILINE)
+          am_code = re.search(r'^\s*versionCode\s*=?\s*(\d+)', gradle_text, re.MULTILINE)
+          if not am_name:
+              errors.append("android/app/build.gradle: missing or invalid versionName ('12.2-ultimate.<N>')")
+          if not am_code or int(am_code.group(1)) <= 0:
+              errors.append("android/app/build.gradle: missing or invalid positive versionCode")
+
+          wf_files = sorted(pathlib.Path(".github/workflows").glob("*.yml"))
+          for wf in wf_files:
+              try:
+                  yaml.safe_load(wf.read_text(encoding="utf-8"))
+              except Exception as exc:
+                  errors.append(f"{wf}: invalid YAML ({exc})")
 
           def strip_comments_and_strings(src):
               out = []
@@ -149,5 +167,9 @@ jobs:
                   print(f"ERROR: {e}", file=sys.stderr)
               sys.exit(1)
 
-          print(f"OK: versions synced ({ult_ver} / {app_ver}), {len(qml_files)} QML files validated.")
+          print(
+              f"OK: desktop versions synced ({ult_ver} / {app_ver}), "
+              f"android ({am_name.group(1)} / {am_code.group(1)}), "
+              f"{len(wf_files)} workflow YAMLs valid, {len(qml_files)} QML files validated."
+          )
           PY

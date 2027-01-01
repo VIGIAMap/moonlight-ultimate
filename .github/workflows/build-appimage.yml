@@ -12,6 +12,7 @@ on:
 
 jobs:
   build:
+    timeout-minutes: 45
     env:
       CI_VERSION: ${{ inputs.ci_version }}
     runs-on: ubuntu-22.04
@@ -188,6 +189,22 @@ jobs:
         run: |
           sudo ldconfig
           scripts/build-appimage.sh
+
+      - name: Verify Linux AppImage integrity & SHA-256
+        run: |
+          APPIMAGE="build/installer-release/Moonlight-${CI_VERSION}-x86_64.AppImage"
+          if [ ! -s "$APPIMAGE" ]; then
+            echo "::error::Missing or empty AppImage: $APPIMAGE"
+            exit 1
+          fi
+          chmod +x "$APPIMAGE"
+          if [ ! -x "$APPIMAGE" ]; then
+            echo "::error::AppImage is not executable: $APPIMAGE"
+            exit 1
+          fi
+          echo "Source commit: ${GITHUB_SHA}"
+          sha256sum "$APPIMAGE"
+          ls -lh "$APPIMAGE"
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v7

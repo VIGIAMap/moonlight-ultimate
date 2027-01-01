@@ -48,9 +48,29 @@ jobs:
       - name: Build release binary
         run: cargo build --release --manifest-path webrtc-bridge/Cargo.toml
 
+      - name: Verify binary & generate SHA-256
+        shell: bash
+        run: |
+          BIN="${{ matrix.bin_path }}"
+          if [ ! -s "$BIN" ]; then
+            echo "::error::Missing or empty binary: $BIN"
+            exit 1
+          fi
+          echo "Source commit: ${GITHUB_SHA}"
+          DIR=$(dirname "$BIN")
+          FILE=$(basename "$BIN")
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd "$DIR" && sha256sum "$FILE" > "${FILE}.sha256" && sha256sum -c "${FILE}.sha256")
+          else
+            pwsh -NoProfile -Command "\$h = (Get-FileHash -LiteralPath '$BIN' -Algorithm SHA256).Hash.ToLower(); Set-Content -Path '${BIN}.sha256' -Value \"\$h  $FILE\" -NoNewline"
+          fi
+          cat "${BIN}.sha256"
+
       - name: Upload sidecar artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.bin_path }}
+          path: |
+            ${{ matrix.bin_path }}
+            ${{ matrix.bin_path }}.sha256
           if-no-files-found: error
