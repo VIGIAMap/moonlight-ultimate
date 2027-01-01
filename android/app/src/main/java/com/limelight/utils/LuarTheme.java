@@ -43,6 +43,7 @@ import com.limelight.computers.ComputerDatabaseManager;
  * Shares exact color tokens with Luar Play Desktop (Qt/QML) and Web.
  */
 public final class LuarTheme {
+    public static final String THEME_AUTO = "auto";
     public static final String THEME_SUNSET = "sunset";
     public static final String THEME_CRIMSON = "crimson";
     public static final String THEME_LUAR = "luar";
@@ -242,6 +243,13 @@ public final class LuarTheme {
             return ctx.getString(R.string.ultimate_theme_paper);
         }
         return ctx.getString(R.string.ultimate_theme_sunset);
+    }
+
+    public static String resolveThemeIdForSystemMode(String rawId, boolean isNightMode) {
+        if (rawId != null && THEME_AUTO.equalsIgnoreCase(rawId.trim())) {
+            return isNightMode ? THEME_SUNSET : THEME_PAPER;
+        }
+        return normalizeThemeId(rawId);
     }
 
     public static String getThemeId(Context ctx) {
@@ -717,9 +725,16 @@ public final class LuarTheme {
         } catch (Exception ignored) {
         }
 
+        String deviceProfile = "unavailable";
+        try {
+            deviceProfile = LuarDeviceProfile.describeSummary(ctx);
+        } catch (Exception ignored) {
+        }
+
         return "Luar Play Android — Diagnóstico\n"
                 + "Versão: " + versionName + "\n"
                 + "Dispositivo: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "Perfil: " + deviceProfile + "\n"
                 + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n"
                 + "Tema: " + getThemeId(ctx) + "\n"
                 + "Rede: " + netType + "\n"

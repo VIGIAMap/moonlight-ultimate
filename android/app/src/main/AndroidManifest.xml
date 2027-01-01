@@ -151,6 +151,8 @@
         <activity
             android:name=".UltimateToolsActivity"
             android:label="@string/ultimate_tools_title"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:exported="false" />
         <activity
             android:name=".QrScannerActivity"

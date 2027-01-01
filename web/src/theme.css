@@ -5,6 +5,24 @@
  * ============================================================================ */
 
 :root,
+:root[data-theme="sunset"] {
+  color-scheme: dark;
+  --bg: #120b0f;
+  --bg-elevated: #1a1116;
+  --surface: #21161c;
+  --surface-hover: #2e1f27;
+  --border: #34232c;
+  --border-strong: #4e3643;
+  --fg: #fbf5ee;
+  --fg-muted: #bca7b0;
+  --fg-subtle: #86707a;
+  --accent: #f5a64b;
+  --accent-fg: #160d0b;
+  --ok: #4ade80;
+  --warn: #f5a64b;
+  --danger: #fb7185;
+}
+
 :root[data-theme="luar"] {
   color-scheme: dark;
   --bg: #0b1118;
