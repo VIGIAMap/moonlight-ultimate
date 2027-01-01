@@ -158,6 +158,11 @@ jobs:
           - **Commit:** \`${SOURCE_SHA}\`
           - **Ref:** \`${GITHUB_REF}\`
 
+          ### O que há de novo
+          - **Desempenho & Rede (real):** nova sub-aba em *Sistema*, telemetria real no Overlay e cartão em *Configurações* (`FPS`, `Bitrate atual/pico`, `RTT`, `Jitter`, `Packet Loss`, `Descodificação` e `Renderização`, exibindo sempre `Indisponível` sem zeros fictícios).
+          - **Perfis de qualidade & Advisor:** perfis `Baixa Latência`, `Equilibrado`, `Alta Qualidade`, `Telemóvel` e `Personalizado` + `LuarStreamAdvisor` consultivo (sem prometer ABR *in-band* inexistente no protocolo Moonlight/Sunshine) e proteção contra macros `min`/`max` no Windows.
+          - **Segurança & CI/CD:** `IDE Companion v2` com TLS 1.2+ fail-closed (14 IDEs), firewall Windows privado, `webrtc-bridge` com autenticação obrigatória fora de `localhost` (≥ 24 chars, `LUAR_BRIDGE_AUTH_TOKEN`), validação `unzip -t`, `SHA256SUMS.txt` e verificação `tag ↔ versão ↔ commit`.
+
           ### Packages
           - **Windows Installer:** \`LuarPlaySetup-*.exe\`
           - **Windows x64 (portable/update):** \`LuarPlay-win-x64.zip\` (\`LuarPlay.exe\`)

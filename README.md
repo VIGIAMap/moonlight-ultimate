@@ -27,8 +27,8 @@
 </p>
 
 <p align="center">
-  <sub><strong>Esquerda:</strong> Início (<code>v6.2.0-ultimate.17</code>) — layout 2 colunas, tema padrão <strong>Crimson</strong>, Hero Banner <em>PRONTO A JOGAR</em>, prompts dinâmicos e botão <code>▶ JOGAR</code>.<br/>
-  <strong>Direita:</strong> Gráficos e Streaming — botões segmentados, switches modernos, stepper de FPS (<code>30 | 60 | − FPS + | 120</code>) e <em>Opções Avançadas</em> expansíveis.</sub>
+  <sub><strong>Esquerda:</strong> Início (<code>v6.2.0-ultimate.25</code>) — layout moderno frameless <strong>Luar Sunset</strong>, Hero Banner <em>PRONTO A JOGAR</em>, navegação em cápsula e botão <code>▶ JOGAR</code>.<br/>
+  <strong>Direita:</strong> Gráficos e Streaming — botões segmentados, switches modernos, perfis rápidos e <em>Opções Avançadas</em> expansíveis.</sub>
 </p>
 
 ---
@@ -51,26 +51,23 @@ Todas as versões oficiais do **Luar Play** estão em **[GitHub Releases](https:
 
 ## Funcionalidades / Features
 
-### Luar Play Desktop (Windows · Linux · macOS) — `v6.2.0-ultimate.17`
-- **Novo Launcher de 2 colunas & Design System (14 tokens / 5 temas):** sidebar limpa sem barra superior, Hero Banner *PRONTO A JOGAR* com degradê escuro, painel **Gráficos e Streaming** em coluna única com botões segmentados, switches e stepper de FPS (`30 | 60 | − FPS + | 120`), barra fixa `▶ JOGAR` e **5 temas ao vivo** (*Crimson* padrão, *Luar Cyan*, *Obsidian*, *Ember*, *Paper*).
-- **Host + Cliente num só launcher:** gere o [Sunshine](https://github.com/LizardByte/Sunshine) local como *sidecar* (iniciar/parar, Checklist do Host `4/4`, API local `127.0.0.1:47990`).
-- **Pareamento 1-Clique multi-endereço (`luar://pair`):** gera link de uso único e **QR Code offline ISO/IEC 18004** suportando **LAN**, **Tailscale**, **VPN secundária (ZeroTier/WireGuard)** e (opcional/opt-in) **IP público da operadora ou DDNS** com aviso sobre portas/CGNAT; credenciais cifradas via **Windows DPAPI**.
-- **4 Presets Rápidos & Prompts dinâmicos SDL:** *Telemóvel (720p60)*, *Portátil/Deck (1080p60)*, *TV 4K HDR (2160p60)* e *Competitivo (1080p120)*, mais deteção automática de comandos **Xbox / PlayStation / Steam Deck / Nintendo / PC**.
-- **Biblioteca Local com capas reais e capas personalizadas:** grelha/lista de jogos `Steam`, `Epic` & `GOG`, seleção manual de capa PNG e sincronização live para o Sunshine (visível também no APK Android).
-- **Overlay Local v2 sem injeção (`Ctrl + Shift + O` / Menu rápido `Ctrl + Shift + M`):** CPU %, RAM GB, Hz, cronómetro, modo compacto/completo, opacidade ajustável e 4 temas sem injetar DLLs.
-- **Backup/Restauro JSON seguro** (exclui credenciais), **Otimizador PC & Modo Jogo Seguro** para qualquer hardware da comunidade e **Instalador Windows MSI/WiX + auto-atualizador com UAC**.
+### Luar Play Desktop (Windows · Linux · macOS) — `v6.2.0-ultimate.25`
+- **Design frameless Luar Sunset & 6 temas + modo automático:** janela sem borda nativa (botões integrados no topo), navegação em cápsula, Hero Banner *PRONTO A JOGAR*, painel **Gráficos e Streaming** em 2 colunas com medidor de bitrate e inspetor contextual, separador **Sistema** (hardware, integridade, Benchmark DNS e manutenção segura) e **6 temas ao vivo** (*Sunset* padrão, *Crimson*, *Luar Cyan*, *Obsidian*, *Ember*, *Paper* + *Auto*).
+- **Telemetria real & Perfis de qualidade (Fases 6–7):** nova sub-aba **Desempenho & Rede** em *Sistema*, telemetria em tempo real no **Overlay** (`LocalOverlayWindow.qml`) e cartão **Telemetria em Tempo Real** em *Configurações* (`FPS real`, `Bitrate atual/pico`, `RTT`, `Jitter`, `Packet Loss`, `Descodificação`, `Renderização`, codec e resolução), exibindo sempre **`Indisponível`** quando não há amostra (nunca zeros fictícios). Perfis rápidos: *Baixa Latência*, *Equilibrado*, *Alta Qualidade*, *Telemóvel* e *Personalizado*, com recomendação consultiva via `LuarStreamAdvisor` (respeitando a limitação do protocolo Moonlight/Sunshine sem ABR *in-band*).
+- **Host + Cliente num só launcher & Segurança:** gere o [Sunshine](https://github.com/LizardByte/Sunshine) local como *sidecar*, firewall Windows isolado (`profile=private`), pareamento 1-clique multi-endereço (`luar://pair` com **QR Code offline** para **LAN**, **Tailscale**, **VPN** e IP público/DDNS opcional com filtro de origem `403`), **IDE Companion v2** com **TLS 1.2+ fail-closed**, PBKDF2-HMAC-SHA256 e 14 IDEs suportadas, e credenciais cifradas via **Windows DPAPI**.
+- **Biblioteca Local, Overlay v2 & Auto-atualizador:** jogos `Steam`, `Epic` & `GOG` com capas reais/personalizadas sincronizadas com o Sunshine, Overlay global sem injeção (`Ctrl + Shift + O` / `Ctrl + Shift + M`), backup/restauro JSON seguro (exclui credenciais), instalador Windows + auto-atualizador com allowlist HTTPS GitHub e verificação **SHA-256**.
 - **Motor de streaming Moonlight completo:** descodificação acelerada por hardware (H.264, HEVC, AV1), YUV 4:4:4, HDR, som surround 7.1, multitouch e suporte até 16 comandos.
 
-### Luar Play Android (`Luar-Play.apk`) — `android-12.2-ultimate.27`
-- **Novo visual alinhado com o Desktop:** Hero Card *PRONTO A JOGAR* com degradê carmesim → grafite, specs ao vivo, marcadores de acento nas secções e abas em pílula nas Definições sincronizadas com os **5 temas** (*Crimson* padrão, *Luar Cyan*, *Obsidian*, *Ember*, *Paper*).
-- **Leitor de QR Code offline integrado** no diálogo `CONVITE` (permissão de câmara pedida apenas ao usar, lanterna e compatibilidade com Android TV) + suporte completo a **convites multi-endereço (`lan`, `ts`, `vpn`, `wan`/DDNS)** testados em paralelo.
-- **4 Presets Rápidos de 1 toque** + **prompts dinâmicos Bluetooth/USB** (*Xbox / PlayStation / Switch / Toque*) com deteção hot-plug em tempo real.
-- Novo ícone oficial **Luar Play** (launcher, adaptive icon e banner Android TV), sincronização ao vivo de jogos e capas placeholder (`Sinc.`), Menu Rápido nos controlos virtuais, pesquisa, Wake-on-LAN direto, diagnóstico TCP e atualizador in-app com verificação **SHA-256**.
-- Documentação dedicada: [android/README.md](android/README.md) · [android/ULTIMATE.md](android/ULTIMATE.md).
+### Luar Play Android (`Luar-Play.apk`) — `android-12.2-ultimate.38`
+- **Visual Luar Sunset (Telemóvel, Tablet & TV Box):** Hero Card pôr do sol, navegação em cápsula na paisagem/TV Box, anéis de foco D-Pad de alto contraste e **6 temas + modo automático** sincronizados com o Desktop.
+- **Deteção real de hardware & Perfis automáticos (Fases 1–5):** `LuarHardwareProbe` (CPU/ABI, RAM disponível, resolução/refresh rate, HDR10/HDR10+/DV/HLG, `MediaCodecList` AVC/HEVC/AV1 HW/SW e térmico API 29+), classificação `LOW_END` / `MID_RANGE` / `HIGH_END` (`LuarDeviceProfile`) e aplicação em memória via `LuarSessionConfigResolver` preservando preferências explícitas do utilizador, além de suporte **AV1 HW** no modo `AUTO`.
+- **Segurança & IDE Companion v2:** `LuarIdeSecureStore` com 6 níveis honestos de proteção (`KEYSTORE_HARDWARE_UNKNOWN` sem falsos positivos TEE), protocolo v2 TLS fail-closed com confirmação de fingerprint na primeira ligação, 14 IDEs suportadas e `network_security_config.xml` HTTPS estrito.
+- **Leitor de QR Code offline & extras:** convites multi-endereço (`lan`, `ts`, `vpn`, `wan`/DDNS), Menu Rápido nos controlos virtuais, pesquisa, Wake-on-LAN direto, diagnóstico seguro, `AndroidAudioRenderer` resiliente e atualizador in-app com verificação **SHA-256**.
+- Documentação dedicada: [android/README.md](android/README.md) · [android/ULTIMATE.md](android/ULTIMATE.md) · [docs/COMPATIBILITY_AND_TESTING.md](docs/COMPATIBILITY_AND_TESTING.md) · [docs/IDE_COMPANION_SECURITY.md](docs/IDE_COMPANION_SECURITY.md).
 
 ### Luar Play Web & WebRTC Bridge *(Experimental — MVP)*
-- Cliente browser leve em TypeScript + Vite (`web/`) partilhando os mesmos 14 tokens e 4 temas do Desktop.
-- Sidecar em Rust (`webrtc-bridge/`) com `axum`, `webrtc-rs`, `openh264`, captura desktop Windows GDI e DataChannel `luar-input`.
+- Cliente browser leve em TypeScript + Vite (`web/`) partilhando o design system e tema **Sunset** padrão.
+- Sidecar em Rust (`webrtc-bridge/`) com `axum`, `webrtc-rs`, `openh264`, captura desktop Windows GDI e DataChannel `luar-input`, reforçado na **Fase 8** com autenticação obrigatória fail-closed fora de `localhost` (≥ 24 chars, `LUAR_BRIDGE_AUTH_TOKEN`), `--allowed-origin`, CORS restrito, rate limit `429`, `SessionGuard`, limites WS/SDP/ICE e zero logs de teclas.
 - *Para uso diário com baixa latência, recomendamos **Luar Play Desktop** e **Luar Play Android**.*
 
 Consulte o roadmap técnico em [docs/architecture/unified-host-client-roadmap.md](docs/architecture/unified-host-client-roadmap.md).

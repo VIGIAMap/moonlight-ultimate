@@ -469,7 +469,7 @@ Internet available: %2$s
     <string name="ultimate_theme_swatches_label">Theme colors</string>
     <string name="ultimate_hero_spec_format">● %1$s · %2$d FPS · %3$d Mbps · %4$s</string>
     <string name="ultimate_section_presets">QUICK PRESETS</string>
-    <string name="ultimate_whats_new_body">• New Luar Sunset (Vodka-inspired) design across phone &amp; TV Box with warm plum/amber palette.\n• Enhanced Android TV / TV Box D-Pad navigation with crisp high-contrast focus rings on hero actions, preset chips, and nav pills.\n• Matches Luar Play Desktop v6.2.0-ultimate.22 frameless redesign (6 selectable themes).</string>
+    <string name="ultimate_whats_new_body">• Real hardware probing (LuarHardwareProbe) &amp; adaptive LOW_END / MID_RANGE / HIGH_END device profiles with safe fallbacks while keeping manual preferences intact.\n• Hardware AV1 decoding enabled in AUTO mode on supported devices, plus more resilient Bluetooth/USB audio error handling.\n• Luar Sunset design across phone, tablet &amp; TV Box (6 themes + auto mode) with hardened IDE Companion v2 TLS and 6-tier AndroidKeyStore reporting.\n• Matches Luar Play Desktop v6.2.0-ultimate.25.</string>
     <string name="ultimate_ide_err_elevated">This window is running as Administrator. Run Luar Play Desktop as Admin to focus it.</string>
     <string name="ultimate_ide_err_focus_blocked">Windows blocked changing focus right now. Tap the window inside the stream.</string>
     <string name="ultimate_ide_err_window_closed">That window was closed or is no longer visible. Refreshing…</string>
