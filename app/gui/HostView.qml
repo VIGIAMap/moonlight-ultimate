@@ -336,6 +336,139 @@ Flickable {
             }
         }
 
+        // Card 1b: Optional Sunshine + Tailscale installer/updater (always latest official release)
+        Rectangle {
+            width: parent.width
+            implicitHeight: compLayout.implicitHeight + 32
+            radius: 12
+            color: luarTheme.surface
+            border.color: luarTheme.border
+            border.width: 1
+
+            Column {
+                id: compLayout
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 10
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Instalar / Atualizar Sunshine & Tailscale (Última Versão)")
+                        color: luarTheme.accent
+                        font.pixelSize: 15
+                        font.bold: true
+                        wrapMode: Text.WordWrap
+                    }
+                    Rectangle {
+                        radius: 10
+                        color: luarTheme.bgElevated
+                        border.width: 1
+                        border.color: SunshineHostManager.installed ? luarTheme.ok : luarTheme.border
+                        implicitWidth: sunBadge.implicitWidth + 16
+                        implicitHeight: 22
+                        Label {
+                            id: sunBadge
+                            anchors.centerIn: parent
+                            text: SunshineHostManager.installed ? qsTr("Sunshine: Instalado") : qsTr("Sunshine: Não instalado")
+                            color: SunshineHostManager.installed ? luarTheme.ok : luarTheme.fgMuted
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+                    Rectangle {
+                        radius: 10
+                        color: luarTheme.bgElevated
+                        border.width: 1
+                        border.color: SunshineHostManager.tailscaleInstalled ? luarTheme.ok : luarTheme.border
+                        implicitWidth: tsBadge.implicitWidth + 16
+                        implicitHeight: 22
+                        Label {
+                            id: tsBadge
+                            anchors.centerIn: parent
+                            text: SunshineHostManager.tailscaleInstalled ? qsTr("Tailscale: Instalado") : qsTr("Tailscale: Não instalado")
+                            color: SunshineHostManager.tailscaleInstalled ? luarTheme.ok : luarTheme.fgMuted
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 12
+                    text: qsTr("Escolha exatamente o que pretende instalar, atualizar ou configurar. No Windows usa winget (ou download oficial HTTPS verificado) para obter sempre a última versão estável.")
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 4
+                    CheckBox {
+                        id: hostInstallSunshineBox
+                        text: qsTr("Instalar / atualizar Sunshine (última versão oficial)")
+                        checked: !SunshineHostManager.installed
+                    }
+                    CheckBox {
+                        id: hostAutoConfigSunshineBox
+                        text: qsTr("Auto-configurar Sunshine (encoder GPU, backup de sunshine.conf e firewall privada)")
+                        checked: false
+                    }
+                    CheckBox {
+                        id: hostInstallTailscaleBox
+                        text: qsTr("Instalar / atualizar Tailscale (última versão oficial)")
+                        checked: !SunshineHostManager.tailscaleInstalled
+                    }
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 10
+
+                    Button {
+                        text: SunshineHostManager.companionBusy ? qsTr("A executar…") : qsTr("Executar Selecionados")
+                        enabled: !SunshineHostManager.companionBusy &&
+                                 (hostInstallSunshineBox.checked || hostAutoConfigSunshineBox.checked || hostInstallTailscaleBox.checked)
+                        highlighted: true
+                        Material.accent: luarTheme.accent
+                        contentItem: Label {
+                            text: parent.text
+                            color: parent.enabled ? luarTheme.accentFg : luarTheme.fgSubtle
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        onClicked: SunshineHostManager.runCompanionSetup(
+                                       hostInstallSunshineBox.checked,
+                                       hostAutoConfigSunshineBox.checked,
+                                       hostInstallTailscaleBox.checked)
+                    }
+
+                    Button {
+                        text: qsTr("Abrir Página Sunshine")
+                        onClicked: SunshineHostManager.openInstallPage()
+                    }
+
+                    Button {
+                        text: qsTr("Abrir Página Tailscale")
+                        onClicked: SunshineHostManager.openTailscalePage()
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SunshineHostManager.companionStatusText.length > 0
+                    wrapMode: Text.WordWrap
+                    text: SunshineHostManager.companionStatusText
+                    color: luarTheme.fg
+                    font.pixelSize: 12
+                }
+            }
+        }
+
         // Card 2: Parsec-style 1-Click Invite Pairing
         Rectangle {
             width: parent.width

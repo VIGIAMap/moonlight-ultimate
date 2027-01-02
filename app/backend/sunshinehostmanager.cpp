@@ -506,6 +506,22 @@ void SunshineHostManager::refreshStatus()
         emit installedChanged();
     }
 
+    bool tsFound = !QStandardPaths::findExecutable(QStringLiteral("tailscale")).isEmpty();
+#ifdef Q_OS_WIN
+    if (!tsFound) {
+        tsFound = QFileInfo::exists(QStringLiteral("C:/Program Files/Tailscale/tailscale.exe")) ||
+                  QFileInfo::exists(QStringLiteral("C:/Program Files (x86)/Tailscale/tailscale.exe"));
+    }
+#elif defined(Q_OS_DARWIN)
+    if (!tsFound) {
+        tsFound = QFileInfo::exists(QStringLiteral("/Applications/Tailscale.app"));
+    }
+#endif
+    if (m_tailscaleInstalled != tsFound) {
+        m_tailscaleInstalled = tsFound;
+        emit companionStateChanged();
+    }
+
     refreshNetworkAddresses();
     probeLocalPorts();
 }
@@ -2205,6 +2221,147 @@ void SunshineHostManager::configureWindowsFirewall()
 #else
     m_firewallStatusText = tr("A configuração automática de firewall está disponível apenas no Windows.");
     emit firewallStateChanged();
+#endif
+}
+
+void SunshineHostManager::runCompanionSetup(bool installSunshine,
+                                            bool autoConfigSunshine,
+                                            bool installTailscale)
+{
+    if (!installSunshine && !autoConfigSunshine && !installTailscale) {
+        m_companionStatusText = tr("Selecione pelo menos uma opção antes de executar.");
+        emit companionStateChanged();
+        return;
+    }
+
+#ifdef Q_OS_WIN
+    if (m_companionBusy) {
+        return;
+    }
+
+    QFile scriptRes(QStringLiteral(":/scripts/setup-companions.ps1"));
+    if (!scriptRes.open(QIODevice::ReadOnly)) {
+        m_companionStatusText = tr("Script de instalação ausente nos recursos da aplicação.");
+        emit companionStateChanged();
+        return;
+    }
+
+    const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    const QString scriptPath = QDir(tempDir)
+        .filePath(QStringLiteral("LuarPlay-companions-%1.ps1").arg(QCoreApplication::applicationPid()));
+    const QString logPath = QDir(tempDir)
+        .filePath(QStringLiteral("LuarPlay-companions-%1.log").arg(QCoreApplication::applicationPid()));
+    const QByteArray scriptData = scriptRes.readAll();
+
+    QSaveFile out(scriptPath);
+    if (!out.open(QIODevice::WriteOnly) ||
+        out.write(scriptData) != scriptData.size() ||
+        !out.commit()) {
+        m_companionStatusText = tr("Não foi possível preparar o script temporário de instalação.");
+        emit companionStateChanged();
+        return;
+    }
+
+    QStringList args;
+    args << QStringLiteral("-NoProfile")
+         << QStringLiteral("-NonInteractive")
+         << QStringLiteral("-WindowStyle") << QStringLiteral("Hidden")
+         << QStringLiteral("-ExecutionPolicy") << QStringLiteral("Bypass")
+         << QStringLiteral("-File") << QStringLiteral("\"%1\"").arg(QDir::toNativeSeparators(scriptPath))
+         << QStringLiteral("-LogPath") << QStringLiteral("\"%1\"").arg(QDir::toNativeSeparators(logPath));
+    if (installSunshine) {
+        args << QStringLiteral("-InstallSunshine");
+    }
+    if (autoConfigSunshine) {
+        args << QStringLiteral("-AutoConfigSunshine");
+    }
+    if (installTailscale) {
+        args << QStringLiteral("-InstallTailscale");
+    }
+
+    QString psExe = QStringLiteral("powershell.exe");
+    const QString sysRoot = qEnvironmentVariable("SystemRoot");
+    if (!sysRoot.isEmpty()) {
+        const QString fullPs = QDir(sysRoot).filePath(QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
+        if (QFileInfo::exists(fullPs)) {
+            psExe = QDir::toNativeSeparators(fullPs);
+        }
+    }
+
+    const std::wstring psExeW = psExe.toStdWString();
+    const std::wstring paramsW = args.join(QLatin1Char(' ')).toStdWString();
+    const std::wstring dirW = QDir::toNativeSeparators(tempDir).toStdWString();
+
+    m_companionBusy = true;
+    m_companionStatusText = tr("A aguardar permissão de administrador (UAC) para instalar/atualizar e configurar os componentes selecionados…");
+    emit companionStateChanged();
+
+    SHELLEXECUTEINFOW sei;
+    ZeroMemory(&sei, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.hwnd = nullptr;
+    sei.lpVerb = L"runas";
+    sei.lpFile = psExeW.c_str();
+    sei.lpParameters = paramsW.c_str();
+    sei.lpDirectory = dirW.c_str();
+    sei.nShow = SW_HIDE;
+
+    if (!ShellExecuteExW(&sei)) {
+        const DWORD err = GetLastError();
+        QFile::remove(scriptPath);
+        m_companionBusy = false;
+        m_companionStatusText = (err == ERROR_CANCELLED)
+            ? tr("Pedido de administrador (UAC) cancelado. Nenhuma alteração foi efetuada.")
+            : tr("Não foi possível iniciar o assistente (erro %1).").arg(static_cast<qulonglong>(err));
+        emit companionStateChanged();
+        return;
+    }
+
+    if (sei.hProcess) {
+        HANDLE hProc = sei.hProcess;
+        QTimer* waitTimer = new QTimer(this);
+        waitTimer->setInterval(750);
+        auto ticks = QSharedPointer<int>::create(0);
+        connect(waitTimer, &QTimer::timeout, this, [this, waitTimer, hProc, ticks, scriptPath, logPath]() {
+            const DWORD waitRes = WaitForSingleObject(hProc, 0);
+            *ticks += 1;
+            if (waitRes != WAIT_TIMEOUT || *ticks >= 480) {
+                waitTimer->stop();
+                waitTimer->deleteLater();
+                CloseHandle(hProc);
+                QFile::remove(scriptPath);
+                m_companionBusy = false;
+
+                QString summary;
+                QFile logFile(logPath);
+                if (logFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                    const QString text = QString::fromUtf8(logFile.readAll());
+                    const int idx = text.lastIndexOf(QStringLiteral("SUMMARY:"));
+                    if (idx >= 0) {
+                        summary = text.mid(idx + 8).section(QLatin1Char('\n'), 0, 0).trimmed();
+                    }
+                }
+                m_companionStatusText = summary.isEmpty()
+                    ? tr("Operação concluída. Verifique o estado acima ou o log em %TEMP%.")
+                    : tr("Concluído: %1").arg(summary);
+                emit companionStateChanged();
+                refreshStatus();
+                checkNetworkAndFirewall();
+            }
+        });
+        waitTimer->start();
+    } else {
+        m_companionBusy = false;
+        m_companionStatusText = tr("Assistente iniciado. Aguarde alguns instantes e clique em Atualizar Estado.");
+        emit companionStateChanged();
+    }
+#else
+    Q_UNUSED(installSunshine);
+    Q_UNUSED(autoConfigSunshine);
+    Q_UNUSED(installTailscale);
+    m_companionStatusText = tr("A instalação/auto-configuração automática está disponível apenas no Windows. Utilize os botões das páginas oficiais abaixo.");
+    emit companionStateChanged();
 #endif
 }
 

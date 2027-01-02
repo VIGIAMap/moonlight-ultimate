@@ -1814,6 +1814,33 @@ ApplicationWindow {
                     font.pixelSize: 13
                 }
             }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                visible: Qt.platform.os === "windows" && (updateButton.packageReady || updateButton.downloadedPackagePath.length > 0)
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Opcional ao atualizar (sempre última versão oficial):")
+                    color: luarTheme.fgMuted
+                    font.pixelSize: 11
+                }
+                CheckBox {
+                    id: updInstallSunshineBox
+                    text: qsTr("Instalar / atualizar Sunshine")
+                    checked: false
+                }
+                CheckBox {
+                    id: updAutoConfigSunshineBox
+                    text: qsTr("Auto-configurar Sunshine (encoder GPU + firewall privada)")
+                    checked: false
+                }
+                CheckBox {
+                    id: updInstallTailscaleBox
+                    text: qsTr("Instalar / atualizar Tailscale")
+                    checked: false
+                }
+            }
             Flow {
                 Layout.fillWidth: true; spacing: 10
                 Button {
@@ -1821,7 +1848,12 @@ ApplicationWindow {
                     visible: updateButton.downloadedPackagePath.length > 0
                     highlighted: true; Material.accent: luarTheme.ok
                     contentItem: Label { text: parent.text; color: parent.enabled ? "#111A14" : luarTheme.fgSubtle; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                    onClicked: AutoUpdateChecker.installDownloadedPackage(updateButton.downloadedPackagePath, updateButton.packageSha256)
+                    onClicked: AutoUpdateChecker.installDownloadedPackage(
+                                   updateButton.downloadedPackagePath,
+                                   updateButton.packageSha256,
+                                   updInstallSunshineBox.checked,
+                                   updAutoConfigSunshineBox.checked,
+                                   updInstallTailscaleBox.checked)
                 }
                 Button {
                     text: qsTr("Baixar e Instalar")

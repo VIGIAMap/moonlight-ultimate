@@ -18,7 +18,11 @@ public:
     // Safe to call more than once; concurrent requests are ignored.
     Q_INVOKABLE void start();
     Q_INVOKABLE void downloadPackage(const QString& url, const QString& expectedSha256, const QString& assetName);
-    Q_INVOKABLE bool installDownloadedPackage(const QString& packagePath, const QString& expectedSha256);
+    Q_INVOKABLE bool installDownloadedPackage(const QString& packagePath,
+                                              const QString& expectedSha256,
+                                              bool installSunshine = false,
+                                              bool autoConfigSunshine = false,
+                                              bool installTailscale = false);
 
 signals:
     void onUpdateAvailable(QString newVersion, QString url);

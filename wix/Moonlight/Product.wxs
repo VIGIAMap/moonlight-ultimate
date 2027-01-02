@@ -18,6 +18,9 @@
     <MediaTemplate CompressionLevel="high" EmbedCab="yes" />
 
     <Property Id="APPDATAFOLDER" Value="%LOCALAPPDATA%\Moonlight Game Streaming Project" />
+    <Property Id="INSTALLSUNSHINE" Value="0" Secure="yes" />
+    <Property Id="AUTOCONFIGSUNSHINE" Value="0" Secure="yes" />
+    <Property Id="INSTALLTAILSCALE" Value="0" Secure="yes" />
 
     <!-- There's no way to delete a registry key on uninstall but not major upgrade, so
         we have to roll our own deletion via custom action -->
@@ -27,7 +30,34 @@
                   Execute="deferred"
                   Return="ignore"
                   Impersonate="yes" />
+    <CustomAction Id="RunInstallSunshine"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]setup-companions.ps1&quot; -InstallSunshine"
+                  Execute="deferred"
+                  Return="ignore"
+                  Impersonate="no" />
+    <CustomAction Id="RunAutoConfigSunshine"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]setup-companions.ps1&quot; -AutoConfigSunshine"
+                  Execute="deferred"
+                  Return="ignore"
+                  Impersonate="no" />
+    <CustomAction Id="RunInstallTailscale"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]setup-companions.ps1&quot; -InstallTailscale"
+                  Execute="deferred"
+                  Return="ignore"
+                  Impersonate="no" />
     <InstallExecuteSequence>
+      <Custom Action="RunInstallSunshine"
+              After="InstallFiles"
+              Condition="NOT REMOVE~=&quot;ALL&quot; AND INSTALLSUNSHINE=&quot;1&quot;" />
+      <Custom Action="RunAutoConfigSunshine"
+              After="RunInstallSunshine"
+              Condition="NOT REMOVE~=&quot;ALL&quot; AND AUTOCONFIGSUNSHINE=&quot;1&quot;" />
+      <Custom Action="RunInstallTailscale"
+              After="RunAutoConfigSunshine"
+              Condition="NOT REMOVE~=&quot;ALL&quot; AND INSTALLTAILSCALE=&quot;1&quot;" />
       <Custom Action="DeleteRegistryKey"
               Before="InstallFinalize"
               Condition="Installed AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
