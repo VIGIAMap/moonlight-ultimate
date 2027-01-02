@@ -79,6 +79,11 @@ class SunshineHostManager : public QObject
     Q_PROPERTY(QString internetAdviceText READ internetAdviceText NOTIFY firewallStateChanged)
     Q_PROPERTY(QString hostActionFeedback READ hostActionFeedback NOTIFY hostActionFeedbackChanged)
 
+    // Optional Sunshine / Tailscale installer & auto-config assistant (always latest version)
+    Q_PROPERTY(bool tailscaleInstalled READ isTailscaleInstalled NOTIFY companionStateChanged)
+    Q_PROPERTY(bool companionBusy READ isCompanionBusy NOTIFY companionStateChanged)
+    Q_PROPERTY(QString companionStatusText READ companionStatusText NOTIFY companionStateChanged)
+
 public:
     explicit SunshineHostManager(QObject* parent = nullptr);
     ~SunshineHostManager() override;
@@ -139,6 +144,10 @@ public:
     QString internetAdviceText() const { return m_internetAdviceText; }
     QString hostActionFeedback() const { return m_hostActionFeedback; }
 
+    bool isTailscaleInstalled() const { return m_tailscaleInstalled; }
+    bool isCompanionBusy() const { return m_companionBusy; }
+    QString companionStatusText() const { return m_companionStatusText; }
+
     Q_INVOKABLE void markWhatsNewSeen();
     Q_INVOKABLE QString buildDiagnosticsReport() const;
     Q_INVOKABLE QString pickCoverImageFile();
@@ -154,6 +163,9 @@ public:
                                                  const QString& password = QString());
     Q_INVOKABLE void checkNetworkAndFirewall();
     Q_INVOKABLE void configureWindowsFirewall();
+    Q_INVOKABLE void runCompanionSetup(bool installSunshine,
+                                       bool autoConfigSunshine,
+                                       bool installTailscale);
     Q_INVOKABLE bool saveCredentials(const QString& username, const QString& password);
     Q_INVOKABLE void clearSavedCredentials();
     Q_INVOKABLE void submitPin(const QString& pin, const QString& deviceName,
@@ -213,6 +225,7 @@ signals:
     void profileFeedbackChanged();
     void firewallStateChanged();
     void hostActionFeedbackChanged();
+    void companionStateChanged();
 
 private:
     QString detectExecutable() const;
@@ -310,6 +323,9 @@ private:
     bool m_firewallBusy = false;
     QString m_internetAdviceText;
     QString m_hostActionFeedback;
+    bool m_tailscaleInstalled = false;
+    bool m_companionBusy = false;
+    QString m_companionStatusText;
     int m_joinGeneration = 0;
     QPointer<ComputerManager> m_joinCm;
     QString m_joinTargetHost;

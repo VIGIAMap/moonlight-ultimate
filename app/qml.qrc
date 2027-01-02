@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>gui/main.qml</file>
         <file alias="scripts/update-windows.ps1">../scripts/update-windows.ps1</file>
+        <file alias="scripts/setup-companions.ps1">../scripts/setup-companions.ps1</file>
         <file>gui/PcView.qml</file>
         <file>gui/HostView.qml</file>
         <file>gui/LocalGamesView.qml</file>

@@ -3,7 +3,11 @@ param(
     [Parameter(Mandatory = $true)][string]$ExpectedSha256,
     [Parameter(Mandatory = $true)][string]$InstallDirectory,
     [Parameter(Mandatory = $true)][int]$ProcessId,
-    [string]$ExecutableName = "LuarPlay.exe"
+    [string]$ExecutableName = "LuarPlay.exe",
+    [string]$CompanionScriptPath = "",
+    [switch]$InstallSunshine,
+    [switch]$AutoConfigSunshine,
+    [switch]$InstallTailscale
 )
 
 $ErrorActionPreference = "Stop"
@@ -174,6 +178,22 @@ try {
         throw "Updated application executable was not found."
     }
 
+    if (($InstallSunshine -or $AutoConfigSunshine -or $InstallTailscale) -and
+        -not [string]::IsNullOrWhiteSpace($CompanionScriptPath) -and
+        (Test-Path -LiteralPath $CompanionScriptPath -PathType Leaf)) {
+        try {
+            Write-UpdateLog "Running optional companions setup (Sunshine=$InstallSunshine, AutoConfig=$AutoConfigSunshine, Tailscale=$InstallTailscale)..."
+            $compArgs = @{}
+            if ($InstallSunshine) { $compArgs["InstallSunshine"] = $true }
+            if ($AutoConfigSunshine) { $compArgs["AutoConfigSunshine"] = $true }
+            if ($InstallTailscale) { $compArgs["InstallTailscale"] = $true }
+            & $CompanionScriptPath @compArgs | Out-Null
+            Write-UpdateLog "Optional companions setup finished."
+        } catch {
+            Write-UpdateLog ("Optional companions setup warning (Luar Play update kept): " + $_.Exception.Message)
+        }
+    }
+
     try {
         $procName = [System.IO.Path]::GetFileNameWithoutExtension($ExecutableName)
         if ($isElevated) {
@@ -244,6 +264,14 @@ finally {
             $leaf = [System.IO.Path]::GetFileName($selfPath)
             if ($selfPath.StartsWith($tempDir, [System.StringComparison]::OrdinalIgnoreCase) -and $leaf -like "LuarPlay-update-*.ps1") {
                 Remove-Item -LiteralPath $selfPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($CompanionScriptPath)) {
+            $tempDir = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+            $compFull = [System.IO.Path]::GetFullPath($CompanionScriptPath)
+            $compLeaf = [System.IO.Path]::GetFileName($compFull)
+            if ($compFull.StartsWith($tempDir, [System.StringComparison]::OrdinalIgnoreCase) -and $compLeaf -like "LuarPlay-companions-*.ps1") {
+                Remove-Item -LiteralPath $compFull -Force -ErrorAction SilentlyContinue
             }
         }
     } catch {}

@@ -327,11 +327,17 @@ void AutoUpdateChecker::handlePackageDownloadFinished()
 
 
 bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
-                                                  const QString& expectedSha256)
+                                                  const QString& expectedSha256,
+                                                  bool installSunshine,
+                                                  bool autoConfigSunshine,
+                                                  bool installTailscale)
 {
 #ifndef Q_OS_WIN
     Q_UNUSED(packagePath);
     Q_UNUSED(expectedSha256);
+    Q_UNUSED(installSunshine);
+    Q_UNUSED(autoConfigSunshine);
+    Q_UNUSED(installTailscale);
     emit onUpdateInstallFailed(QStringLiteral("Automatic installation is currently supported only on Windows."));
     return false;
 #else
@@ -361,13 +367,35 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
         return false;
     }
 
+    const bool wantsCompanions = installSunshine || autoConfigSunshine || installTailscale;
+    QString companionPath;
+    if (wantsCompanions) {
+        QFile companionRes(QStringLiteral(":/scripts/setup-companions.ps1"));
+        if (!companionRes.open(QIODevice::ReadOnly)) {
+            QFile::remove(helperPath);
+            emit onUpdateInstallFailed(QStringLiteral("Companion setup script is missing from application resources."));
+            return false;
+        }
+        companionPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+            .filePath(QStringLiteral("LuarPlay-companions-%1.ps1").arg(QCoreApplication::applicationPid()));
+        QSaveFile companionFile(companionPath);
+        const QByteArray companionData = companionRes.readAll();
+        if (!companionFile.open(QIODevice::WriteOnly) ||
+            companionFile.write(companionData) != companionData.size() ||
+            !companionFile.commit()) {
+            QFile::remove(helperPath);
+            emit onUpdateInstallFailed(QStringLiteral("Could not stage the Sunshine/Tailscale setup helper."));
+            return false;
+        }
+    }
+
     const QString installDirectory = QDir::toNativeSeparators(QDir::cleanPath(QCoreApplication::applicationDirPath()));
     const QString nativePackagePath = QDir::toNativeSeparators(QFileInfo(packagePath).absoluteFilePath());
     const QString nativeHelperPath = QDir::toNativeSeparators(QFileInfo(helperPath).absoluteFilePath());
     const QString nativeTempDir = QDir::toNativeSeparators(QDir::cleanPath(QDir::tempPath()));
     const QString processId = QString::number(QCoreApplication::applicationPid());
     const QString psExe = resolvePowerShellPath();
-    const QStringList arguments = {
+    QStringList arguments = {
         QStringLiteral("-NoProfile"),
         QStringLiteral("-NonInteractive"),
         QStringLiteral("-WindowStyle"),
@@ -385,13 +413,29 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
         QStringLiteral("-ProcessId"),
         processId
     };
+    if (wantsCompanions) {
+        arguments << QStringLiteral("-CompanionScriptPath")
+                  << QDir::toNativeSeparators(QFileInfo(companionPath).absoluteFilePath());
+        if (installSunshine) {
+            arguments << QStringLiteral("-InstallSunshine");
+        }
+        if (autoConfigSunshine) {
+            arguments << QStringLiteral("-AutoConfigSunshine");
+        }
+        if (installTailscale) {
+            arguments << QStringLiteral("-InstallTailscale");
+        }
+    }
 
-    const bool needsElevation = !isDirectoryWritable(installDirectory);
+    const bool needsElevation = wantsCompanions || !isDirectoryWritable(installDirectory);
     if (!needsElevation) {
         qint64 helperProcessId = 0;
         const bool started = QProcess::startDetached(psExe, arguments, nativeTempDir, &helperProcessId);
         if (!started) {
             QFile::remove(helperPath);
+            if (!companionPath.isEmpty()) {
+                QFile::remove(companionPath);
+            }
             emit onUpdateInstallFailed(tr("Não foi possível iniciar o atualizador do Windows."));
             return false;
         }
@@ -420,9 +464,12 @@ bool AutoUpdateChecker::installDownloadedPackage(const QString& packagePath,
         if (!ShellExecuteExW(&sei)) {
             const DWORD err = GetLastError();
             QFile::remove(helperPath);
+            if (!companionPath.isEmpty()) {
+                QFile::remove(companionPath);
+            }
             if (err == ERROR_CANCELLED) {
                 emit onUpdateInstallFailed(
-                    tr("Atualização cancelada: é necessária permissão de Administrador para atualizar em Program Files."));
+                    tr("Atualização cancelada: é necessária permissão de Administrador para atualizar."));
             } else {
                 emit onUpdateInstallFailed(
                     tr("Não foi possível iniciar o atualizador com privilégios de Administrador (erro %1).").arg(err));

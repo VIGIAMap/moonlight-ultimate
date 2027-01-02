@@ -8,7 +8,7 @@
     <Font Id="2" Height="-22" Weight="500" Foreground="graytext">Segoe UI</Font>
     <Font Id="3" Height="-12" Weight="500" Foreground="windowtext" Background="window">Segoe UI</Font>
 
-    <Window Width="485" Height="300" HexStyle="100a0000" FontId="0" Caption="#(loc.Caption)" IconFile="Moonlight.ico">
+    <Window Width="485" Height="350" HexStyle="100a0000" FontId="0" Caption="#(loc.Caption)" IconFile="Moonlight.ico">
         <ImageControl X="11" Y="11" Width="64" Height="64" ImageFile="logo.png" Visible="yes"/>
         <Label X="80" Y="11" Width="-11" Height="64" FontId="1" Visible="yes" DisablePrefix="yes">#(loc.Title)</Label>
 
@@ -24,7 +24,8 @@
             <Label X="11" Y="80" Width="-11" Height="30" FontId="2" DisablePrefix="yes" Visible="no" Name="CheckingForUpdatesLabel" />
         </Page>
         <Page Name="Install">
-            <Richedit Name="EulaRichedit" X="11" Y="80" Width="-11" Height="-70" TabStop="yes" FontId="0" HexStyle="800000" />
+            <Richedit Name="EulaRichedit" X="11" Y="80" Width="-11" Height="-88" TabStop="yes" FontId="0" HexStyle="800000" />
+            <Label X="11" Y="-68" Width="-11" Height="22" FontId="3" DisablePrefix="yes">Tip: open Options to install/update Sunshine, auto-configure it, or install Tailscale.</Label>
             <Checkbox Name="EulaAcceptCheckbox" X="-11" Y="-41" Width="260" Height="17" TabStop="yes" FontId="3" HideWhenDisabled="yes">#(loc.InstallAcceptCheckbox)</Checkbox>
             <Button Name="InstallUpdateButton" X="11" Y="-11" Width="200" Height="23" TabStop="yes" FontId="0" EnableCondition="WixStdBAUpdateAvailable" HideWhenDisabled="yes">#(loc.UpdateButton)</Button>
             <Button Name="OptionsButton" X="-171" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0" VisibleCondition="NOT WixStdBASuppressOptionsUI">
@@ -51,6 +52,9 @@
                 read from a variable which has same name as this checkbox. The
                 variable is defined in Bundle.wxs. -->
             <Checkbox Name="AddDesktopShortcutCheckbox" X="11" Y="178" Width="250" Height="17" TabStop="yes" FontId="3" HideWhenDisabled="yes">Add desktop shortcut</Checkbox>
+            <Checkbox Name="InstallSunshineCheckbox" X="11" Y="202" Width="440" Height="18" TabStop="yes" FontId="3" HideWhenDisabled="yes">Install / update Sunshine (latest official version)</Checkbox>
+            <Checkbox Name="AutoConfigSunshineCheckbox" X="11" Y="226" Width="440" Height="18" TabStop="yes" FontId="3" HideWhenDisabled="yes">Auto-configure Sunshine (GPU encoder + private firewall)</Checkbox>
+            <Checkbox Name="InstallTailscaleCheckbox" X="11" Y="250" Width="440" Height="18" TabStop="yes" FontId="3" HideWhenDisabled="yes">Install / update Tailscale (latest official version)</Checkbox>
 
             <Button Name="OptionsOkButton" X="-91" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0">
                 <Text>#(loc.OptionsOkButton)</Text>

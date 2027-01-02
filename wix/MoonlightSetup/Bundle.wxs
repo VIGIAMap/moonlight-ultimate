@@ -30,6 +30,10 @@
          is checked, 0 means that is unchecked-->
     <!-- Set checkbox's state as checked by default -->
     <Variable Name="AddDesktopShortcutCheckbox" Type="numeric" Value="1" />
+    <!-- Optional companion setup (unchecked by default; always pulls latest official version) -->
+    <Variable Name="InstallSunshineCheckbox" Type="numeric" Value="0" />
+    <Variable Name="AutoConfigSunshineCheckbox" Type="numeric" Value="0" />
+    <Variable Name="InstallTailscaleCheckbox" Type="numeric" Value="0" />
     <!-- Get checkbox's state from registry if present. The registry value
          "DesktopShortcutInstallState" is set in Product.wxs. -->
     <util:RegistrySearch Variable="HasDesktopShortcutInstallStateRegKey" Root="HKCU" Key="Software\Moonlight Game Streaming Project" Value="DesktopShortcutInstallState" Result="exists" />
@@ -112,6 +116,9 @@
                   Vital="yes">
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
+        <MsiProperty Name="INSTALLSUNSHINE" Value="[InstallSunshineCheckbox]" />
+        <MsiProperty Name="AUTOCONFIGSUNSHINE" Value="[AutoConfigSunshineCheckbox]" />
+        <MsiProperty Name="INSTALLTAILSCALE" Value="[InstallTailscaleCheckbox]" />
       </MsiPackage>
 
       <MsiPackage Id="Moonlight_arm64"
@@ -121,6 +128,9 @@
                   Vital="yes">
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
+        <MsiProperty Name="INSTALLSUNSHINE" Value="[InstallSunshineCheckbox]" />
+        <MsiProperty Name="AUTOCONFIGSUNSHINE" Value="[AutoConfigSunshineCheckbox]" />
+        <MsiProperty Name="INSTALLTAILSCALE" Value="[InstallTailscaleCheckbox]" />
       </MsiPackage>
     </Chain>
 

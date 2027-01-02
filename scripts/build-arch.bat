@@ -241,6 +241,9 @@ echo Copying GC mapping list
 copy %SOURCE_ROOT%\app\SDL_GameControllerDB\gamecontrollerdb.txt %DEPLOY_FOLDER%
 if !ERRORLEVEL! NEQ 0 goto Error
 
+copy %SOURCE_ROOT%\scripts\setup-companions.ps1 %DEPLOY_FOLDER%
+if !ERRORLEVEL! NEQ 0 goto Error
+
 if not x%QT_PATH:\5.=%==x%QT_PATH% (
     echo Copying qt.conf for Qt 5
     copy %SOURCE_ROOT%\app\qt_qt5.conf %DEPLOY_FOLDER%\qt.conf
